@@ -41,6 +41,7 @@ import {
 import { AdicionarArea, CargosPorArea, pedidoDeArea, type MudancaDeArea } from './areas-conta';
 import { Avatar, AVATAR_OUTRO } from './avatar';
 import { CargoTag } from './role-tag';
+import { showToast } from './toast';
 import { button, control, Field, FormError, quietButton } from './crm-ui';
 
 type User = ContaEquipe;
@@ -880,10 +881,12 @@ export function Admin({
                             const value = e.currentTarget.checked;
                             const k = `${s.id}:${field}`;
                             setFlagPendente((o) => ({ ...o, [k]: value }));
-                            void run(
-                              () =>
-                                clientApi(`/api/admin/stages/${s.id}`, 'PATCH', { [field]: value }),
-                              'Etapa atualizada',
+                            // "Salvo" no canto (`showToast`): o aviso do topo empurrava a tela e o
+                            // clique seguinte caía fora da caixa. Erro segue no topo, pela `run`.
+                            void run(() =>
+                              clientApi(`/api/admin/stages/${s.id}`, 'PATCH', {
+                                [field]: value,
+                              }).then(() => showToast()),
                             ).finally(() =>
                               setFlagPendente((o) => {
                                 const resto = { ...o };
