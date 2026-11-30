@@ -1,5 +1,5 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { api, closeTestApp, createTestApp, owner, resetAuthState } from './helpers.js';
 
 /**
@@ -470,5 +470,90 @@ describe('Lead perdido', () => {
     const base = { version: task.version, note: 'Ok', next: 'LOST' };
     expect((await complete(task.id, { ...base, at: inDays(1) })).status).toBe(400);
     expect((await complete(task.id, { ...base, closerId: ids('sonia') })).status).toBe(400);
+  });
+});
+
+/**
+ * NPAC-87 (Igor, 30/11/2026, "11C, 12A, 13A, 14B"): "Ligar para a pessoa" leva para a etapa que a liderança
+ * marcou (a "Ligações"), de qualquer etapa menos Agendou Pagamento e Venda; a ligação é antes de agendar,
+ * então lead com reunião marcada fica onde está (o mesmo vale para "Novo follow-up"). De Ligações,
+ * "Agendou reunião" vai para Agendado do Follow.
+ */
+describe('Ligar para a pessoa e a etapa da liderança', () => {
+  let ligacoes: string;
+  beforeEach(async () => {
+    const [s] = await owner<{ id: string }[]>`
+      insert into pipeline_stages (key, label, position, call_target, unknown_income)
+      values ('C_LIGA0001', 'Ligações', 99, true, true) returning id`;
+    ligacoes = s!.id;
+  });
+  afterEach(async () => {
+    await owner`update leads set stage_id = (select id from pipeline_stages where key = 'SONDAGEM')
+      where stage_id = ${ligacoes}`;
+    await owner`delete from pipeline_stages where id = ${ligacoes}`;
+  });
+  const call = (task: { id: string; version: number }, at = inDays(1)) =>
+    complete(task.id, { version: task.version, note: 'Vou ligar amanhã', next: 'CALL', at });
+  const marcada = () =>
+    h.post(
+      '/api/meetings',
+      { leadId: lead, closerId: ids('sonia'), scheduledAt: inDays(2), origin: 'DIRETO' },
+      ale,
+    );
+
+  it('leva o lead para Ligações com a hora da ligação como próximo contato', async () => {
+    const task = await overdueTask();
+    const at = inDays(1);
+    expect((await call(task, at)).status).toBe(200);
+    expect(await stageOf()).toBe('C_LIGA0001');
+    const [l] = await owner<{ next_contact_at: Date }[]>`
+      select next_contact_at from leads where id = ${lead}`;
+    expect(l!.next_contact_at.toISOString()).toBe(at);
+    expect(await kinds()).toContain('lead.moved:stageKey,nextContactAt');
+  });
+
+  it('lead sem renda também vai (12A)', async () => {
+    await owner`update leads set income_band = 'DESCOBRINDO' where id = ${lead}`;
+    expect((await call(await overdueTask())).status).toBe(200);
+    expect(await stageOf()).toBe('C_LIGA0001');
+  });
+
+  it('com reunião marcada, "Ligar para a pessoa" e "Novo follow-up" só mudam a data', async () => {
+    expect((await marcada()).status).toBe(201);
+    expect((await call(await overdueTask())).status).toBe(200);
+    expect(await stageOf()).toBe('SONDAGEM');
+    const task = await overdueTask();
+    const res = await complete(task.id, {
+      version: task.version,
+      note: 'Falei com ela',
+      next: 'FOLLOW_UP',
+      at: inDays(3),
+    });
+    expect(res.status).toBe(200);
+    expect(await stageOf()).toBe('SONDAGEM');
+  });
+
+  it('sem etapa marcada, "Ligar para a pessoa" só muda a data', async () => {
+    await owner`update pipeline_stages set call_target = false where id = ${ligacoes}`;
+    expect((await call(await overdueTask())).status).toBe(200);
+    expect(await stageOf()).toBe('SONDAGEM');
+  });
+
+  it('de Ligações, "Agendou reunião" vai para Agendado do Follow (14B)', async () => {
+    await owner`update leads set stage_id = ${ligacoes} where id = ${lead}`;
+    const task = await overdueTask();
+    const res = await complete(task.id, {
+      version: task.version,
+      note: 'Marcou com o closer',
+      next: 'MEETING',
+      at: inDays(2),
+      closerId: ids('sonia'),
+    });
+    expect(res.status).toBe(200);
+    expect(await stageOf()).toBe('AGENDADO_FOLLOW');
+    const [m] = await owner<
+      { origin: string }[]
+    >`select origin from meetings where lead_id = ${lead}`;
+    expect(m!.origin).toBe('FOLLOW');
   });
 });

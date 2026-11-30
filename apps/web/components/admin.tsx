@@ -41,6 +41,7 @@ import {
 import { AdicionarArea, CargosPorArea, pedidoDeArea, type MudancaDeArea } from './areas-conta';
 import { Avatar, AVATAR_OUTRO } from './avatar';
 import { CargoTag } from './role-tag';
+import { showToast } from './toast';
 import { button, control, Field, FormError, quietButton } from './crm-ui';
 
 type User = ContaEquipe;
@@ -57,7 +58,17 @@ type Product = {
   mentoria: 'RDV' | '2M' | '6M' | null;
   active: boolean;
 };
-type Stage = { id: string; key: string; label: string; position: number };
+type Stage = {
+  id: string;
+  key: string;
+  label: string;
+  position: number;
+  system: boolean;
+  /** NPAC-87: "Ligar para a pessoa" leva para esta etapa. */
+  callTarget: boolean;
+  /** NPAC-87: aceita lead em "Descobrindo renda". */
+  unknownIncome: boolean;
+};
 type Lgpd = {
   id: string;
   kind: 'ACCESS' | 'CORRECTION' | 'DELETION';
@@ -187,6 +198,8 @@ export function Admin({
   const [area, setArea] = useState<FiltroArea>(diretor ? initialArea : undefined);
   const hora = new Date(agora);
   const [data, setData] = useState(initial);
+  /** Caixas das etapas (NPAC-87): mudam no clique; o valor provisório sai quando a resposta chega. */
+  const [flagPendente, setFlagPendente] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   /** Linha extra do convite: o usuário e a senha também foram por e-mail. */
@@ -833,23 +846,62 @@ export function Admin({
           </p>
           <div className="grid gap-x-6 gap-y-3 md:grid-cols-2 2xl:grid-cols-3 4xl:grid-cols-4">
             {data.stages.map((s) => (
-              <form
-                key={s.id}
-                className="flex items-end gap-2 [&>div]:flex-1"
-                onSubmit={(e: FormEvent<HTMLFormElement>) => {
-                  e.preventDefault();
-                  const label = String(new FormData(e.currentTarget).get('label'));
-                  void run(
-                    () => clientApi(`/api/admin/stages/${s.id}`, 'PATCH', { label }),
-                    'Etapa renomeada',
-                  );
-                }}
-              >
-                <Field label={`${s.position}. ${s.key}`}>
-                  <input name="label" className={control} defaultValue={s.label} required />
-                </Field>
-                <button className={quietButton}>Salvar</button>
-              </form>
+              <div key={s.id} className="flex flex-col gap-2">
+                <form
+                  className="flex items-end gap-2 [&>div]:flex-1"
+                  onSubmit={(e: FormEvent<HTMLFormElement>) => {
+                    e.preventDefault();
+                    const label = String(new FormData(e.currentTarget).get('label'));
+                    void run(
+                      () => clientApi(`/api/admin/stages/${s.id}`, 'PATCH', { label }),
+                      'Etapa renomeada',
+                    );
+                  }}
+                >
+                  <Field label={`${s.position}. ${s.key}`}>
+                    <input name="label" className={control} defaultValue={s.label} required />
+                  </Field>
+                  <button className={quietButton}>Salvar</button>
+                </form>
+                {/* NPAC-87 (Igor, 30/11/2026): a etapa criada pela liderança diz para que serve. */}
+                {!s.system && (
+                  <div className="flex flex-col gap-1 text-sm">
+                    {(
+                      [
+                        ['callTarget', '“Ligar para a pessoa” leva para esta etapa'],
+                        ['unknownIncome', 'Aceita lead sem renda'],
+                      ] as const
+                    ).map(([field, text]) => (
+                      <label key={field} className="toque flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-[var(--gold-deep)]"
+                          checked={flagPendente[`${s.id}:${field}`] ?? s[field]}
+                          onChange={(e) => {
+                            const value = e.currentTarget.checked;
+                            const k = `${s.id}:${field}`;
+                            setFlagPendente((o) => ({ ...o, [k]: value }));
+                            // "Salvo" no canto (`showToast`): o aviso do topo empurrava a tela e o
+                            // clique seguinte caía fora da caixa. Erro segue no topo, pela `run`.
+                            void run(() =>
+                              clientApi(`/api/admin/stages/${s.id}`, 'PATCH', {
+                                [field]: value,
+                              }).then(() => showToast()),
+                            ).finally(() =>
+                              setFlagPendente((o) => {
+                                const resto = { ...o };
+                                delete resto[k];
+                                return resto;
+                              }),
+                            );
+                          }}
+                        />
+                        {text}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         </Card>

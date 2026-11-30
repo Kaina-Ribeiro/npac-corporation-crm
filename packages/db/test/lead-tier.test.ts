@@ -110,6 +110,36 @@ describe('Descobrindo renda só em Criando Relacionamento', () => {
     expect(await tierOf(id)).toBe('DESCOBRINDO');
   });
 
+  // NPAC-87 (Igor, 30/11/2026, "12A"): a etapa da liderança marcada "Aceita lead sem renda" também aceita.
+  it('etapa da liderança com "Aceita lead sem renda" aceita; sem a marca, recusa', async () => {
+    const ligacoes = await newStage('C_AAAA0001', 'Ligações', 7);
+    const outra = await newStage('C_AAAA0002', 'Reativação', 8);
+    const { id } = await insert('DESCOBRINDO', 'P2');
+    await expect(owner`update leads set stage_id = ${ligacoes} where id = ${id}`).rejects.toThrow(
+      rule,
+    );
+    await owner`update pipeline_stages set unknown_income = true where id = ${ligacoes}`;
+    await owner`update leads set stage_id = ${ligacoes} where id = ${id}`;
+    await expect(owner`update leads set stage_id = ${outra} where id = ${id}`).rejects.toThrow(
+      rule,
+    );
+  });
+
+  it('as opções são só de etapa da liderança e só uma leva o "Ligar para a pessoa"', async () => {
+    await expect(
+      owner`update pipeline_stages set unknown_income = true where key = 'SONDAGEM'`,
+    ).rejects.toThrow(/pipeline_stages_opcoes_lideranca/);
+    await expect(
+      owner`update pipeline_stages set call_target = true where key = 'EM_FOLLOW'`,
+    ).rejects.toThrow(/pipeline_stages_opcoes_lideranca/);
+    const a = await newStage('C_AAAA0003', 'Ligações', 9);
+    const b = await newStage('C_AAAA0004', 'Ligações 2', 10);
+    await owner`update pipeline_stages set call_target = true where id = ${a}`;
+    await expect(
+      owner`update pipeline_stages set call_target = true where id = ${b}`,
+    ).rejects.toThrow(/pipeline_stages_call_target/);
+  });
+
   it('reunião para lead em Descobrindo renda é recusada', async () => {
     const { id } = await insert('DESCOBRINDO', 'P2');
     await expect(owner`

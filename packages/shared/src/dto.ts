@@ -44,7 +44,17 @@ export type Page<T> = { items: T[]; total: number; page: number; pageSize: numbe
 
 export type LeadCatalog = {
   /** `system`: coluna com regra de negócio (renomeia e reordena, não exclui). */
-  stages: { id: string; key: StageKey; label: string; position: number; system: boolean }[];
+  stages: {
+    id: string;
+    key: StageKey;
+    label: string;
+    position: number;
+    system: boolean;
+    /** NPAC-87: "Ligar para a pessoa" leva para esta etapa (só etapa da liderança, uma só). */
+    callTarget: boolean;
+    /** NPAC-87: aceita lead em "Descobrindo renda" (só etapa da liderança). */
+    unknownIncome: boolean;
+  }[];
   team: {
     id: string;
     name: string;

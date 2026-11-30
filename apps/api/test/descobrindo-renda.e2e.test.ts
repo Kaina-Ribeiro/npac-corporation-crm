@@ -109,6 +109,24 @@ describe('Descobrindo renda fica só em Criando Relacionamento', () => {
     expect(volta.status).toBe(200);
   });
 
+  // NPAC-87 (Igor, 30/11/2026, "12A"): a etapa da liderança marcada "Aceita lead sem renda" também aceita.
+  it('etapa da liderança: com "Aceita lead sem renda" passa; sem a marca → 409', async () => {
+    await owner`delete from pipeline_stages where key in ('C_SEMR0001', 'C_SEMR0002')`;
+    await owner`insert into pipeline_stages (key, label, position, unknown_income)
+      values ('C_SEMR0001', 'Ligações', 98, true), ('C_SEMR0002', 'Reativação', 99, false)`;
+    try {
+      const id = await create(lead({ stageKey: 'C_SEMR0001' }));
+      expect((await get(id)).stageKey).toBe('C_SEMR0001');
+      incomeRequired(
+        await h.patch(`/api/leads/${id}`, { version: 1, stageKey: 'C_SEMR0002' }, ale),
+      );
+      incomeRequired(await h.post('/api/leads', lead({ stageKey: 'C_SEMR0002' }), ale));
+    } finally {
+      await owner`truncate lead_timeline, notifications, form_responses, sdr_sale_marks, leads cascade`;
+      await owner`delete from pipeline_stages where key in ('C_SEMR0001', 'C_SEMR0002')`;
+    }
+  });
+
   it('trocar a faixa junto libera as outras etapas', async () => {
     const id = await create(lead({ stageKey: 'SONDAGEM' }));
     const ok = await h.patch(

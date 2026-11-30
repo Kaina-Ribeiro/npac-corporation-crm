@@ -13,5 +13,15 @@ export const INCOME_UNKNOWN_STAGES: readonly string[] = [
   'EM_FOLLOW',
   'PERDIDO',
 ];
-export const stageAllowedForBand = (band: IncomeBand, stageKey: string) =>
-  band !== 'DESCOBRINDO' || INCOME_UNKNOWN_STAGES.includes(stageKey);
+/**
+ * A etapa aceita o lead nessa faixa. Etapa da liderança marcada "Aceita lead sem renda" também aceita
+ * (NPAC-87, Igor "12A"): passe a etapa do catálogo (`{ key, unknownIncome }`) quando tiver.
+ */
+export const stageAllowedForBand = (
+  band: IncomeBand,
+  stage: string | { key: string; unknownIncome?: boolean },
+) =>
+  band !== 'DESCOBRINDO' ||
+  (typeof stage === 'string'
+    ? INCOME_UNKNOWN_STAGES.includes(stage)
+    : INCOME_UNKNOWN_STAGES.includes(stage.key) || stage.unknownIncome === true);

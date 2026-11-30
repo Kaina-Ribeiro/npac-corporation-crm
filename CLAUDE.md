@@ -898,7 +898,8 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   inteiro no JS de `/leads`; o `StageOptions` do `crm-ui.tsx` repete a lista, travada por
   `shared/test/tier-by-income.test.ts`). Outra etapa (cadastro, PATCH de etapa ou faixa), reunião e venda dão 409
   `INCOME_REQUIRED` (`assertIncomeStage`/`assertIncomeKnown` em `api/leads/stage-fields.ts`); o gatilho
-  `leads_descobrindo_so_sondagem` (0095, antes 0041) aceita as três etapas, `meetings_renda_descoberta` (0041) segue;
+  `leads_descobrindo_so_sondagem` (0096; antes 0095 e 0041) aceita as três etapas e a da liderança marcada "Aceita lead
+  sem renda" (NPAC-87; `assertIncomeStage(tx, …)` consulta a etapa), `meetings_renda_descoberta` (0041) segue;
   telas travam via `StageOptions incomeUnknown`. Escolher "Descobrindo renda" no formulário só volta a etapa para
   Criando Relacionamento se a etapa escolhida não aceita o lead sem renda.
 - **Etapas**: `pipeline_stages.key` é texto; `system` é coluna gerada (`key` ∈ `STAGE_KEYS`). A
@@ -928,13 +929,22 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   Em follow-up e No-show → Agendado follow-up; nas outras etapas o lead fica e a reunião entra como follow-up.
   **Novo follow-up** leva o lead para Em follow-up (NPAC-86, Igor 30/11/2026, "9A"; `stagePatch` em
   `task-complete.service.ts`, com as regras do "Mover para": dados de fora da etapa apagados, motivo do Sem Perfil
-  inclusive); quem está em Em follow-up, Agendou Pagamento ou Venda fica e só muda a data (`FICA_NO_FOLLOW_UP`).
+  inclusive); quem está em Em follow-up, Agendou Pagamento ou Venda fica e só muda a data (`FICA_NA_ETAPA`, NPAC-87).
   **Lead perdido** (NPAC-85, Igor 30/11/2026, "5A, 6B, 7A"): `next: 'LOST'` (sem `at`, `closerId` nem `meetingId`, 400)
   leva o lead para Sem Perfil **sem motivo** (`reasonOptional` no `resolveStageFields`, só nesse caminho; o "Mover para"
   continua pedindo) e cancela as reuniões futuras sem resultado (`cancelOpenMeetings`, `cancel_meeting` +
   `meeting.canceled`, `rearm()` depois do commit); a que já passou sem resultado fica. Em Venda Fechada recusa (409
   `SALE_STAGE`, "use “Mover para” na ficha"); já em Sem Perfil só conclui. A janelinha mostra as 4 opções em 2 por
   linha e avisa qual reunião será cancelada.
+  **Ligar para a pessoa → etapa da liderança** (NPAC-87, Igor 30/11/2026, "11C, 12A, 13A, 14B"; a "Ligações" que a Head
+  criou em prod): `pipeline_stages.call_target` (uma só, índice único parcial) e `unknown_income` ("Aceita lead sem
+  renda"), só em etapa da liderança (CHECK `pipeline_stages_opcoes_lideranca`), marcadas em Admin → Etapas (caixas no
+  card de cada etapa da liderança; `PATCH admin/stages/:id { label?, callTarget?, unknownIncome? }`, sistema 400, marcar
+  outra tira da anterior, desmarcar "sem renda" com lead sem renda nela 409). A 0096 marcou as duas na etapa da liderança
+  chamada "Ligações" (se houver uma só). "Ligar para a pessoa" move para a etapa marcada; sem etapa marcada, só muda a
+  data. "Novo follow-up" e "Ligar para a pessoa" não movem de Agendou Pagamento, Venda nem lead com reunião marcada
+  (`FICA_NA_ETAPA` + `hasOpenMeeting`; Igor: "a ligação é antes de agendar"). De Ligações, "Agendou reunião" vai para
+  Agendado do Follow (reunião com origem FOLLOW, que só conta no relatório de agendamentos).
   O closer e a tarefa pessoal concluem direto, como antes. **Reunião já marcada** (NPAC-81, Igor 27/11/2026: duplicava):
   com "Agendou reunião", a janelinha busca `/api/meetings?leadId=` e, havendo reunião em aberto (sem resultado, não
   cancelada, futura), mostra "Reunião já marcada" (dia, hora e closer) já escolhida, mais "Marcar outra reunião" (os
