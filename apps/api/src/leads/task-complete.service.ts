@@ -84,10 +84,10 @@ export class TaskCompleteService {
     input: TaskCompletion,
     meta: RequestMeta,
   ) {
-    if (input.at && input.at.getTime() <= Date.now())
-      throw new BadRequestException(
-        input.next === 'MEETING' ? 'Escolha um horário futuro.' : 'Escolha uma data futura.',
-      );
+    // "Agendou reunião" aceita a reunião que já começou (NPAC-84, Igor 30/11/2026, "3A"); o próximo
+    // contato (follow-up e ligação) segue só futuro.
+    if (input.next !== 'MEETING' && input.at && input.at.getTime() <= Date.now())
+      throw new BadRequestException('Escolha uma data futura.');
     if (input.next === 'MEETING') {
       if (!can(u, 'meeting:schedule')) throw new ForbiddenException();
       if (!input.meetingId && !input.closerId)

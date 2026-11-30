@@ -78,7 +78,12 @@ export function LeadForm({
     try {
       stageBody = sold
         ? readSoldFields(form, saleKey)
-        : readStageFields(stage, form, { changed, withMeeting: !openMeeting, role: me.role });
+        : readStageFields(stage, form, {
+            changed,
+            withMeeting: !openMeeting,
+            role: me.role,
+            pastMeeting: !lead,
+          });
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);

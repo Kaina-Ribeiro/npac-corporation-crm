@@ -86,7 +86,7 @@ describe('leadUpdateSchema: e-mail', () => {
 // Campos por etapa (NPAC-38): o formato é validado aqui; quando cada um é exigido, a API decide.
 describe('campos por etapa', () => {
   const future = new Date(Date.now() + 86_400_000).toISOString();
-  it('reunião: data futura e closer', () => {
+  it('reunião: closer obrigatório; no cadastro o horário pode ter passado, ao mover não (NPAC-84)', () => {
     const r = leadCreateSchema.parse({
       ...base,
       stageKey: 'AGENDADO_DIRETO',
@@ -94,7 +94,13 @@ describe('campos por etapa', () => {
     });
     expect(r.meeting?.scheduledAt).toBeInstanceOf(Date);
     const past = { scheduledAt: '2020-01-01T12:00:00Z', closerId: 'u-sonia' };
-    expect(leadCreateSchema.safeParse({ ...base, meeting: past }).success).toBe(false);
+    expect(
+      leadCreateSchema.safeParse({ ...base, stageKey: 'AGENDADO_DIRETO', meeting: past }).success,
+    ).toBe(true);
+    expect(
+      leadUpdateSchema.safeParse({ version: 1, stageKey: 'AGENDADO_DIRETO', meeting: past })
+        .success,
+    ).toBe(false);
     expect(leadCreateSchema.safeParse({ ...base, meeting: { scheduledAt: future } }).success).toBe(
       false,
     );
