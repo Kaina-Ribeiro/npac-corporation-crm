@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { withUser, type Db, type Tx } from '@npac/db';
 import { isLeader, spDayRange, TIER_LABELS, TIERS, type AuthUser, type Tier } from '@npac/shared';
+import { somarMes } from '@npac/shared/dashboard-mes';
 import { MEETING_VALUE_CENTS } from '@npac/shared/money';
 import { sql, type SQL } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service.js';
@@ -15,6 +16,8 @@ export type ReportQuery = {
   period: 'TODAY' | 'MONTH' | 'RANGE' | 'ALL';
   from?: string;
   to?: string;
+  /** Mês já fechado ('AAAA-MM'), só com `period: 'MONTH'` (Dashboard, NPAC-88). */
+  month?: string;
   sdrId?: string;
   closerId?: string;
   source?: string;
@@ -23,6 +26,8 @@ export type ReportQuery = {
   productId?: string;
 };
 function window(q: ReportQuery) {
+  if (q.month !== undefined && q.period !== 'MONTH')
+    throw new BadRequestException('O mês só vale com o período do mês');
   const today = spDayRange(new Date());
   let start = today.start,
     end = today.end;
@@ -40,6 +45,20 @@ function window(q: ReportQuery) {
       month: '2-digit',
     }).formatToParts(new Date());
     const v = (key: string) => parts.find((p) => p.type === key)!.value;
+    const atual = `${v('year')}-${v('month')}`;
+    // Mês já fechado (NPAC-88, Dashboard): o mês inteiro contra o mês anterior inteiro.
+    if (q.month && q.month !== atual) {
+      if (q.month > atual) throw new BadRequestException('Escolha um mês que já passou');
+      const first = (mes: string) => spDayRange(new Date(`${mes}-01T12:00:00Z`)).start;
+      const monthStart = first(q.month);
+      return {
+        start: monthStart,
+        end: first(somarMes(q.month, 1)),
+        prevStart: first(somarMes(q.month, -1)),
+        prevEnd: monthStart,
+        wholeMonth: true,
+      };
+    }
     start = spDayRange(new Date(`${v('year')}-${v('month')}-01T12:00:00Z`)).start;
     // Comparação: os mesmos dias do mês anterior (1º até o dia de hoje).
     const prevMonth = new Date(`${v('year')}-${v('month')}-01T12:00:00Z`);
@@ -52,6 +71,7 @@ function window(q: ReportQuery) {
       prevEnd: new Date(
         Math.min(start.getTime(), prevStart.getTime() + (end.getTime() - start.getTime())),
       ),
+      wholeMonth: false,
     };
   }
   return {
@@ -59,6 +79,7 @@ function window(q: ReportQuery) {
     end,
     prevStart: new Date(start.getTime() - (end.getTime() - start.getTime())),
     prevEnd: start,
+    wholeMonth: false,
   };
 }
 function scope(q: ReportQuery) {
@@ -174,6 +195,30 @@ async function people(tx: Tx, base: SQL, start: Date, end: Date) {
   return { bySdr: bySdr.map(numeric), byCloser: byCloser.map(numeric) };
 }
 
+/** Vendas do período anterior (mesmo escopo e filtros), para a comparação do card de faturamento. */
+function prevDeals(q: ReportQuery, w: ReturnType<typeof window>) {
+  const sdr = q.sdrId ?? null;
+  const closer = q.closerId ?? null;
+  const product = q.productId ?? null;
+  return sql`select d.total_cents,d.closed_at from deals d where d.lead_id in(select id from scope) and d.reversed_at is null and d.closed_at>=${w.prevStart.toISOString()} and d.closed_at<${w.prevEnd.toISOString()}
+      and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid)`;
+}
+
+/**
+ * Mês fechado (NPAC-88): vendido por dia do mês anterior **inteiro**. Por posição (`dailySql`), um
+ * mês anterior mais longo perderia os últimos dias (março contra fevereiro, outubro contra setembro).
+ */
+function prevMonthSql(base: SQL, q: ReportQuery, w: ReturnType<typeof window>) {
+  const ps = w.prevStart.toISOString();
+  const pe = w.prevEnd.toISOString();
+  return sql`${base},
+    prev as(${prevDeals(q, w)}),
+    days as(select g.day::date as day from generate_series((${ps}::timestamptz at time zone 'America/Sao_Paulo')::date,
+      ((${pe}::timestamptz - interval '1 millisecond') at time zone 'America/Sao_Paulo')::date, interval '1 day') as g(day)),
+    dq as(select (closed_at at time zone 'America/Sao_Paulo')::date as day,sum(total_cents) as n from prev group by 1)
+    select to_char(x.day, 'YYYY-MM-DD') as date,coalesce(dq.n,0) as "soldCents" from days x left join dq on dq.day=x.day order by x.day`;
+}
+
 /**
  * Um ponto por dia (Brasília) para os gráficos; dias sem movimento entram zerados. Agrega com
  * `group by` do dia e junta na série (antes: uma subconsulta por dia). Cada linha leva também o
@@ -182,14 +227,10 @@ async function people(tx: Tx, base: SQL, start: Date, end: Date) {
 function dailySql(base: SQL, q: ReportQuery, w: ReturnType<typeof window>) {
   const s = w.start.toISOString();
   const e = w.end.toISOString();
-  const sdr = q.sdrId ?? null;
-  const closer = q.closerId ?? null;
-  const product = q.productId ?? null;
   const day = (col: SQL) => sql`(${col} at time zone 'America/Sao_Paulo')::date`;
   const prevFirst = sql`(${w.prevStart.toISOString()}::timestamptz at time zone 'America/Sao_Paulo')::date`;
   return sql`${base},
-    prev as(select d.total_cents,d.closed_at from deals d where d.lead_id in(select id from scope) and d.reversed_at is null and d.closed_at>=${w.prevStart.toISOString()} and d.closed_at<${w.prevEnd.toISOString()}
-      and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid)),
+    prev as(${prevDeals(q, w)}),
     days as(select g.day::date as day, g.i from generate_series((${s}::timestamptz at time zone 'America/Sao_Paulo')::date,
       ((${e}::timestamptz - interval '1 millisecond') at time zone 'America/Sao_Paulo')::date, interval '1 day') with ordinality as g(day, i)),
     dl as(select ${day(sql`created_at`)} as day,count(*) as n from scope where created_at>=${s} and created_at<${e} group by 1),
@@ -317,6 +358,22 @@ export class ReportsService {
       };
     });
   }
+  /**
+   * Primeiro mês com dado que a pessoa enxerga (NPAC-88, "1A": a lista do Dashboard vai até ele):
+   * lead criado, reunião com resultado ou venda, pela RLS de quem pede. Sem nenhum, `null`.
+   */
+  async firstMonth(u: AuthUser): Promise<{ first: string | null }> {
+    const [row] = await withUser(this.db, u.id, (tx) =>
+      tx.execute<{ first: string | null }>(
+        sql`select to_char(min(t) at time zone 'America/Sao_Paulo','YYYY-MM') as first from (
+          select min(created_at) as t from leads where deleted_at is null
+          union all select min(outcome_at) from meetings where canceled_at is null
+          union all select min(closed_at) from deals where reversed_at is null) x`,
+      ),
+    );
+    return { first: row?.first ?? null };
+  }
+
   async search(u: AuthUser, query: ReportQuery, opts: { audit?: boolean } = {}) {
     const q = { ...query, sdrId: sdrDoFiltro(u, query.sdrId) };
     const w = window(q);
@@ -333,6 +390,11 @@ export class ReportsService {
         );
         const { bySdr, byCloser } = await people(tx, base, start, end);
         const days = await tx.execute<Record<string, unknown>>(dailySql(base, q, w));
+        // O SDR não recebe a comparação de venda: no mês fechado, nem calcula.
+        const prevDays =
+          w.wholeMonth && u.role !== 'SDR'
+            ? await tx.execute<Record<string, unknown>>(prevMonthSql(base, q, w))
+            : undefined;
         const saleBonus =
           u.role === 'SDR'
             ? await sdrSaleBonus(tx, u.id, start, end, false)
@@ -357,7 +419,9 @@ export class ReportsService {
             }),
           ),
           // Vendido por dia no período anterior equivalente (mesmo escopo e filtros).
-          previousDaily: days.map((d) => numeric({ date: d.prevDate, soldCents: d.prevSoldCents })),
+          previousDaily: prevDays
+            ? prevDays.map((d) => numeric({ date: d.date, soldCents: d.soldCents }))
+            : days.map((d) => numeric({ date: d.prevDate, soldCents: d.prevSoldCents })),
           bySdr,
           byCloser,
           leads: [...rows],
