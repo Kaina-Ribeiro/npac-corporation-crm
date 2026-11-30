@@ -157,11 +157,8 @@ export const leadCreateSchema = z
     // Sem a venda agora: o produto vendido (obrigatório; do closer da reunião). NPAC-41.
     soldProductId: z.uuid().optional(),
   })
-  // Agendados: reunião futura. Na Venda o horário é passado e a API responde em português.
-  .refine(
-    (v) => v.stageKey === 'VENDA' || !v.meeting || v.meeting.scheduledAt.getTime() > Date.now(),
-    { message: 'Escolha um horário futuro', path: ['meeting', 'scheduledAt'] },
-  )
+  // Agendados: no cadastro a reunião pode já ter começado, de qualquer dia (NPAC-84, Igor 30/11/2026,
+  // "1B, 2A, 4C"); entra agendada, sem resultado. Mover para Agendado (PATCH) segue só futuro.
   .refine((v) => v.phone !== undefined || v.instagram !== undefined, {
     message: 'Informe telefone ou Instagram',
     path: ['phone'],

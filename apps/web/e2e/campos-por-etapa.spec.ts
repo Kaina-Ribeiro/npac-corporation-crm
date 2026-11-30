@@ -95,6 +95,44 @@ test('cadastro em Agendado Direto pede a reunião e a cria junto com o lead', as
   expect(m?.origin).toBe('DIRETO');
 });
 
+// NPAC-84 (Igor, 30/11/2026, "1B, 2A"): a reunião começou antes do cadastro do lead. No cadastro o
+// horário passado entra (agendada, sem resultado); ao mover para Agendado, continua só futuro.
+test('cadastro em Agendado Direto aceita a reunião que já começou; mover não', async ({ page }) => {
+  await login(page, 'ale@npac.com.br');
+  await page.goto('/leads/new');
+  await page.getByLabel('Etapa', { exact: true }).selectOption('AGENDADO_DIRETO');
+  await page.getByLabel('Nome', { exact: true }).fill('Lead reunião já começou');
+  await page.getByLabel('Instagram', { exact: true }).fill(`@ja.comecou.${Date.now()}`);
+  await page.getByLabel('Faixa de renda', { exact: true }).selectOption('R8_15K');
+  await page.getByLabel('Origem', { exact: true }).selectOption('BIO');
+  await page
+    .getByLabel('Data e hora da reunião (Brasília)', { exact: true })
+    .fill('2026-11-02T10:30');
+  await page.getByLabel('Closer da reunião', { exact: true }).selectOption({ label: 'Sônia' });
+  await page.getByRole('button', { name: 'Cadastrar lead', exact: true }).click();
+  await page.waitForURL(/\/leads\/[0-9a-f-]{36}$/);
+  await expect(page.getByText('02/11/2026, 10:30 · Sônia')).toBeVisible();
+  await expect(page.getByText('Agendado Direto · P1 · SDR Ale')).toBeVisible();
+  const id = page.url().split('/').pop()!;
+  const [m] = await owner<{ outcome: string | null }[]>`
+    select outcome from meetings where lead_id = ${id}`;
+  expect(m).toEqual({ outcome: null });
+  await page.screenshot({ path: 'test-results/npac-84-cadastro-ficha.png', fullPage: true });
+
+  // Ficha de outro lead: "Mover para" Agendado com horário passado é recusado na tela.
+  const outro = await newLead(page, 'Lead mover passado', `@mover.passado.${Date.now()}`);
+  await page.goto(`/leads/${outro}`);
+  await page.getByLabel('Mover para', { exact: true }).selectOption('AGENDADO_DIRETO');
+  const mover = page.locator('form', { has: page.getByLabel('Mover para', { exact: true }) });
+  await mover
+    .getByLabel('Data e hora da reunião (Brasília)', { exact: true })
+    .fill('2026-11-02T10:30');
+  await mover.getByLabel('Closer da reunião', { exact: true }).selectOption({ label: 'Sônia' });
+  await mover.getByRole('button', { name: 'Mover', exact: true }).click();
+  await expect(page.getByText('Escolha um horário futuro para a reunião.')).toBeVisible();
+  expect(await owner`select 1 from meetings where lead_id = ${outro}`).toHaveLength(0);
+});
+
 test('ficha: Sem Perfil + Outro exige o texto; Agendou Pagamento do SDR pede produto e closer', async ({
   page,
 }) => {

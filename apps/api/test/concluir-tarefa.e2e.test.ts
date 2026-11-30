@@ -302,6 +302,28 @@ describe('Agendou reunião com reunião já marcada', () => {
     expect(t!.completed_at).toBeNull();
   });
 
+  it('NPAC-84 (3A): Agendou reunião aceita reunião que já começou; follow-up e ligação não', async () => {
+    const task = await overdueTask();
+    const at = inDays(-0.5);
+    const res = await complete(task.id, {
+      version: task.version,
+      note: 'Já estava na reunião',
+      next: 'MEETING',
+      at,
+      closerId: ids('sonia'),
+    });
+    expect(res.status).toBe(200);
+    const rows = await owner<{ scheduled_at: Date; outcome: string | null }[]>`
+      select scheduled_at, outcome from meetings where lead_id = ${lead}`;
+    expect(rows.map((m) => [m.scheduled_at.toISOString(), m.outcome])).toEqual([[at, null]]);
+    expect(await stageOf()).toBe('AGENDADO_DIRETO');
+    const other = await overdueTask();
+    for (const next of ['FOLLOW_UP', 'CALL'])
+      expect(
+        (await complete(other.id, { version: other.version, note: 'Ok', next, at })).status,
+      ).toBe(400);
+  });
+
   it('meetingId só com Agendou reunião e sem horário nem closer (400)', async () => {
     const m = await openMeeting();
     const task = await overdueTask();

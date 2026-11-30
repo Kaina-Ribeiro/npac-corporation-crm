@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-84-reuniao-ja-comecou',
+    data: '2026-11-30',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'calendar',
+    titulo: 'Reunião que já começou',
+    texto:
+      'Agora dá para cadastrar o lead em Agendado com a reunião que já começou, de qualquer dia. No “Concluir tarefa”, “Agendou reunião” também aceita horário que já passou. Depois, marque Realizada ou No-show, como sempre.',
+    onde: 'Leads → Novo lead e Concluir tarefa',
+  },
+  {
     id: 'npac-79-renovacoes',
     data: '2026-11-26',
     para: ['acompanhamento'],

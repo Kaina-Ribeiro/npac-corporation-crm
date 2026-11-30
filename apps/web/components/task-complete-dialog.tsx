@@ -270,7 +270,8 @@ export function TaskCompleteDialog({
                 name="at"
                 type="datetime-local"
                 required
-                min={toBrasiliaInput(now)}
+                // A reunião pode já ter começado (NPAC-84, "3A"); o próximo contato, só adiante.
+                min={next === 'MEETING' ? undefined : toBrasiliaInput(now)}
                 className={control}
               />
             </Field>

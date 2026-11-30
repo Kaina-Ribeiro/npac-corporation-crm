@@ -176,6 +176,77 @@ describe('Agendados pedem a reunião', () => {
   });
 });
 
+// NPAC-84 (Igor, 30/11/2026, "1B, 2A, 4C"): cadastrar o lead com a reunião que já começou. Só o
+// cadastro aceita horário passado, de qualquer dia; a reunião entra agendada, sem resultado.
+describe('cadastro com reunião que já começou', () => {
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+  it.each([
+    ['começou há 4 minutos', 4 * 60_000],
+    ['de 10 dias atrás', 10 * 86_400_000],
+    ['de mais de um ano atrás', 400 * 86_400_000],
+  ])('%s: cria o lead e a reunião sem resultado', async (_, ms) => {
+    const scheduledAt = ago(ms);
+    const id = await create(
+      lead({ stageKey: 'AGENDADO_DIRETO', meeting: { scheduledAt, closerId: ids.sonia } }),
+    );
+    const rows = await owner<{ scheduled_at: Date; outcome: string | null; origin: string }[]>`
+      select scheduled_at, outcome, origin from meetings where lead_id = ${id}`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.scheduled_at.toISOString()).toBe(scheduledAt);
+    expect(rows[0]!.outcome).toBeNull();
+    expect(rows[0]!.origin).toBe('DIRETO');
+    expect((await get(id)).stageKey).toBe('AGENDADO_DIRETO');
+  });
+
+  it('a liderança também cadastra no Agendado do Follow com horário passado', async () => {
+    const id = await createAsHead(
+      lead({
+        stageKey: 'AGENDADO_FOLLOW',
+        meeting: { scheduledAt: ago(3_600_000), closerId: ids.sonia },
+      }),
+    );
+    expect((await meetingsOf(id)).map((m) => m.origin)).toEqual(['FOLLOW']);
+  });
+
+  it('mover para Agendado continua pedindo horário futuro (2A)', async () => {
+    const id = await create(lead());
+    const res = await h.patch(
+      `/api/leads/${id}`,
+      {
+        version: 1,
+        stageKey: 'AGENDADO_DIRETO',
+        meeting: { scheduledAt: ago(4 * 60_000), closerId: ids.sonia },
+      },
+      ale,
+    );
+    expect(res.status).toBe(400);
+    expect(await meetingsOf(id)).toHaveLength(0);
+  });
+
+  it('"Agendar reunião" da ficha continua pedindo horário futuro (2A)', async () => {
+    const id = await create(lead());
+    const res = await h.post(
+      '/api/meetings',
+      { leadId: id, origin: 'DIRETO', scheduledAt: ago(4 * 60_000), closerId: ids.sonia },
+      ale,
+    );
+    expect(res.status).toBe(400);
+    expect(await meetingsOf(id)).toHaveLength(0);
+  });
+
+  it('reunião passada não arma lembrete', async () => {
+    await create(
+      lead({
+        stageKey: 'AGENDADO_DIRETO',
+        meeting: { scheduledAt: ago(4 * 60_000), closerId: ids.sonia },
+      }),
+    );
+    const [next] = await owner<{ at: Date | null }[]>`select meeting_reminder_next(now()) as at`;
+    expect(next!.at).toBeNull();
+  });
+});
+
 // Closer e liderança: o SDR informa só produto e closer (`pagamento-sdr.e2e.test.ts`).
 describe('Agendou Pagamento pede data, produto e valor', () => {
   it('sem os três → 409 PAYMENT_REQUIRED; com eles grava no lead', async () => {

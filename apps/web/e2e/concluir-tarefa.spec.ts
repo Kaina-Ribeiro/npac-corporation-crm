@@ -170,6 +170,42 @@ test('ficha: o "Concluir" das Tarefas abre a mesma janelinha', async ({ page }) 
   await expect(page.getByText(`Próximo contato: ${quando.ficha}`)).toBeVisible();
 });
 
+// NPAC-84 (Igor, 30/11/2026, "3A"): "Agendou reunião" aceita a reunião que já começou.
+test('ficha: "Agendou reunião" com horário que já passou', async ({ page }) => {
+  await login(page, 'ale@npac.com.br');
+  const sufixo = unico();
+  const titulo = `Já começou ${sufixo}`;
+  const id = await leadComTarefa(page, `Lead já começou ${sufixo}`, titulo);
+  await page.goto(`/leads/${id}`);
+  const janela = await abrirJanelinha(
+    page,
+    section(page, /^Tarefas$/).getByRole('button', { name: `Concluir ${titulo}` }),
+  );
+  await janela.getByLabel('O que aconteceu', { exact: true }).fill(`Em reunião ${sufixo}`);
+  await janela.locator('label', { hasText: 'Agendou reunião' }).click();
+  const campo = janela.getByLabel('Data e hora da reunião (Brasília)', { exact: true });
+  await expect(campo).not.toHaveAttribute('min');
+  await campo.fill('2026-11-02T10:30');
+  await janela.getByLabel('Closer da reunião', { exact: true }).selectOption({ label: 'Sônia' });
+  await janela.getByRole('button', { name: 'Concluir', exact: true }).click();
+  await expect(janela).toBeHidden();
+  await expect(page.getByText('02/11/2026, 10:30 · Sônia')).toBeVisible();
+  // Follow-up e ligação continuam só adiante.
+  const outra = await page.request.post(`/api/leads/${id}/tasks`, {
+    data: { title: `Outra ${sufixo}`, dueAt: new Date(Date.now() - 3_600_000).toISOString() },
+  });
+  expect(outra.ok()).toBe(true);
+  await page.reload();
+  const segunda = await abrirJanelinha(
+    page,
+    section(page, /^Tarefas$/).getByRole('button', { name: `Concluir Outra ${sufixo}` }),
+  );
+  await segunda.locator('label', { hasText: 'Novo follow-up' }).click();
+  await expect(
+    segunda.getByLabel('Nova data de contato (Brasília)', { exact: true }),
+  ).toHaveAttribute('min', /.+/);
+});
+
 test('Cancelar fecha a janelinha sem concluir', async ({ page }) => {
   await login(page, 'ale@npac.com.br');
   const sufixo = unico();

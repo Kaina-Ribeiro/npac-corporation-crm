@@ -861,6 +861,11 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   disso o SDR não mexe mais. `closer_has_lead` vale também para `leads.closer_id` nessa etapa e, com
   venda ativa dele, depois dela. Closer sem reunião que tira o lead da etapa o perde: a timeline
   grava antes do UPDATE (`lead-mutations.service.ts`).
+  **Reunião que já começou** (NPAC-84, Igor 30/11/2026, "1B, 2A, 3A, 4C"): só o **cadastro** em Agendado
+  (`leadCreateSchema`, `readStageFields(..., { pastMeeting: true })` em `lead-form.tsx`) e o "Agendou reunião" do
+  Concluir tarefa aceitam horário passado, de qualquer dia, sem limite; a reunião entra agendada, sem resultado
+  (lembretes só olham reunião futura, então nada dispara). Mover para Agendado (`stageMeetingSchema`) e o POST
+  `/meetings` ("Agendar reunião" da ficha) seguem só futuro.
 - Ficha: botões WhatsApp (`wa.me`, conversa) e Instagram (perfil, `instagram.com/<usuario>/`, NPAC-41 "3B").
 - **Vendas a registrar no Hoje** (NPAC-51, Gabriel 18/11/2026): `salesToRegister` em `POST /today/search`
   (`api/today/today.service.ts`) lista os leads em Venda sem venda ativa, com o produto, para quem
