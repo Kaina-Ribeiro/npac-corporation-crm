@@ -17,12 +17,19 @@ import {
   type Tier,
 } from '@npac/shared/enums';
 import { money } from '@npac/shared/money';
-import { dashboardRules, readPrefs, reportRules, writePrefs } from '@npac/shared/screen-prefs';
+import { dashboardMesRules, mesLembrado } from '@npac/shared/dashboard-mes';
+import {
+  brasiliaDay,
+  dashboardRules,
+  readPrefs,
+  reportRules,
+  writePrefs,
+} from '@npac/shared/screen-prefs';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { clientApi } from '@/lib/client-api';
 import { DASH_CARDS } from '@/lib/dashboard-layout';
-import { presetFilters, type Preset } from '@/lib/report-presets';
+import { mesFechado, periodFilters, periodPrefs, type Periodo } from '@/lib/report-presets';
 import { rememberPrefs } from '@/lib/screen-prefs';
 import { readPreference } from '@/lib/user-cookie';
 import { control, Field, FormError, quietButton } from './crm-ui';
@@ -130,11 +137,13 @@ function SaleBonusHero({
   daily,
   team,
   monthly,
+  ateHoje,
 }: {
   bonus: NonNullable<ReportDTO['saleBonus']>;
   daily: ReportDTO['daily'];
   team: boolean;
   monthly: boolean;
+  ateHoje: boolean;
 }) {
   const byDay = new Map(bonus.daily.map((d) => [d.date, d.cents]));
   const parts = team
@@ -145,6 +154,7 @@ function SaleBonusHero({
       daily={daily}
       previous={[]}
       monthly={monthly}
+      ateHoje={ateHoje}
       title="Valor a receber por venda feita"
       value={(d) => byDay.get(d.date) ?? 0}
       dayLabel="Valor do dia"
@@ -196,6 +206,7 @@ export function Reports({
   layout,
   prefs,
   initialFilters = {},
+  months = [],
   photos,
 }: {
   initial: ReportDTO;
@@ -214,15 +225,19 @@ export function Reports({
   prefs?: { cookie: string; value: string; force?: boolean };
   /** Filtros lembrados já aplicados na busca do servidor (sem o período padrão). */
   initialFilters?: Record<string, string>;
+  /** Meses fechados de "Outro mês" no Dashboard (NPAC-88, 1A), do mais recente ao primeiro. */
+  months?: { mes: string; rotulo: string }[];
   /** Fotos da equipe (NPAC-53) para a mesa dos closers, a tabela por SDR e o feed. */
   photos?: TeamPhotos;
 }) {
   const [data, setData] = useState(initial),
-    [preset, setPreset] = useState<Preset>((initialFilters.preset as Preset) ?? 'MONTH'),
+    [periodo, setPeriodo] = useState<Periodo>(
+      initialFilters.mes ?? initialFilters.preset ?? 'MONTH',
+    ),
     [sdrId, setSdrId] = useState(initialFilters.sdrId ?? ''),
     [filters, setFilters] = useState<Record<string, string>>(() =>
       dashboard
-        ? { ...presetFilters(preset), ...(sdrId ? { sdrId } : {}) }
+        ? { ...periodFilters(periodo), ...(sdrId ? { sdrId } : {}) }
         : { period: 'MONTH', ...initialFilters },
     ),
     [formKey, setFormKey] = useState(0),
@@ -231,7 +246,9 @@ export function Reports({
     [copied, setCopied] = useState(false);
   const productIds = useMemo(() => products.map((p) => p.id), [products]);
   /** Regras do cookie da tela: o que o Dashboard ou o formulário dos Relatórios mostram. */
-  const rules = dashboard ? dashboardRules(catalog, head) : reportRules(catalog, productIds);
+  const rules = dashboard
+    ? dashboardMesRules(dashboardRules(catalog, head))
+    : reportRules(catalog, productIds);
   const screen = dashboard ? 'dashboard' : 'reports';
   const remember = (values: Record<string, string>) => {
     if (prefs?.cookie) rememberPrefs(screen, prefs.cookie, writePrefs(values, rules));
@@ -240,13 +257,13 @@ export function Reports({
     setData(await clientApi<ReportDTO>('/api/reports/search', 'POST', selected));
   }
   useCrmRefresh(() => load());
-  /** Dashboard da liderança: o SDR escolhido acompanha a troca de período. */
-  async function pick(preset: Preset, sdr = sdrId) {
-    const f = { ...presetFilters(preset), ...(sdr ? { sdrId: sdr } : {}) };
-    setPreset(preset);
+  /** Dashboard: troca o período (atalho ou mês fechado); o SDR escolhido pela liderança acompanha. */
+  async function pick(p: Periodo, sdr = sdrId) {
+    const f = { ...periodFilters(p), ...(sdr ? { sdrId: sdr } : {}) };
+    setPeriodo(p);
     setSdrId(sdr);
     setFilters(f);
-    remember({ preset, sdrId: sdr });
+    remember({ ...periodPrefs(p, brasiliaDay()), sdrId: sdr });
     setBusy(true);
     setError('');
     try {
@@ -316,20 +333,27 @@ export function Reports({
     const saved = readPreference(prefs.cookie, prefs.value) ?? '';
     if (saved === prefs.value) return;
     const f = readPrefs(saved, rules);
+    if (dashboard) {
+      // Mês fechado só no dia em que foi escolhido (NPAC-88, 2A): o de outro dia é o mês atual.
+      const hoje = brasiliaDay();
+      const p: Periodo = mesLembrado(f, hoje) ?? f.preset ?? 'MONTH';
+      const sdr = f.sdrId ?? '';
+      if (writePrefs({ ...periodPrefs(p, hoje), sdrId: sdr }, rules) === prefs.value)
+        rememberPrefs('dashboard', prefs.cookie, prefs.value);
+      else void pick(p, sdr);
+      return;
+    }
     if (f.period === 'RANGE' && !(f.from && f.to)) {
       delete f.period;
       delete f.from;
       delete f.to;
     }
     if (writePrefs(f, rules) === prefs.value) {
-      rememberPrefs(dashboard ? 'dashboard' : 'reports', prefs.cookie, prefs.value);
+      rememberPrefs('reports', prefs.cookie, prefs.value);
       return;
     }
-    if (dashboard) void pick((f.preset as Preset) ?? 'MONTH', f.sdrId ?? '');
-    else {
-      setFormKey((k) => k + 1);
-      void apply({ period: 'MONTH', ...f });
-    }
+    setFormKey((k) => k + 1);
+    void apply({ period: 'MONTH', ...f });
   }, []);
   const filtered = !dashboard && !!writePrefs(filters, rules);
   async function copy() {
@@ -358,6 +382,9 @@ export function Reports({
         : [],
   );
   const bonus = data.saleBonus ?? { cents: 0, count: 0, byProduct: [], daily: [] };
+  /** Mês fechado (NPAC-88): os balões mostram o mês inteiro, sem o "Hoje" no fim da linha. */
+  const fechado = mesFechado(periodo);
+  const mensal = periodo === 'MONTH' || fechado;
   const dashCards: BoardCard[] = !dashboard
     ? []
     : [
@@ -443,7 +470,8 @@ export function Reports({
               previous={data.previousDaily}
               receivedCents={m.receivedCents ?? 0}
               outstandingCents={m.outstandingCents ?? 0}
-              monthly={preset === 'MONTH'}
+              monthly={mensal}
+              ateHoje={!fechado}
             />
           ),
         },
@@ -455,7 +483,8 @@ export function Reports({
             <RevenueHero
               daily={data.daily}
               previous={[]}
-              monthly={preset === 'MONTH'}
+              monthly={mensal}
+              ateHoje={!fechado}
               title="Valor a receber por reunião realizada"
               value={(d) => d.meetingValueCents ?? 0}
               dayLabel="Valor do dia"
@@ -477,7 +506,8 @@ export function Reports({
               bonus={bonus}
               daily={data.daily}
               team={head && !sdrId}
-              monthly={preset === 'MONTH'}
+              monthly={mensal}
+              ateHoje={!fechado}
             />
           ),
         },
@@ -534,7 +564,13 @@ export function Reports({
               photos={photos}
               rows={data.bySdr}
               period={
-                preset === 'TODAY' ? 'Hoje' : preset === 'WEEK' ? 'Últimos 7 dias' : monthName()
+                periodo === 'TODAY'
+                  ? 'Hoje'
+                  : periodo === 'WEEK'
+                    ? 'Últimos 7 dias'
+                    : fechado
+                      ? (months.find((x) => x.mes === periodo)?.rotulo ?? periodo)
+                      : monthName()
               }
             />
           ),
@@ -611,7 +647,7 @@ export function Reports({
                 aria-label="SDR"
                 value={sdrId}
                 disabled={busy}
-                onChange={(e) => void pick(preset, e.target.value)}
+                onChange={(e) => void pick(periodo, e.target.value)}
                 className="min-h-11 rounded-full border border-line bg-[var(--on)] px-4 text-sm font-semibold text-ink transition-colors hover:border-ink2/40"
               >
                 <option value="">Todos os SDRs</option>
@@ -624,6 +660,55 @@ export function Reports({
                   ))}
               </select>
             )}
+            {months.length > 0 && (
+              // "Outro mês" (NPAC-88): mês já fechado ao lado dos atalhos; escolhido, fica dourado.
+              <label
+                className={`flex min-h-11 items-center gap-2 rounded-full border bg-[var(--on)] pl-3.5 text-sm font-semibold text-ink transition-colors ${
+                  fechado
+                    ? 'border-gold-deep shadow-[0_2px_10px_rgba(0,0,0,.08)]'
+                    : 'border-line hover:border-ink2/40'
+                }`}
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                  className={`size-4 flex-none ${fechado ? 'text-gold-deep' : 'text-ink2'}`}
+                >
+                  <rect
+                    x="2.25"
+                    y="3.25"
+                    width="11.5"
+                    height="10.5"
+                    rx="2.25"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                  />
+                  <path
+                    d="M2.5 6.75h11M5.5 1.75v3M10.5 1.75v3"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <select
+                  aria-label="Outro mês"
+                  value={fechado ? periodo : ''}
+                  disabled={busy}
+                  onChange={(e) => e.target.value && void pick(e.target.value)}
+                  className="min-h-11 cursor-pointer rounded-full border-0 bg-transparent pr-4 font-semibold text-ink outline-none [field-sizing:content]"
+                >
+                  <option value="" disabled hidden>
+                    Outro mês
+                  </option>
+                  {months.map((x) => (
+                    <option key={x.mes} value={x.mes}>
+                      {x.rotulo}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div
               role="group"
               aria-label="Período"
@@ -634,11 +719,11 @@ export function Reports({
                 <button
                   key={p}
                   type="button"
-                  aria-pressed={preset === p}
+                  aria-pressed={periodo === p}
                   disabled={busy}
                   onClick={() => void pick(p)}
                   className={`toque min-h-9 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-all first-letter:uppercase ${
-                    preset === p
+                    periodo === p
                       ? 'bg-[var(--on)] text-ink shadow-[0_2px_10px_rgba(0,0,0,.08)]'
                       : 'text-ink2'
                   }`}

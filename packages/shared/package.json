@@ -58,6 +58,10 @@
       "types": "./dist/screen-prefs.d.ts",
       "default": "./dist/screen-prefs.js"
     },
+    "./dashboard-mes": {
+      "types": "./dist/dashboard-mes.d.ts",
+      "default": "./dist/dashboard-mes.js"
+    },
     "./profile": {
       "types": "./dist/profile.d.ts",
       "default": "./dist/profile.js"

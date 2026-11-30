@@ -94,6 +94,7 @@ export function RevenueHero({
   receivedCents = 0,
   outstandingCents = 0,
   monthly,
+  ateHoje = true,
   title = 'Faturamento acumulado',
   value = (d) => d.soldCents ?? 0,
   dayLabel = 'Vendas do dia',
@@ -104,6 +105,8 @@ export function RevenueHero({
   receivedCents?: number;
   outstandingCents?: number;
   monthly: boolean;
+  /** Período que termina hoje: o ponto final leva "Hoje"; mês fechado (NPAC-88) não. */
+  ateHoje?: boolean;
   /** Mesmo card para o valor por reunião realizada do SDR (sem período anterior). */
   title?: string;
   value?: (d: Day) => number;
@@ -138,8 +141,12 @@ export function RevenueHero({
   const n = Math.max(last, 1);
   const x = (i: number) => X0 + (i * (X1 - X0)) / n;
   const y = (v: number) => T + (H - T - B) * (1 - v / max);
-  const line = (vals: number[]) =>
-    vals.length ? 'M' + vals.map((v, i) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' L') : '';
+  const line = (vals: number[], at = x) =>
+    vals.length
+      ? 'M' + vals.map((v, i) => `${at(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' L')
+      : '';
+  // Mês fechado contra um mês anterior mais longo (NPAC-88): a linha tracejada cabe na largura.
+  const xPrev = (i: number) => X0 + (i * (X1 - X0)) / Math.max(prev.length - 1, n);
   const delta = prevSum ? Math.round(((sold - prevSum) * 100) / prevSum) : null;
   const curName = monthly ? monthName(daily[0]?.date) : 'Período';
   const prevName = monthly ? monthName(previous[0]?.date) : 'período anterior';
@@ -226,7 +233,7 @@ export function RevenueHero({
           ))}
           {prev.length > 0 && (
             <path
-              d={line(prev)}
+              d={line(prev, xPrev)}
               fill="none"
               stroke="rgba(255,255,255,.55)"
               strokeWidth="1.5"
@@ -258,16 +265,18 @@ export function RevenueHero({
                 strokeWidth="2.5"
               />
               {/* Total "redondo" (ex.: R$ 10,00) põe o ponto no teto: o rótulo vai para o lado do ponto. */}
-              <text
-                x={y(sold) - 12 < 14 ? x(last) - 12 : x(last)}
-                y={y(sold) - 12 < 14 ? y(sold) + 4 : y(sold) - 12}
-                textAnchor="end"
-                fontSize="12"
-                fontWeight="700"
-                fill="#fff"
-              >
-                Hoje
-              </text>
+              {ateHoje && (
+                <text
+                  x={y(sold) - 12 < 14 ? x(last) - 12 : x(last)}
+                  y={y(sold) - 12 < 14 ? y(sold) + 4 : y(sold) - 12}
+                  textAnchor="end"
+                  fontSize="12"
+                  fontWeight="700"
+                  fill="#fff"
+                >
+                  Hoje
+                </text>
+              )}
             </>
           )}
           {[0, mid, last]

@@ -96,6 +96,17 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   venda `sale-mark.tsx` · menu de CSV `csv-export.tsx` (API: `api/common/csv.ts`) ·
   avisos compartilhados (selo do chat, `(N)` na aba, lembretes) `lib/alerts.ts`, `meeting-reminder.tsx` ·
   push no aparelho `lib/push.ts`, `public/sw.js`, `/conta/avisos`, convite `components/push-invite.tsx`
+- **Dashboard "Outro mês"** (NPAC-88, Igor 30/11/2026, "1A, 2A"): ao lado de Hoje · 7 dias · mês atual, o select
+  "Outro mês" (`reports.tsx`) escolhe um mês fechado. A lista vai do mês passado até o primeiro mês com dado que a pessoa
+  enxerga (1A; `GET /reports/months` → `{ first }`, `firstMonth` em `reports.service.ts`: lead criado, reunião com resultado
+  ou venda, sob a RLS; sem nenhum, o select some). A busca recebe `month: 'AAAA-MM'` só com `period: 'MONTH'` (outro
+  período 400, mês futuro 400, o mês atual = `MONTH`): o mês inteiro contra o mês anterior **inteiro** (`prevMonthSql`; o
+  `dailySql` compara por posição e perderia os últimos dias de um mês anterior mais longo). O cookie do Dashboard guarda
+  `mes` + `dia` e o mês só vale no mesmo dia de Brasília; no dia seguinte abre no mês atual (2A, `mesLembrado`). Regras
+  puras em `sh/dashboard-mes.ts` (`@npac/shared/dashboard-mes`, fora do `screen-prefs.ts` pelo peso de `/leads`); filtros
+  da busca e do cookie em `lib/report-presets.ts` (`periodFilters`, `periodPrefs`). Mês escolhido: borda dourada, atalhos
+  sem marca e os balões pretos sem o "Hoje" no fim da linha (`ateHoje`). Testes: `shared/test/dashboard-mes.test.ts`,
+  `api/test/dashboard-mes.e2e.test.ts`, `e2e/dashboard-mes.spec.ts`, `e2e/mobile-layout-dashboard-mes.spec.ts`.
 - **Cores e contraste** (achados de design de 17/11/2026, plano `docs/plans/achados-design-17-11.md`): todo texto
   passa de 4,5:1 (WCAG AA) no claro e no escuro. Cada cor tem um significado: **dourado = marca, progresso e
   seleção** (barras da jornada, do PME e das metas; `--gold-deep` em barra/borda, `--gold-text` em texto dourado);
