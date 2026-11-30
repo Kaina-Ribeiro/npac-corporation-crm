@@ -1087,7 +1087,10 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
 - Lembretes do dono do lead (`leads.sdr_id`): `H1` (60 min) e `M15` (15 min) com
   "Confirmação enviada" (`POST /meetings/:id/confirm`, `meeting_confirmations` por horário, timeline
   `meeting.confirmed`); `M1` só aviso. Etapa vigente calculada no navegador (`sh/reminders.ts`).
-  Liderança vê "1 h: não confirmada" na ficha. Remarcar recomeça; cancelada/resultado não avisa.
+  Liderança vê "1 h: não confirmada" na ficha. Remarcar recomeça; cancelada/resultado não avisa. Só aparece o lembrete
+  que a reunião já tinha quando foi marcada (NPAC-89, Igor "16A"): `GET /meetings` traz `scheduledSetAt` (criação ou a
+  última remarcação de horário, pela timeline `meeting.rescheduled` com `scheduledAt`) e `ConfirmationSteps`
+  (`lead-detail.tsx`) esconde o lembrete cujo horário já tinha passado nessa hora.
   O **closer da reunião** (`meetings.closer_id`, NPAC-48, 17/11/2026) recebe só o push de `M15` e `M1`
   ("Reunião com X às HH:MM", `closerReminderPayload`), sem o pedido de confirmação; se for o próprio dono, um só.
 - Push dos lembretes: `ReminderScheduler` = um único timer para o próximo (`meeting_reminder_next`),

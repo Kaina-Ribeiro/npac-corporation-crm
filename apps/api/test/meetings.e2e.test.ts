@@ -251,3 +251,37 @@ it('reunião com resultado não remarca, não cancela e só a liderança corrige
   const [m] = await h.get(`/api/meetings?leadId=${leadId}`, ale).then((r) => r.body);
   expect(m).toMatchObject({ outcome: 'DONE', version: 3, canceledAt: null });
 });
+
+// NPAC-89 (Igor, 30/11/2026, "16A"): a ficha só mostra "não confirmada" do lembrete que já existia quando a
+// reunião foi marcada. A lista traz `scheduledSetAt`: quando o horário atual foi marcado.
+it('lista traz quando o horário foi marcado: muda ao remarcar, não ao trocar o closer', async () => {
+  const before = Date.now();
+  const id = await schedule();
+  const at = async () =>
+    new Date(
+      (
+        (await h.get(`/api/meetings?leadId=${leadId}`, head)).body as { scheduledSetAt: string }[]
+      )[0]!.scheduledSetAt,
+    ).getTime();
+  const created = await at();
+  expect(created).toBeGreaterThanOrEqual(before - 1000);
+  await owner`update meetings set created_at = now() - interval '2 days' where id = ${id}`;
+  expect(await at()).toBeLessThan(before - 86_400_000);
+  // Trocar só o closer não muda.
+  expect(
+    (await h.patch(`/api/meetings/${id}`, { version: 1, closerId: ids.ronaldo }, head)).status,
+  ).toBe(200);
+  expect(await at()).toBeLessThan(before - 86_400_000);
+  // Remarcar muda.
+  const resched = Date.now();
+  expect(
+    (
+      await h.patch(
+        `/api/meetings/${id}`,
+        { version: 2, scheduledAt: '2030-01-12T10:00:00-03:00' },
+        head,
+      )
+    ).status,
+  ).toBe(200);
+  expect(await at()).toBeGreaterThanOrEqual(resched - 1000);
+});

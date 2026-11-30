@@ -98,6 +98,8 @@ export type MeetingDTO = {
   version: number;
   /** Etapas de confirmação ("Confirmação enviada") feitas no horário atual. */
   confirmations: import('./reminders.js').ReminderStepConfirm[];
+  /** NPAC-89: quando o horário atual foi marcado (criação ou a última remarcação). */
+  scheduledSetAt: string;
 };
 export type PipelineLead = Pick<
   LeadDTO,

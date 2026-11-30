@@ -88,6 +88,18 @@ export const NOVIDADES: readonly Novidade[] = [
     href: '/dashboard',
   },
   {
+    id: 'npac-89-selo-confirmacao',
+    data: '2026-11-30',
+    para: ['comercial'],
+    cargos: ['HEAD'],
+    tipo: 'corrigido',
+    icone: 'bell',
+    titulo: 'Aviso de confirmação só quando dava para confirmar',
+    texto:
+      'Reunião cadastrada depois do horário de confirmar não mostra mais “1 h: não confirmada” nem “15 min: não confirmada”. O aviso fica só para quando o SDR tinha como confirmar.',
+    onde: 'Ficha do lead → Reuniões',
+  },
+  {
     id: 'npac-88-outro-mes',
     data: '2026-11-30',
     para: ['comercial'],
