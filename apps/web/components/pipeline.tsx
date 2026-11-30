@@ -8,7 +8,8 @@ import type {
   Role,
   StageKey,
 } from '@npac/shared';
-import { INCOME_DISCOVERY_STAGE, TIER_LABELS } from '@npac/shared/enums';
+import { TIER_LABELS } from '@npac/shared/enums';
+import { stageAllowedForBand } from '@npac/shared/renda';
 import { can } from '@npac/shared/permissions';
 import {
   pipelineRules,
@@ -152,7 +153,7 @@ export function Pipeline({
     if (busy || lead.stageKey === target) return;
     setError('');
     // Arrastar o card: o select já trava as outras etapas (a API recusa com a mesma regra).
-    if (lead.tier === 'DESCOBRINDO' && target !== INCOME_DISCOVERY_STAGE) {
+    if (lead.tier === 'DESCOBRINDO' && !stageAllowedForBand('DESCOBRINDO', target)) {
       setError(
         `${lead.name} está em Descobrindo renda. Informe a faixa de renda antes de mudar a etapa.`,
       );

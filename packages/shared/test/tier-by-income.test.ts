@@ -6,6 +6,7 @@ import {
   TIER_LABELS,
   TIERS,
 } from '../src/enums.js';
+import { INCOME_UNKNOWN_STAGES, stageAllowedForBand } from '../src/renda.js';
 import { MEETING_VALUE_CENTS } from '../src/money.js';
 
 // Pedido do cliente (Igor, 05/11/2026): a faixa de renda define o perfil do lead.
@@ -34,5 +35,19 @@ describe('perfil pela faixa de renda', () => {
 
   it('toda faixa tem perfil', () => {
     for (const band of INCOME_BANDS) expect(TIER_BY_INCOME_BAND[band]).toBeDefined();
+  });
+});
+
+// NPAC-86 (Gabriel, 30/11/2026): sem a renda, Criando Relacionamento, Em follow-up e Sem Perfil.
+describe('etapas do lead sem renda', () => {
+  it('a lista é a mesma escrita em `StageOptions` (apps/web/components/crm-ui.tsx)', () => {
+    expect(INCOME_UNKNOWN_STAGES).toEqual(['SONDAGEM', 'EM_FOLLOW', 'PERDIDO']);
+  });
+  it('Descobrindo renda só nelas; com renda, qualquer etapa', () => {
+    expect(stageAllowedForBand('DESCOBRINDO', 'EM_FOLLOW')).toBe(true);
+    expect(stageAllowedForBand('DESCOBRINDO', 'PERDIDO')).toBe(true);
+    expect(stageAllowedForBand('DESCOBRINDO', 'NO_SHOW')).toBe(false);
+    expect(stageAllowedForBand('DESCOBRINDO', 'AGENDADO_DIRETO')).toBe(false);
+    expect(stageAllowedForBand('R8_15K', 'NO_SHOW')).toBe(true);
   });
 });

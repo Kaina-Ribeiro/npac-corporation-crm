@@ -63,27 +63,68 @@ describe('Descobrindo renda fica só em Criando Relacionamento', () => {
     expect(await get(id)).toMatchObject({ stageKey: 'SONDAGEM', tier: 'DESCOBRINDO' });
   });
 
-  it('mover a etapa → 409 até trocar a faixa; trocar as duas juntas passa', async () => {
+  // NPAC-86 (Gabriel, 30/11/2026): sem a renda, o lead também vai para Em follow-up e Sem Perfil,
+  // para marcar um novo follow quando não responde. As outras etapas seguem travadas.
+  it('mover para Em follow-up e Sem Perfil passa sem a renda; as outras etapas → 409', async () => {
     const id = await create(lead({ stageKey: 'SONDAGEM' }));
-    incomeRequired(await h.patch(`/api/leads/${id}`, { version: 1, stageKey: 'EM_FOLLOW' }, ale));
+    const follow = await h.patch(
+      `/api/leads/${id}`,
+      { version: 1, stageKey: 'EM_FOLLOW', nextContactAt: inDays(2) },
+      ale,
+    );
+    expect(follow.status).toBe(200);
+    expect(await get(id)).toMatchObject({ stageKey: 'EM_FOLLOW', tier: 'DESCOBRINDO' });
     incomeRequired(
       await h.patch(
         `/api/leads/${id}`,
-        { version: 1, stageKey: 'PERDIDO', lostReason: 'SEM_RENDA' },
+        { version: 2, stageKey: 'NO_SHOW', nextContactAt: inDays(2) },
         ale,
       ),
     );
+    incomeRequired(
+      await h.patch(
+        `/api/leads/${id}`,
+        { version: 2, stageKey: 'AGENDADO_FOLLOW', meeting: meeting() },
+        ale,
+      ),
+    );
+    // Sem Perfil pede o motivo, como sempre.
+    const semMotivo = await h.patch(`/api/leads/${id}`, { version: 2, stageKey: 'PERDIDO' }, ale);
+    expect(semMotivo.status).toBe(409);
+    expect(semMotivo.body.code).toBe('REASON_REQUIRED');
+    const perdido = await h.patch(
+      `/api/leads/${id}`,
+      { version: 2, stageKey: 'PERDIDO', lostReason: 'NAO_RESPONDEU' },
+      ale,
+    );
+    expect(perdido.status).toBe(200);
+    expect(await get(id)).toMatchObject({ stageKey: 'PERDIDO', tier: 'DESCOBRINDO' });
+    const volta = await h.patch(`/api/leads/${id}`, { version: 3, stageKey: 'SONDAGEM' }, ale);
+    expect(volta.status).toBe(200);
+  });
+
+  it('trocar a faixa junto libera as outras etapas', async () => {
+    const id = await create(lead({ stageKey: 'SONDAGEM' }));
     const ok = await h.patch(
       `/api/leads/${id}`,
-      { version: 1, incomeBand: 'R8_15K', stageKey: 'EM_FOLLOW' },
+      { version: 1, incomeBand: 'R8_15K', stageKey: 'NO_SHOW', nextContactAt: inDays(1) },
       ale,
     );
     expect(ok.status).toBe(200);
-    expect(await get(id)).toMatchObject({ stageKey: 'EM_FOLLOW', tier: 'P1' });
+    expect(await get(id)).toMatchObject({ stageKey: 'NO_SHOW', tier: 'P1' });
   });
 
-  it('voltar a faixa para Descobrindo renda fora de Criando Relacionamento → 409', async () => {
-    const id = await create(lead({ incomeBand: 'R5_8K', stageKey: 'EM_FOLLOW' }));
+  it('voltar a faixa para Descobrindo renda: em Em follow-up passa; fora das três → 409', async () => {
+    const follow = await create(lead({ incomeBand: 'R5_8K', stageKey: 'EM_FOLLOW' }));
+    const back = await h.patch(
+      `/api/leads/${follow}`,
+      { version: 1, incomeBand: 'DESCOBRINDO' },
+      ale,
+    );
+    expect(back.status).toBe(200);
+    const id = await create(
+      lead({ incomeBand: 'R5_8K', stageKey: 'AGENDADO_DIRETO', meeting: meeting() }),
+    );
     incomeRequired(
       await h.patch(`/api/leads/${id}`, { version: 1, incomeBand: 'DESCOBRINDO' }, ale),
     );

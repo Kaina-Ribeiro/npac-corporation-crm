@@ -666,6 +666,13 @@
       "when": 1795825116422,
       "tag": "0094_reuniao_duplicada",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796056124724,
+      "tag": "0095_sem_renda_follow",
+      "breakpoints": true
     }
   ]
 }

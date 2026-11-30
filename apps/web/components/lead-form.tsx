@@ -15,11 +15,11 @@ import {
   SOURCE_OTHER_MAX,
   TIER_BY_INCOME_BAND,
   TIER_LABELS,
-  INCOME_DISCOVERY_STAGE,
   isLeader,
   type IncomeBand,
   isLegacyLeadSource,
 } from '@npac/shared/enums';
+import { INCOME_DISCOVERY_STAGE, stageAllowedForBand } from '@npac/shared/renda';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { clientApi } from '@/lib/client-api';
@@ -201,8 +201,10 @@ export function LeadForm({
             onChange={(e) => {
               const next = e.target.value as IncomeBand;
               setBand(next);
-              // Renda a descobrir: o lead fica em Criando Relacionamento (Igor, 10/11/2026).
-              if (next === 'DESCOBRINDO') setStage(INCOME_DISCOVERY_STAGE);
+              // Renda a descobrir: lead novo nasce em Criando Relacionamento (Igor, 10/11/2026); o que
+              // já existe fica onde está se a etapa aceita o lead sem renda (NPAC-86).
+              if (next === 'DESCOBRINDO' && (!lead || !stageAllowedForBand(next, stage)))
+                setStage(INCOME_DISCOVERY_STAGE);
             }}
             required
           >
@@ -281,6 +283,7 @@ export function LeadForm({
               current={lead?.stageKey ?? 'SONDAGEM'}
               allowSale={!lead}
               incomeUnknown={band === 'DESCOBRINDO'}
+              newLead={!lead}
               // Agendou Pagamento pede ali mesmo a reunião que já aconteceu (NPAC-65), também no
               // cadastro; o closer não usa este formulário.
               meetingDone

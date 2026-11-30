@@ -18,6 +18,7 @@ import {
 } from '@npac/db';
 import {
   spDayRange,
+  INCOME_DISCOVERY_STAGE,
   TIER_BY_INCOME_BAND,
   TIER_LABELS,
   INCOME_BAND_LABELS,
@@ -47,7 +48,12 @@ import { logDoneMeeting, scheduleMeeting } from '../meetings/meetings.service.js
 import { ReminderScheduler } from '../push/reminders.js';
 import { recordActivity } from './activity.js';
 import { directSalePartial, recordSaleMark } from './sale-mark.js';
-import { assertIncomeStage, EMPTY_STAGE_STATE, resolveStageFields } from './stage-fields.js';
+import {
+  assertIncomeStage,
+  EMPTY_STAGE_STATE,
+  incomeRequired,
+  resolveStageFields,
+} from './stage-fields.js';
 import {
   LeadsRepository,
   type LeadFilters,
@@ -218,7 +224,11 @@ export class LeadsService {
       }
       const stageId = await this.repo.stageId(tx, input.stageKey);
       if (!stageId) throw new BadRequestException('Etapa inexistente');
+      // Lead novo sem renda nasce em Criando Relacionamento; Em follow-up e Sem Perfil só movendo
+      // (NPAC-86, até a resposta do Igor sobre o cadastro).
       assertIncomeStage(input.incomeBand, input.stageKey);
+      if (input.incomeBand === 'DESCOBRINDO' && input.stageKey !== INCOME_DISCOVERY_STAGE)
+        throw incomeRequired();
       // Dados que a etapa pede (NPAC-38): reunião, pagamento combinado ou motivo.
       const stage = await resolveStageFields(tx, {
         target: input.stageKey,
