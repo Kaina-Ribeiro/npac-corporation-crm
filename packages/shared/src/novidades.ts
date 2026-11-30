@@ -76,6 +76,18 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-83-primeira-reuniao',
+    data: '2026-11-30',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'chart',
+    titulo: 'Reunião realizada conta uma vez por lead',
+    texto:
+      'O valor por reunião realizada e o número de “Reuniões realizadas” contam só a primeira reunião realizada de cada lead, no dia da reunião, também nos meses que já passaram. Se o lead tem reunião que já passou sem resultado, “A reunião já aconteceu” pede para marcar essa reunião antes.',
+    onde: 'Dashboard, Relatórios e ficha do lead → Reuniões',
+    href: '/dashboard',
+  },
+  {
     id: 'npac-89-selo-confirmacao',
     data: '2026-11-30',
     para: ['comercial'],

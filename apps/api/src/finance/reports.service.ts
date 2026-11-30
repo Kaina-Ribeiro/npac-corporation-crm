@@ -128,6 +128,9 @@ const dropSales = <T extends Record<string, unknown>>(o: T) =>
 /**
  * CTEs comuns da busca. `scope` leva só as colunas que as métricas usam (antes era `l.*`, e cada
  * consulta relia a linha inteira de todos os leads); `calls` e `sales` idem.
+ * Realizada (NPAC-83, Igor 27 e 30/11/2026, "1B, 2B"): em `calls`, só a primeira realizada do lead
+ * (`first_done`, pelo horário, qualquer closer) fica DONE, e o dia dela é o da reunião (`scheduled_at`);
+ * as seguintes saem sem resultado. Valor e número de realizadas contam uma vez por lead, também no passado.
  */
 function baseCtes(q: ReportQuery, start: Date, end: Date) {
   const s = start.toISOString();
@@ -138,7 +141,11 @@ function baseCtes(q: ReportQuery, start: Date, end: Date) {
   return sql`with scope as(select l.id,l.sdr_id,l.tier,l.created_at from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q)}),
     sales as(select d.id,d.sdr_id,d.closer_id,d.product_id,d.total_cents,d.closed_at from deals d where d.lead_id in(select id from scope) and d.reversed_at is null and d.closed_at>=${s} and d.closed_at<${e}
       and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid)),
-    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,m.outcome,m.outcome_at from meetings m where m.lead_id in(select id from scope) and m.canceled_at is null and (${closer}::text is null or m.closer_id=${closer})),
+    first_done as(select distinct on (m.lead_id) m.id from meetings m where m.lead_id in(select id from scope) and m.canceled_at is null and m.outcome='DONE' order by m.lead_id,m.scheduled_at,m.id),
+    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,
+      case when m.outcome='DONE' and f.id is null then null else m.outcome end as outcome,
+      case when m.outcome='DONE' then case when f.id is null then null else m.scheduled_at end else m.outcome_at end as outcome_at
+      from meetings m left join first_done f on f.id=m.id where m.lead_id in(select id from scope) and m.canceled_at is null and (${closer}::text is null or m.closer_id=${closer})),
     paid as(select p.amount_cents, p.paid_at from payments p join deals d on d.id=p.deal_id where d.lead_id in(select id from scope) and d.reversed_at is null and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid) and p.paid_at>=${s} and p.paid_at<${e})`;
 }
 
