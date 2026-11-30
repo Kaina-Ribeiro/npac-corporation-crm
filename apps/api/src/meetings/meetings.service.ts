@@ -78,7 +78,8 @@ export async function scheduleMeeting(tx: Tx, u: AuthUser, input: Schedule) {
 /**
  * Reunião que já aconteceu (NPAC-62), lançada realizada no próprio horário: o valor por reunião conta
  * no dia dela. Também na entrada em Agendou Pagamento sem reunião realizada (NPAC-65). Quem chama
- * confere a permissão (SDR dono do lead ou liderança) e o horário passado.
+ * confere a permissão (SDR dono do lead ou liderança) e o horário passado. Com reunião do lead que já
+ * passou sem resultado, recusa e diz qual marcar (NPAC-83, Igor 27/11/2026, "1A").
  */
 export async function logDoneMeeting(
   tx: Tx,
@@ -86,6 +87,16 @@ export async function logDoneMeeting(
   lead: { id: string; sdrId: string; stageId: string },
   input: Omit<Schedule, 'outcome' | 'outcomeAt' | 'leadId'>,
 ) {
+  const [pending] = await tx.execute<{ quando: string }>(sql`
+    select to_char(scheduled_at at time zone 'America/Sao_Paulo', 'DD/MM "às" HH24:MI') as quando
+    from meetings where lead_id = ${lead.id} and canceled_at is null and outcome is null
+      and scheduled_at <= now()
+    order by scheduled_at limit 1`);
+  if (pending)
+    throw new ConflictException({
+      code: 'MEETING_PENDING',
+      message: `Esse lead já tem uma reunião de ${pending.quando} sem resultado. Marque ela como realizada.`,
+    });
   const m = await scheduleMeeting(tx, u, {
     ...input,
     leadId: lead.id,

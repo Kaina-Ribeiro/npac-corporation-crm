@@ -1,7 +1,8 @@
 // Cópia CONGELADA de ReportsService.search e TeamService.members antes da Fase 3 do desempenho
 // (docs/plans/desempenho.md, T3.2). Serve só de referência ao teste de equivalência em
 // reports.e2e.test.ts: a versão nova tem de responder byte a byte igual. Não alterar, salvo
-// número novo pedido pelo cliente, no mesmo PR (NPAC-48: `saleBonus` do SDR).
+// número novo pedido pelo cliente, no mesmo PR (NPAC-48: `saleBonus` do SDR; NPAC-83: realizada só a
+// primeira do lead, no dia da reunião).
 import { BadRequestException } from '@nestjs/common';
 import { withUser, type Db } from '@npac/db';
 import { spDayRange, TIERS, type AuthUser } from '@npac/shared';
@@ -114,7 +115,11 @@ export class LegacyReportsService {
         const base = sql`with scope as(select l.* from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q)}),
     sales as(select d.* from deals d where d.lead_id in(select id from scope) and d.reversed_at is null and d.closed_at>=${start.toISOString()} and d.closed_at<${end.toISOString()}
       and (${q.sdrId ?? null}::text is null or d.sdr_id=${q.sdrId ?? null}) and (${q.closerId ?? null}::text is null or d.closer_id=${q.closerId ?? null}) and (${q.productId ?? null}::uuid is null or d.product_id=${q.productId ?? null}::uuid)),
-    calls as(select m.* from meetings m where m.lead_id in(select id from scope) and m.canceled_at is null and (${q.closerId ?? null}::text is null or m.closer_id=${q.closerId ?? null})),
+    first_done as(select distinct on (m.lead_id) m.id from meetings m where m.lead_id in(select id from scope) and m.canceled_at is null and m.outcome='DONE' order by m.lead_id,m.scheduled_at,m.id),
+    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,m.canceled_at,
+      case when m.outcome='DONE' and f.id is null then null else m.outcome end as outcome,
+      case when m.outcome='DONE' then case when f.id is null then null else m.scheduled_at end else m.outcome_at end as outcome_at
+      from meetings m left join first_done f on f.id=m.id where m.lead_id in(select id from scope) and m.canceled_at is null and (${q.closerId ?? null}::text is null or m.closer_id=${q.closerId ?? null})),
     paid as(select p.amount_cents, p.paid_at from payments p join deals d on d.id=p.deal_id where d.lead_id in(select id from scope) and d.reversed_at is null and (${q.sdrId ?? null}::text is null or d.sdr_id=${q.sdrId ?? null}) and (${q.closerId ?? null}::text is null or d.closer_id=${q.closerId ?? null}) and (${q.productId ?? null}::uuid is null or d.product_id=${q.productId ?? null}::uuid) and p.paid_at>=${start.toISOString()} and p.paid_at<${end.toISOString()})`;
         const metrics = await tx.execute<Record<string, unknown>>(sql`${base} select
    (select count(*) from scope where created_at>=${start.toISOString()} and created_at<${end.toISOString()}) as "leads",

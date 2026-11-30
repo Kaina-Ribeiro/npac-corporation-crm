@@ -896,6 +896,15 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   repetidas de antes: fica a da renda extra, senão a realizada, senão a com resultado, senão a mais antiga). A
   correção da liderança mantém o `outcome_at` do primeiro resultado (o ganho não muda de dia) e o mesmo resultado de
   novo dá 409 "A reunião já está com esse resultado"; a ficha não oferece o botão do resultado atual.
+  **Só a primeira realizada do lead, no dia da reunião** (NPAC-83, Igor 27 e 30/11/2026: "se o lead faz reunião dnv
+  não conta mais ganhos extras. Conta apenas na primeira vez", "1B, 2B"): no relatório (`calls` em `reports.service.ts`
+  e na cópia `test/reports-legacy.ts`), só a primeira realizada não cancelada do lead (`first_done`, pelo horário,
+  qualquer closer, também com filtro de closer) fica DONE, datada pelo `scheduled_at`; as seguintes saem sem resultado.
+  Valor, número de realizadas, conversão (vendas ÷ realizadas), comparecimento, Por SDR, Por closer, gráfico e CSV
+  contam uma vez por lead, também no passado (calculado na leitura, nenhum dado gravado muda). Corrigir a primeira
+  para no-show faz a seguinte contar. "A reunião já aconteceu" (`logDoneMeeting`: ficha e Agendou Pagamento) recusa
+  quando o lead tem reunião passada sem resultado: 409 `MEETING_PENDING`, "Esse lead já tem uma reunião de DD/MM às
+  HH:MM sem resultado. Marque ela como realizada."
 - **Perfil = faixa de renda** (Igor, 05/11/2026, "1B, 2B"): 5–8 mil P2, 8–15 mil P1, 15 mil+ P0
   (`TIER_BY_INCOME_BAND` em `sh/enums.ts` + gatilho `leads_tier_from_income`, 0036, que reescreve
   `tier` em todo INSERT e UPDATE de faixa/perfil). Sem troca à mão: cadastro ignora `tier`, PATCH

@@ -48,10 +48,11 @@ beforeEach(async () => {
         )
       ).status,
     ).toBe(201);
-    // Duas reuniões realizadas do lead, em minutos diferentes (uma por lead e minuto, NPAC-82).
+    // Duas reuniões realizadas do lead, em minutos diferentes (uma por lead e minuto, NPAC-82), hoje em
+    // Brasília: a realizada conta no dia da reunião (NPAC-83).
     if (cookie === ale)
       await owner`insert into meetings (lead_id,closer_id,scheduled_at,origin,outcome,outcome_at,created_by)
-   select ${lead.body.id},${p!.closer_id},now() - make_interval(mins => g),'DIRETO','DONE',now(),u.id from "user" u cross join generate_series(1,2) g where u.email='ale@npac.com.br'`;
+   select ${lead.body.id},${p!.closer_id},(date_trunc('day', now() at time zone 'America/Sao_Paulo') + make_interval(mins => g)) at time zone 'America/Sao_Paulo','DIRETO','DONE',now(),u.id from "user" u cross join generate_series(1,2) g where u.email='ale@npac.com.br'`;
   }
 });
 it('produto renomeado continua em uma linha só, com o nome atual', async () => {
@@ -72,13 +73,15 @@ it('SQL não duplica faturamento ao juntar duas reuniões e respeita escopo', as
   const mine = await h.post('/api/reports/search', { period: 'TODAY' }, ale);
   expect(mine.status).toBe(200);
   expect(mine.body.bySdr[0]).toMatchObject({ p1: 1, direct: 2, follow: 0 });
-  expect(mine.body.metrics).toMatchObject({ sales: 1, meetings: 2, done: 2 });
+  // Duas reuniões agendadas; realizada conta só a primeira do lead (NPAC-83, Igor 30/11/2026, "2B").
+  expect(mine.body.metrics).toMatchObject({ sales: 1, meetings: 2, done: 1 });
   // Valores de venda do SDR: só a liderança vê (filtrando pelo SDR).
   const aleId = (
     await owner<{ id: string }[]>`select id from "user" where email='ale@npac.com.br'`
   )[0]!.id;
   const asAle = await h.post('/api/reports/search', { period: 'TODAY', sdrId: aleId }, head);
-  expect(asAle.body.byCloser[0].conversionBps).toBe(5000);
+  // 1 venda ÷ 1 realizada (só a primeira do lead conta, NPAC-83).
+  expect(asAle.body.byCloser[0].conversionBps).toBe(10000);
   expect(asAle.body.byProduct[0].ticketCents).toBe(250000);
   expect(asAle.body.metrics).toMatchObject({ soldCents: 250000, receivedCents: 250000 });
   expect(
@@ -134,7 +137,8 @@ it('exporta o relatório do período (números, sem contato); SDR sem valores de
 
   const sdr = await h.post('/api/reports/export', { period: 'TODAY' }, ale);
   expect(sdr.status).toBe(200);
-  expect(sdr.text).toContain('"Realizadas";"2"');
+  // Duas realizadas do mesmo lead: conta a primeira (NPAC-83).
+  expect(sdr.text).toContain('"Realizadas";"1"');
   expect(sdr.text).not.toContain('Vendido');
   expect(sdr.text).not.toContain('2500,00');
   expect(sdr.text).not.toContain('"Por produto"');
@@ -259,12 +263,59 @@ describe('comparecimento (pedido do cliente de 04/11)', () => {
         ale,
       );
       ids[key] = lead.body.id;
+      // Hoje em Brasília, mesmo logo depois da meia-noite: a realizada conta no dia da reunião (NPAC-83).
       await owner`insert into meetings (lead_id,closer_id,scheduled_at,origin,outcome,outcome_at,created_by)
-        values (${lead.body.id},${closerId},now() - interval '1 hour','DIRETO',${outcome},now(),${aleId})`;
+        values (${lead.body.id},${closerId},${hojeAs(1)},'DIRETO',${outcome},now(),${aleId})`;
     }
   });
+  /** Hoje às 00:0N em Brasília. */
+  const hojeAs = (minutos: number) =>
+    owner`(date_trunc('day', now() at time zone 'America/Sao_Paulo') + make_interval(mins => ${minutos})) at time zone 'America/Sao_Paulo'`;
   const today = (cookie: string, extra: object = {}) =>
     h.post('/api/reports/search', { period: 'TODAY', ...extra }, cookie);
+  /** Dia de Brasília `dias` atrás, AAAA-MM-DD. */
+  const diaAtras = (dias: number) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(
+      new Date(Date.now() - dias * 86_400_000),
+    );
+
+  // NPAC-83 (Igor, 27 e 30/11/2026: "se o lead faz reunião dnv não conta mais ganhos extras. Conta apenas na
+  // primeira vez", "1B, 2B"): valor e número de realizadas só da primeira realizada do lead, no dia dela,
+  // também nos meses passados.
+  it('conta só a primeira reunião realizada do lead: valor e número (NPAC-83)', async () => {
+    await owner`insert into meetings (lead_id,closer_id,scheduled_at,origin,outcome,outcome_at,created_by)
+      values (${ids.p0done!},${closerId},${hojeAs(5)},'FOLLOW','DONE',now(),${aleId})`;
+    const r = await today(ale);
+    expect(r.body.metrics).toMatchObject({ meetingValueCents: 1600, done: 2, meetings: 5 });
+    const linha = (rows: { id: string }[], id: string) => rows.find((x) => x.id === id);
+    expect(linha(r.body.bySdr, aleId)).toMatchObject({ done: 2 });
+    expect(linha(r.body.byCloser, closerId)).toMatchObject({ done: 2 });
+    const daily = r.body.daily.reduce(
+      (a: number, d: { meetingValueCents: number }) => a + d.meetingValueCents,
+      0,
+    );
+    expect(daily).toBe(1600);
+    // A primeira corrigida para no-show: a seguinte passa a ser a primeira.
+    await owner`update meetings set outcome='NO_SHOW' where lead_id=${ids.p0done!} and origin='DIRETO'`;
+    expect((await today(ale)).body.metrics).toMatchObject({ meetingValueCents: 1600, done: 2 });
+  });
+
+  it('a primeira realizada antes do período tira o valor das seguintes (NPAC-83)', async () => {
+    await owner`insert into meetings (lead_id,closer_id,scheduled_at,origin,outcome,outcome_at,created_by)
+      values (${ids.p1done!},${closerId},now() - interval '3 days','DIRETO','DONE',now() - interval '3 days',${aleId})`;
+    expect((await today(ale)).body.metrics).toMatchObject({ meetingValueCents: 900, done: 1 });
+  });
+
+  it('realizada marcada dias depois conta no dia da reunião (NPAC-83)', async () => {
+    await owner`update meetings set scheduled_at = now() - interval '3 days' where lead_id=${ids.p1done!}`;
+    expect((await today(ale)).body.metrics).toMatchObject({ meetingValueCents: 900, done: 1 });
+    const naqueleDia = await h.post(
+      '/api/reports/search',
+      { period: 'RANGE', from: diaAtras(3), to: diaAtras(3) },
+      ale,
+    );
+    expect(naqueleDia.body.metrics).toMatchObject({ meetingValueCents: 700, done: 1 });
+  });
 
   it('valor por reunião realizada soma só as realizadas', async () => {
     const r = await today(ale);
