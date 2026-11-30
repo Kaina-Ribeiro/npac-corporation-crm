@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-85-lead-perdido',
+    data: '2026-11-30',
+    para: ['sdr'],
+    tipo: 'novo',
+    icone: 'check',
+    titulo: '“Lead perdido” no Concluir tarefa',
+    texto:
+      'No “Concluir tarefa” tem a opção “Lead perdido”. O lead vai para Sem Perfil sem pedir o motivo, e a reunião marcada dele é cancelada.',
+    onde: 'Hoje e ficha do lead → Tarefas → “Concluir”',
+  },
+  {
     id: 'npac-86-sem-renda-follow',
     data: '2026-11-30',
     para: ['sdr'],

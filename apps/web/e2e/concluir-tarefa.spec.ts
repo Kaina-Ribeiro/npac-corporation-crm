@@ -289,3 +289,48 @@ test('ficha: "Agendou reunião" mostra a reunião já marcada e usa ela, sem dup
   const reunioes = await owner`select 1 from meetings where lead_id = ${id}`;
   expect(reunioes).toHaveLength(1);
 });
+
+// NPAC-85 (Igor, 30/11/2026, "5A, 6B, 7A"): "Lead perdido" leva o lead para Sem Perfil sem pedir o
+// motivo e cancela a reunião marcada.
+test('ficha: "Lead perdido" leva para Sem Perfil e cancela a reunião marcada', async ({ page }) => {
+  await login(page, 'ale@npac.com.br');
+  const sufixo = unico();
+  const titulo = `Perdido ${sufixo}`;
+  const id = await leadComTarefa(page, `Lead perdido ${sufixo}`, titulo);
+  const [sonia] = await owner<{ id: string }[]>`select id from "user" where username = 'sonia'`;
+  const quando = amanha();
+  const marcada = await page.request.post('/api/meetings', {
+    data: {
+      leadId: id,
+      closerId: sonia!.id,
+      scheduledAt: `${quando.campo}:00-03:00`,
+      origin: 'DIRETO',
+    },
+  });
+  expect(marcada.ok()).toBe(true);
+
+  await page.goto(`/leads/${id}`);
+  const janela = await abrirJanelinha(
+    page,
+    section(page, /^Tarefas$/).getByRole('button', { name: `Concluir ${titulo}` }),
+  );
+  await janela.getByLabel('O que aconteceu', { exact: true }).fill(`Sem condições ${sufixo}`);
+  await janela.locator('label', { hasText: 'Lead perdido' }).click();
+  // Sem data nem motivo; avisa que a reunião será cancelada.
+  await expect(janela.getByLabel(/Brasília/)).toHaveCount(0);
+  await expect(janela.getByLabel('Motivo')).toHaveCount(0);
+  await expect(janela.getByRole('status')).toContainText('A reunião marcada será cancelada');
+  await janela.getByLabel('O que aconteceu', { exact: true }).blur();
+  for (const largura of [1440, 375]) {
+    await page.setViewportSize({ width: largura, height: largura < 768 ? 812 : 900 });
+    await page.screenshot({ path: `test-results/npac-85-lead-perdido-${largura}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await janela.getByRole('button', { name: 'Concluir', exact: true }).click();
+  await expect(janela).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 }).locator('+ p')).toContainText('Sem Perfil');
+  await expect(section(page, /^Notas$/).getByText(`Sem condições ${sufixo}`)).toBeVisible();
+  const [m] = await owner<{ canceled_at: Date | null }[]>`
+    select canceled_at from meetings where lead_id = ${id}`;
+  expect(m!.canceled_at).not.toBeNull();
+});
