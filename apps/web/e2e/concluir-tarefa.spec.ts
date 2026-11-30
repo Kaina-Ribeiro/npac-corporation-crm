@@ -63,9 +63,10 @@ const CASOS = [
     historico: 'Reunião agendada',
   },
   {
+    // NPAC-86 (Igor, 30/11/2026, "9A"): o lead vai para Em follow-up.
     opcao: 'Novo follow-up',
     campo: 'Nova data de contato (Brasília)',
-    historico: 'Contato remarcado',
+    historico: 'Etapa alterada',
   },
   {
     opcao: 'Ligar para a pessoa',
@@ -140,6 +141,9 @@ for (const caso of CASOS) {
       await expect(section(page, /^Reuniões$/)).toContainText(quando.ficha);
     } else {
       await expect(page.getByText(`Próximo contato: ${quando.ficha}`)).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 }).locator('+ p')).toContainText(
+        caso.opcao === 'Novo follow-up' ? 'Em Follow-up' : 'Criando Relacionamento',
+      );
     }
     await expect(section(page, /^Histórico$/)).toContainText(caso.historico);
     await expect(
@@ -168,6 +172,42 @@ test('ficha: o "Concluir" das Tarefas abre a mesma janelinha', async ({ page }) 
   await expect(tarefas.getByRole('button', { name: `Reabrir ${titulo}` })).toBeVisible();
   await expect(section(page, /^Notas$/).getByText(`Não atendeu ${sufixo}`)).toBeVisible();
   await expect(page.getByText(`Próximo contato: ${quando.ficha}`)).toBeVisible();
+});
+
+// NPAC-84 (Igor, 30/11/2026, "3A"): "Agendou reunião" aceita a reunião que já começou.
+test('ficha: "Agendou reunião" com horário que já passou', async ({ page }) => {
+  await login(page, 'ale@npac.com.br');
+  const sufixo = unico();
+  const titulo = `Já começou ${sufixo}`;
+  const id = await leadComTarefa(page, `Lead já começou ${sufixo}`, titulo);
+  await page.goto(`/leads/${id}`);
+  const janela = await abrirJanelinha(
+    page,
+    section(page, /^Tarefas$/).getByRole('button', { name: `Concluir ${titulo}` }),
+  );
+  await janela.getByLabel('O que aconteceu', { exact: true }).fill(`Em reunião ${sufixo}`);
+  await janela.locator('label', { hasText: 'Agendou reunião' }).click();
+  const campo = janela.getByLabel('Data e hora da reunião (Brasília)', { exact: true });
+  await expect(campo).not.toHaveAttribute('min');
+  await campo.fill('2026-11-02T10:30');
+  await janela.getByLabel('Closer da reunião', { exact: true }).selectOption({ label: 'Sônia' });
+  await janela.getByRole('button', { name: 'Concluir', exact: true }).click();
+  await expect(janela).toBeHidden();
+  await expect(page.getByText('02/11/2026, 10:30 · Sônia')).toBeVisible();
+  // Follow-up e ligação continuam só adiante.
+  const outra = await page.request.post(`/api/leads/${id}/tasks`, {
+    data: { title: `Outra ${sufixo}`, dueAt: new Date(Date.now() - 3_600_000).toISOString() },
+  });
+  expect(outra.ok()).toBe(true);
+  await page.reload();
+  const segunda = await abrirJanelinha(
+    page,
+    section(page, /^Tarefas$/).getByRole('button', { name: `Concluir Outra ${sufixo}` }),
+  );
+  await segunda.locator('label', { hasText: 'Novo follow-up' }).click();
+  await expect(
+    segunda.getByLabel('Nova data de contato (Brasília)', { exact: true }),
+  ).toHaveAttribute('min', /.+/);
 });
 
 test('Cancelar fecha a janelinha sem concluir', async ({ page }) => {
@@ -248,4 +288,49 @@ test('ficha: "Agendou reunião" mostra a reunião já marcada e usa ela, sem dup
   await expect(section(page, /^Notas$/).getByText(`Agendou ${sufixo}`)).toBeVisible();
   const reunioes = await owner`select 1 from meetings where lead_id = ${id}`;
   expect(reunioes).toHaveLength(1);
+});
+
+// NPAC-85 (Igor, 30/11/2026, "5A, 6B, 7A"): "Lead perdido" leva o lead para Sem Perfil sem pedir o
+// motivo e cancela a reunião marcada.
+test('ficha: "Lead perdido" leva para Sem Perfil e cancela a reunião marcada', async ({ page }) => {
+  await login(page, 'ale@npac.com.br');
+  const sufixo = unico();
+  const titulo = `Perdido ${sufixo}`;
+  const id = await leadComTarefa(page, `Lead perdido ${sufixo}`, titulo);
+  const [sonia] = await owner<{ id: string }[]>`select id from "user" where username = 'sonia'`;
+  const quando = amanha();
+  const marcada = await page.request.post('/api/meetings', {
+    data: {
+      leadId: id,
+      closerId: sonia!.id,
+      scheduledAt: `${quando.campo}:00-03:00`,
+      origin: 'DIRETO',
+    },
+  });
+  expect(marcada.ok()).toBe(true);
+
+  await page.goto(`/leads/${id}`);
+  const janela = await abrirJanelinha(
+    page,
+    section(page, /^Tarefas$/).getByRole('button', { name: `Concluir ${titulo}` }),
+  );
+  await janela.getByLabel('O que aconteceu', { exact: true }).fill(`Sem condições ${sufixo}`);
+  await janela.locator('label', { hasText: 'Lead perdido' }).click();
+  // Sem data nem motivo; avisa que a reunião será cancelada.
+  await expect(janela.getByLabel(/Brasília/)).toHaveCount(0);
+  await expect(janela.getByLabel('Motivo')).toHaveCount(0);
+  await expect(janela.getByRole('status')).toContainText('A reunião marcada será cancelada');
+  await janela.getByLabel('O que aconteceu', { exact: true }).blur();
+  for (const largura of [1440, 375]) {
+    await page.setViewportSize({ width: largura, height: largura < 768 ? 812 : 900 });
+    await page.screenshot({ path: `test-results/npac-85-lead-perdido-${largura}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await janela.getByRole('button', { name: 'Concluir', exact: true }).click();
+  await expect(janela).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 }).locator('+ p')).toContainText('Sem Perfil');
+  await expect(section(page, /^Notas$/).getByText(`Sem condições ${sufixo}`)).toBeVisible();
+  const [m] = await owner<{ canceled_at: Date | null }[]>`
+    select canceled_at from meetings where lead_id = ${id}`;
+  expect(m!.canceled_at).not.toBeNull();
 });

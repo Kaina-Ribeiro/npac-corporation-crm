@@ -76,6 +76,39 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-85-lead-perdido',
+    data: '2026-11-30',
+    para: ['sdr'],
+    tipo: 'novo',
+    icone: 'check',
+    titulo: '“Lead perdido” no Concluir tarefa',
+    texto:
+      'No “Concluir tarefa” tem a opção “Lead perdido”. O lead vai para Sem Perfil sem pedir o motivo, e a reunião marcada dele é cancelada.',
+    onde: 'Hoje e ficha do lead → Tarefas → “Concluir”',
+  },
+  {
+    id: 'npac-86-sem-renda-follow',
+    data: '2026-11-30',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'list',
+    titulo: 'Lead sem renda vai para Em Follow-up',
+    texto:
+      'Lead em “Descobrindo renda” agora também pode ficar em Em Follow-up e Sem Perfil, no cadastro ou movendo. No “Concluir tarefa”, “Novo follow-up” leva o lead para Em Follow-up. Reunião e venda continuam só depois de informar a renda.',
+    onde: 'Novo lead, ficha do lead → “Mover para” e Concluir tarefa',
+  },
+  {
+    id: 'npac-84-reuniao-ja-comecou',
+    data: '2026-11-30',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'calendar',
+    titulo: 'Reunião que já começou',
+    texto:
+      'Agora dá para cadastrar o lead em Agendado com a reunião que já começou, de qualquer dia. No “Concluir tarefa”, “Agendou reunião” também aceita horário que já passou. Depois, marque Realizada ou No-show, como sempre.',
+    onde: 'Leads → Novo lead e Concluir tarefa',
+  },
+  {
     id: 'npac-79-renovacoes',
     data: '2026-11-26',
     para: ['acompanhamento'],

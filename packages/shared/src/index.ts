@@ -1,4 +1,5 @@
 export * from './enums.js';
+export * from './renda.js';
 export * from './cargos.js';
 export * from './alcance.js';
 export * from './areas.js';

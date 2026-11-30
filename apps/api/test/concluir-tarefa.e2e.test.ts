@@ -94,7 +94,9 @@ describe('concluir tarefa com o próximo passo', () => {
           'task.created:',
           'task.updated:completedAt',
           'note.created:',
-          'lead.contact_rescheduled:nextContactAt',
+          next === 'FOLLOW_UP'
+            ? 'lead.moved:stageKey,nextContactAt'
+            : 'lead.contact_rescheduled:nextContactAt',
         ].sort(),
       );
       const timeline = await owner`select * from lead_timeline where lead_id = ${lead}`;
@@ -102,9 +104,46 @@ describe('concluir tarefa com o próximo passo', () => {
       // Some do Atrasados do Hoje.
       const today = await h.post('/api/today/search', {}, ale);
       expect(today.body.overdueTasks).toEqual([]);
-      expect(await stageOf()).toBe('SONDAGEM');
+      // NPAC-86 (Igor, 30/11/2026, "9A"): "Novo follow-up" leva o lead para Em follow-up.
+      expect(await stageOf()).toBe(next === 'FOLLOW_UP' ? 'EM_FOLLOW' : 'SONDAGEM');
     },
   );
+
+  it('Novo follow-up (9A): sai de Sem Perfil sem o motivo; lead sem renda também vai', async () => {
+    await owner`update leads set stage_id = (select id from pipeline_stages where key = 'PERDIDO'),
+      lost_reason = 'NAO_RESPONDEU', income_band = 'DESCOBRINDO' where id = ${lead}`;
+    const task = await overdueTask();
+    const at = inDays(2);
+    const res = await complete(task.id, {
+      version: task.version,
+      note: 'Voltou a responder',
+      next: 'FOLLOW_UP',
+      at,
+    });
+    expect(res.status).toBe(200);
+    const [l] = await owner<{ key: string; lost_reason: string | null; next_contact_at: Date }[]>`
+      select s.key, l.lost_reason, l.next_contact_at from leads l
+      join pipeline_stages s on s.id = l.stage_id where l.id = ${lead}`;
+    expect(l).toMatchObject({ key: 'EM_FOLLOW', lost_reason: null });
+    expect(l!.next_contact_at.toISOString()).toBe(at);
+  });
+
+  it('Novo follow-up em Em follow-up só muda a data', async () => {
+    await setStage('EM_FOLLOW');
+    const task = await overdueTask();
+    const res = await complete(task.id, {
+      version: task.version,
+      note: 'Sem resposta',
+      next: 'FOLLOW_UP',
+      at: inDays(1),
+    });
+    expect(res.status).toBe(200);
+    expect(await stageOf()).toBe('EM_FOLLOW');
+    expect((await kinds()).filter((k) => k.startsWith('lead.'))).toEqual([
+      'lead.contact_rescheduled:nextContactAt',
+      'lead.created:',
+    ]);
+  });
 
   it('Agendou reunião: cria a reunião e leva o lead de Criando Relacionamento para Agendado', async () => {
     const task = await overdueTask();
@@ -302,6 +341,28 @@ describe('Agendou reunião com reunião já marcada', () => {
     expect(t!.completed_at).toBeNull();
   });
 
+  it('NPAC-84 (3A): Agendou reunião aceita reunião que já começou; follow-up e ligação não', async () => {
+    const task = await overdueTask();
+    const at = inDays(-0.5);
+    const res = await complete(task.id, {
+      version: task.version,
+      note: 'Já estava na reunião',
+      next: 'MEETING',
+      at,
+      closerId: ids('sonia'),
+    });
+    expect(res.status).toBe(200);
+    const rows = await owner<{ scheduled_at: Date; outcome: string | null }[]>`
+      select scheduled_at, outcome from meetings where lead_id = ${lead}`;
+    expect(rows.map((m) => [m.scheduled_at.toISOString(), m.outcome])).toEqual([[at, null]]);
+    expect(await stageOf()).toBe('AGENDADO_DIRETO');
+    const other = await overdueTask();
+    for (const next of ['FOLLOW_UP', 'CALL'])
+      expect(
+        (await complete(other.id, { version: other.version, note: 'Ok', next, at })).status,
+      ).toBe(400);
+  });
+
   it('meetingId só com Agendou reunião e sem horário nem closer (400)', async () => {
     const m = await openMeeting();
     const task = await overdueTask();
@@ -313,5 +374,101 @@ describe('Agendou reunião com reunião já marcada', () => {
       (await complete(task.id, { ...base, next: 'MEETING', at: inDays(1), closerId: ids('sonia') }))
         .status,
     ).toBe(400);
+  });
+});
+
+/**
+ * NPAC-85 (Igor, 30/11/2026, "5A, 6B, 7A"): "Lead perdido" no próximo passo. O lead vai para Sem Perfil
+ * sem pedir o motivo (o "O que aconteceu" basta) e a reunião marcada dele é cancelada.
+ */
+describe('Lead perdido', () => {
+  const lost = (task: { id: string; version: number }, note = 'Não tem condições agora') =>
+    complete(task.id, { version: task.version, note, next: 'LOST' });
+  const leadRow = async () =>
+    (
+      await owner<{ key: string; lost_reason: string | null; next_contact_at: Date | null }[]>`
+        select s.key, l.lost_reason, l.next_contact_at from leads l
+        join pipeline_stages s on s.id = l.stage_id where l.id = ${lead}`
+    )[0]!;
+
+  it('conclui, grava a nota e leva o lead para Sem Perfil sem motivo e sem próximo contato', async () => {
+    await owner`update leads set next_contact_at = now() + interval '1 day' where id = ${lead}`;
+    const task = await overdueTask();
+    const res = await lost(task);
+    expect(res.status).toBe(200);
+    expect(await leadRow()).toEqual({ key: 'PERDIDO', lost_reason: null, next_contact_at: null });
+    const [t] = await owner<{ completed_at: Date | null }[]>`
+      select completed_at from lead_tasks where id = ${task.id}`;
+    expect(t!.completed_at).not.toBeNull();
+    const notes = await owner<
+      { body: string }[]
+    >`select body from lead_notes where lead_id = ${lead}`;
+    expect(notes.map((n) => n.body)).toEqual(['Não tem condições agora']);
+    expect(await kinds()).toContain('lead.moved:stageKey,nextContactAt');
+  });
+
+  it('cancela a reunião marcada (7A); a que já passou sem resultado fica', async () => {
+    const future = await h.post(
+      '/api/meetings',
+      { leadId: lead, closerId: ids('sonia'), scheduledAt: inDays(2), origin: 'DIRETO' },
+      ale,
+    );
+    expect(future.status).toBe(201);
+    await owner`insert into meetings (lead_id, closer_id, scheduled_at, origin, created_by)
+      values (${lead}, ${ids('sonia')}, now() - interval '2 days', 'DIRETO', ${ids('ale')})`;
+    const task = await overdueTask();
+    expect((await lost(task)).status).toBe(200);
+    const rows = await owner<{ id: string; canceled_at: Date | null }[]>`
+      select id, canceled_at from meetings where lead_id = ${lead} order by scheduled_at`;
+    expect(rows[0]!.canceled_at).toBeNull();
+    expect(rows[1]!.id).toBe(future.body.id);
+    expect(rows[1]!.canceled_at).not.toBeNull();
+    expect(await kinds()).toContain('meeting.canceled:canceledAt');
+    expect((await leadRow()).key).toBe('PERDIDO');
+  });
+
+  it('sai de Agendou Pagamento apagando o pagamento combinado; o SDR também marca', async () => {
+    const [p] = await owner<{ id: string }[]>`select id from products where code = 'RDV'`;
+    await owner`update leads set stage_id = (select id from pipeline_stages where key = 'AGENDOU_PAGAMENTO'),
+      payment_product_id = ${p!.id}, closer_id = ${ids('sonia')} where id = ${lead}`;
+    const task = await overdueTask();
+    expect((await lost(task)).status).toBe(200);
+    const [l] = await owner<{ key: string; payment_product_id: string | null }[]>`
+      select s.key, l.payment_product_id from leads l
+      join pipeline_stages s on s.id = l.stage_id where l.id = ${lead}`;
+    expect(l).toEqual({ key: 'PERDIDO', payment_product_id: null });
+  });
+
+  it('lead sem renda também vai (NPAC-86)', async () => {
+    await owner`update leads set income_band = 'DESCOBRINDO' where id = ${lead}`;
+    const task = await overdueTask();
+    expect((await lost(task)).status).toBe(200);
+    expect((await leadRow()).key).toBe('PERDIDO');
+  });
+
+  it('lead já em Sem Perfil só conclui a tarefa e mantém o motivo', async () => {
+    await owner`update leads set stage_id = (select id from pipeline_stages where key = 'PERDIDO'),
+      lost_reason = 'SEM_RENDA' where id = ${lead}`;
+    const task = await overdueTask();
+    expect((await lost(task)).status).toBe(200);
+    expect(await leadRow()).toMatchObject({ key: 'PERDIDO', lost_reason: 'SEM_RENDA' });
+  });
+
+  it('em Venda Fechada recusa (409) e não grava nada', async () => {
+    await setStage('VENDA');
+    const task = await overdueTask();
+    const before = await kinds();
+    const res = await lost(task);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/Mover para/);
+    expect(await kinds()).toEqual(before);
+    expect((await leadRow()).key).toBe('VENDA');
+  });
+
+  it('Lead perdido não leva data, closer nem reunião (400)', async () => {
+    const task = await overdueTask();
+    const base = { version: task.version, note: 'Ok', next: 'LOST' };
+    expect((await complete(task.id, { ...base, at: inDays(1) })).status).toBe(400);
+    expect((await complete(task.id, { ...base, closerId: ids('sonia') })).status).toBe(400);
   });
 });

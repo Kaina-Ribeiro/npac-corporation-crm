@@ -19,18 +19,25 @@ import {
 import { can, MEETING_ORIGIN_BY_STAGE, type AuthUser } from '@npac/shared';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { DB } from '../common/db/db.module.js';
+import { cancelMeeting } from '../meetings/cancel.js';
 import { scheduleMeeting } from '../meetings/meetings.service.js';
 import { ReminderScheduler } from '../push/reminders.js';
 import { recordActivity } from './activity.js';
-import { lockLead } from './lead-mutations.service.js';
+import { lockLead, sameValue } from './lead-mutations.service.js';
 import type { RequestMeta } from './leads.service.js';
-import { assertIncomeStage } from './stage-fields.js';
+import {
+  assertIncomeStage,
+  resolveStageFields,
+  timelineField,
+  type StageFieldsInput,
+  type StageState,
+} from './stage-fields.js';
 
 /**
  * Próximo passo ao concluir a tarefa (NPAC-67, Igor 23/11/2026): Agendou reunião, Novo follow-up
- * ou Ligar para a pessoa. Os dois últimos viram o próximo contato do lead.
+ * ou Ligar para a pessoa (os dois últimos viram o próximo contato do lead), e Lead perdido (NPAC-85).
  */
-export const TASK_NEXT_STEPS = ['MEETING', 'FOLLOW_UP', 'CALL'] as const;
+export const TASK_NEXT_STEPS = ['MEETING', 'FOLLOW_UP', 'CALL', 'LOST'] as const;
 export type TaskNextStep = (typeof TASK_NEXT_STEPS)[number];
 
 type TaskCompletionBase = {
@@ -42,7 +49,7 @@ type TaskCompletionBase = {
 export type TaskCompletion = TaskCompletionBase &
   (
     | {
-        next: TaskNextStep;
+        next: Exclude<TaskNextStep, 'LOST'>;
         /** Horário da reunião ou do próximo contato. */
         at: Date;
         /** Closer da reunião (só em MEETING). */
@@ -56,7 +63,21 @@ export type TaskCompletion = TaskCompletionBase &
         at?: undefined;
         closerId?: undefined;
       }
+    | {
+        /** NPAC-85 (Igor 30/11/2026, "5A, 6B, 7A"): Sem Perfil sem motivo; a reunião marcada é cancelada. */
+        next: 'LOST';
+        at?: undefined;
+        closerId?: undefined;
+        meetingId?: undefined;
+      }
   );
+
+/**
+ * "Novo follow-up" leva o lead para Em follow-up (NPAC-86, Igor 30/11/2026, "9A"). Fica onde está quem
+ * já está lá e quem tem pagamento combinado ou venda (a data muda, como antes): sair dessas etapas
+ * apagaria o pagamento ou a venda a registrar.
+ */
+const FICA_NO_FOLLOW_UP = new Set(['EM_FOLLOW', 'AGENDOU_PAGAMENTO', 'VENDA']);
 
 /** "Agendou reunião" leva o lead para o Agendado, como o Pipeline; nas outras etapas ele fica. */
 const AGENDADO_DE: Partial<Record<string, string>> = {
@@ -84,15 +105,16 @@ export class TaskCompleteService {
     input: TaskCompletion,
     meta: RequestMeta,
   ) {
-    if (input.at && input.at.getTime() <= Date.now())
-      throw new BadRequestException(
-        input.next === 'MEETING' ? 'Escolha um horário futuro.' : 'Escolha uma data futura.',
-      );
+    // "Agendou reunião" aceita a reunião que já começou (NPAC-84, Igor 30/11/2026, "3A"); o próximo
+    // contato (follow-up e ligação) segue só futuro.
+    if (input.next !== 'MEETING' && input.at && input.at.getTime() <= Date.now())
+      throw new BadRequestException('Escolha uma data futura.');
     if (input.next === 'MEETING') {
       if (!can(u, 'meeting:schedule')) throw new ForbiddenException();
       if (!input.meetingId && !input.closerId)
         throw new BadRequestException('Escolha o closer da reunião.');
     }
+    let canceled = 0;
     const result = await withUser(this.db, u.id, async (tx) => {
       const lead = await lockLead(tx, leadId);
       const [task] = await tx
@@ -116,9 +138,19 @@ export class TaskCompleteService {
         .from(pipelineStages)
         .where(eq(pipelineStages.id, lead.stageId));
       // Mesma regra da ação rápida: a data do pagamento combinado é do closer e da liderança.
-      if (input.next !== 'MEETING' && u.role === 'SDR' && stage!.key === 'AGENDOU_PAGAMENTO')
+      if (
+        (input.next === 'FOLLOW_UP' || input.next === 'CALL') &&
+        u.role === 'SDR' &&
+        stage!.key === 'AGENDOU_PAGAMENTO'
+      )
         throw new ForbiddenException('A data do pagamento fica com o closer.');
       if (input.next === 'MEETING') await this.checkMeeting(tx, leadId, input);
+      // A venda e a venda a registrar saem só pelo "Mover para" da ficha (estorno ou confirmação).
+      if (input.next === 'LOST' && stage!.key === 'VENDA')
+        throw new ConflictException({
+          code: 'SALE_STAGE',
+          message: 'O lead está em Venda Fechada. Para tirar da venda, use “Mover para” na ficha.',
+        });
 
       const now = new Date();
       await tx
@@ -155,17 +187,38 @@ export class TaskCompleteService {
             scheduledAt: input.at!,
             origin: MEETING_ORIGIN_BY_STAGE[target ?? stage!.key] ?? 'FOLLOW',
           });
+      } else if (input.next === 'LOST') {
+        // 7A: a reunião marcada (futura, sem resultado) sai da agenda do closer; a que já passou fica
+        // para receber o resultado.
+        canceled = await cancelOpenMeetings(tx, u, leadId, meta);
+        if (stage!.key !== 'PERDIDO') {
+          const move = await stagePatch(tx, u, lead, stage!.key, 'PERDIDO', {}, true);
+          await tx
+            .update(leads)
+            .set({ ...move.patch, version: lead.version + 1, updatedAt: now })
+            .where(eq(leads.id, leadId));
+          await recordActivity(tx, u, leadId, 'lead.moved', move.fields, undefined, meta);
+        }
       } else {
+        const move =
+          input.next === 'FOLLOW_UP' && !FICA_NO_FOLLOW_UP.has(stage!.key)
+            ? await stagePatch(tx, u, lead, stage!.key, 'EM_FOLLOW', { nextContactAt: input.at! })
+            : null;
         await tx
           .update(leads)
-          .set({ nextContactAt: input.at!, version: lead.version + 1, updatedAt: now })
+          .set({
+            nextContactAt: input.at!,
+            ...move?.patch,
+            version: lead.version + 1,
+            updatedAt: now,
+          })
           .where(eq(leads.id, leadId));
         await recordActivity(
           tx,
           u,
           leadId,
-          'lead.contact_rescheduled',
-          ['nextContactAt'],
+          move ? 'lead.moved' : 'lead.contact_rescheduled',
+          move?.fields ?? ['nextContactAt'],
           undefined,
           meta,
         );
@@ -173,7 +226,7 @@ export class TaskCompleteService {
       return { id: taskId, version: task.version + 1 };
     });
     // Depois do commit, como no POST /meetings.
-    if (input.next === 'MEETING' && !input.meetingId) void this.reminders.rearm();
+    if ((input.next === 'MEETING' && !input.meetingId) || canceled) void this.reminders.rearm();
     return result;
   }
 
@@ -209,4 +262,66 @@ export class TaskCompleteService {
         message: 'O lead já tem reunião marcada nesse horário. Escolha a reunião marcada.',
       });
   }
+}
+
+/**
+ * Troca de etapa do Concluir tarefa com as regras do "Mover para": renda, dados da etapa (os de fora
+ * dela são apagados, como o motivo do Sem Perfil e o pagamento combinado) e o produto da venda a
+ * registrar. Devolve o que gravar no lead e os campos para a timeline (só nomes).
+ */
+async function stagePatch(
+  tx: Tx,
+  u: AuthUser,
+  lead: typeof leads.$inferSelect,
+  from: string,
+  target: string,
+  input: StageFieldsInput,
+  reasonOptional = false,
+) {
+  assertIncomeStage(lead.incomeBand, target);
+  const [to] = await tx
+    .select({ id: pipelineStages.id })
+    .from(pipelineStages)
+    .where(eq(pipelineStages.key, target));
+  const stage = await resolveStageFields(tx, {
+    leadId: lead.id,
+    target,
+    changed: true,
+    input,
+    old: lead as StageState,
+    role: u.role,
+    closerId: lead.closerId,
+    leavingPayment: from === 'AGENDOU_PAGAMENTO',
+    reasonOptional,
+  });
+  const patch: Partial<typeof leads.$inferInsert> = { stageId: to!.id };
+  const fields = ['stageKey'];
+  for (const [key, value] of Object.entries(stage.values) as [keyof StageState, unknown][]) {
+    if (sameValue(value, lead[key])) continue;
+    Object.assign(patch, { [key]: value });
+    if (!fields.includes(timelineField(key))) fields.push(timelineField(key));
+  }
+  if (lead.soldProductId) patch.soldProductId = null;
+  return { patch, fields };
+}
+
+/** Cancela as reuniões futuras e sem resultado do lead, como o "Cancelar reunião" (NPAC-85, "7A"). */
+async function cancelOpenMeetings(tx: Tx, u: AuthUser, leadId: string, meta: RequestMeta) {
+  const open = await tx
+    .select({ id: meetings.id, version: meetings.version })
+    .from(meetings)
+    .where(
+      and(
+        eq(meetings.leadId, leadId),
+        isNull(meetings.canceledAt),
+        isNull(meetings.outcome),
+        gt(meetings.scheduledAt, new Date()),
+      ),
+    )
+    .for('update');
+  for (const m of open) {
+    await recordActivity(tx, u, leadId, 'meeting.canceled', ['canceledAt'], m.id, meta);
+    await cancelMeeting(tx, m.id, m.version);
+  }
+  return open.length;
 }

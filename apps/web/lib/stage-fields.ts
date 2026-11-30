@@ -79,7 +79,18 @@ function readPastMeeting(form: FormData, get: (name: string) => string): StageFi
 export function readStageFields(
   stage: string,
   form: FormData,
-  { changed, withMeeting, role }: { changed: boolean; withMeeting: boolean; role: Role },
+  {
+    changed,
+    withMeeting,
+    role,
+    pastMeeting = false,
+  }: {
+    changed: boolean;
+    withMeeting: boolean;
+    role: Role;
+    /** Cadastro: a reunião pode já ter começado (NPAC-84, "2A"); ao mover, só futuro. */
+    pastMeeting?: boolean;
+  },
 ): StageFieldsBody {
   const get = (name: string) => String(form.get(name) ?? '').trim();
   const kind = stageFieldsKind(stage);
@@ -89,7 +100,7 @@ export function readStageFields(
     const closerId = get(SF.meetingCloser);
     if (!at || !closerId) throw new Error('Informe a data, a hora e o closer da reunião.');
     const scheduledAt = brasiliaInput(at)!;
-    if (new Date(scheduledAt).getTime() <= Date.now())
+    if (!pastMeeting && new Date(scheduledAt).getTime() <= Date.now())
       throw new Error('Escolha um horário futuro para a reunião.');
     return { meeting: { scheduledAt, closerId } };
   }

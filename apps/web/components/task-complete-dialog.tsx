@@ -17,14 +17,15 @@ export type TaskToComplete = {
   version: number;
 };
 
-/** Próximo passo (NPAC-67, palavras do Igor de 23/11/2026). */
+/** Próximo passo (NPAC-67, palavras do Igor de 23/11/2026; "Lead perdido", NPAC-85, 30/11/2026). */
 const NEXT_STEPS = [
   { key: 'MEETING', label: 'Agendou reunião' },
   { key: 'FOLLOW_UP', label: 'Novo follow-up' },
   { key: 'CALL', label: 'Ligar para a pessoa' },
+  { key: 'LOST', label: 'Lead perdido' },
 ] as const;
 type Next = (typeof NEXT_STEPS)[number]['key'];
-const AT_LABEL: Record<Next, string> = {
+const AT_LABEL: Record<Exclude<Next, 'LOST'>, string> = {
   MEETING: 'Data e hora da reunião (Brasília)',
   FOLLOW_UP: 'Nova data de contato (Brasília)',
   CALL: 'Data e hora da ligação (Brasília)',
@@ -120,15 +121,17 @@ export function TaskCompleteDialog({
       await clientApi(
         `/api/leads/${task.leadId}/tasks/${task.id}/complete`,
         'POST',
-        useExisting
-          ? { version: task.version, note, next, meetingId: meetingChoice }
-          : {
-              version: task.version,
-              note,
-              next,
-              at: brasiliaInput(String(f.get('at') ?? '')),
-              ...(next === 'MEETING' ? { closerId: f.get('closerId') } : {}),
-            },
+        next === 'LOST'
+          ? { version: task.version, note, next }
+          : useExisting
+            ? { version: task.version, note, next, meetingId: meetingChoice }
+            : {
+                version: task.version,
+                note,
+                next,
+                at: brasiliaInput(String(f.get('at') ?? '')),
+                ...(next === 'MEETING' ? { closerId: f.get('closerId') } : {}),
+              },
       );
       showToast();
       onSaved();
@@ -189,7 +192,7 @@ export function TaskCompleteDialog({
         </Field>
         <fieldset className="flex min-w-0 flex-col">
           <legend className="mb-2 text-sm font-semibold text-ink2">Próximo passo</legend>
-          <div className="grid grid-cols-3 gap-1 rounded-2xl bg-black/[.06] p-1 dark:bg-white/[.08]">
+          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-black/[.06] p-1 dark:bg-white/[.08]">
             {NEXT_STEPS.map((o) => (
               // Destaque pelo estado do React: `:has(:checked)` às vezes não redesenha no Chrome.
               <label
@@ -263,44 +266,57 @@ export function TaskCompleteDialog({
             Procurando reunião marcada…
           </p>
         )}
-        {next && !useExisting && (next !== 'MEETING' || openMeetings !== null) && (
-          <div key={next} className={`grid gap-3 ${next === 'MEETING' ? 'sm:grid-cols-2' : ''}`}>
-            <Field label={AT_LABEL[next]}>
-              <input
-                name="at"
-                type="datetime-local"
-                required
-                min={toBrasiliaInput(now)}
-                className={control}
-              />
-            </Field>
-            {next === 'MEETING' && (
-              <Field label="Closer da reunião">
-                <select
-                  name="closerId"
-                  className={control}
-                  required
-                  defaultValue={
-                    team.some((u) => u.id === defaultCloserId && u.canClose)
-                      ? (defaultCloserId ?? '')
-                      : ''
-                  }
-                >
-                  <option value="" disabled>
-                    Escolha o closer
-                  </option>
-                  {team
-                    .filter((u) => u.canClose)
-                    .map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
-                </select>
-              </Field>
-            )}
-          </div>
+        {next === 'LOST' && (
+          // 7A (Igor, 30/11/2026): a reunião marcada do lead é cancelada.
+          <p className="text-sm text-ink2" role="status">
+            O lead vai para Sem Perfil.
+            {openMeetings && openMeetings.length > 0
+              ? ` ${openMeetings.length > 1 ? 'As reuniões marcadas serão canceladas' : 'A reunião marcada será cancelada'}: ${openMeetings.map((m) => meetingWhen(m.scheduledAt)).join(', ')}.`
+              : ''}
+          </p>
         )}
+        {next &&
+          next !== 'LOST' &&
+          !useExisting &&
+          (next !== 'MEETING' || openMeetings !== null) && (
+            <div key={next} className={`grid gap-3 ${next === 'MEETING' ? 'sm:grid-cols-2' : ''}`}>
+              <Field label={AT_LABEL[next]}>
+                <input
+                  name="at"
+                  type="datetime-local"
+                  required
+                  // A reunião pode já ter começado (NPAC-84, "3A"); o próximo contato, só adiante.
+                  min={next === 'MEETING' ? undefined : toBrasiliaInput(now)}
+                  className={control}
+                />
+              </Field>
+              {next === 'MEETING' && (
+                <Field label="Closer da reunião">
+                  <select
+                    name="closerId"
+                    className={control}
+                    required
+                    defaultValue={
+                      team.some((u) => u.id === defaultCloserId && u.canClose)
+                        ? (defaultCloserId ?? '')
+                        : ''
+                    }
+                  >
+                    <option value="" disabled>
+                      Escolha o closer
+                    </option>
+                    {team
+                      .filter((u) => u.canClose)
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+              )}
+            </div>
+          )}
         <FormError message={error} />
         <div className="flex flex-wrap justify-end gap-2">
           <button

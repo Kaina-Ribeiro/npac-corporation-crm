@@ -47,11 +47,18 @@ const completion = z
     (v) => !v.meetingId || (v.at === undefined && v.closerId === undefined),
     'Escolha a reunião marcada ou um horário novo',
   )
-  .refine((v) => v.meetingId || v.at, 'Escolha a data')
+  // NPAC-85: "Lead perdido" não leva data, closer nem reunião.
+  .refine(
+    (v) => v.next !== 'LOST' || (!v.at && !v.closerId && !v.meetingId),
+    'Lead perdido não leva data nem reunião',
+  )
+  .refine((v) => v.meetingId || v.at || v.next === 'LOST', 'Escolha a data')
   .transform((v) =>
     v.meetingId
       ? { version: v.version, note: v.note, next: 'MEETING' as const, meetingId: v.meetingId }
-      : { version: v.version, note: v.note, next: v.next, at: v.at!, closerId: v.closerId },
+      : v.next === 'LOST'
+        ? { version: v.version, note: v.note, next: 'LOST' as const }
+        : { version: v.version, note: v.note, next: v.next, at: v.at!, closerId: v.closerId },
   );
 
 @Controller('leads/:leadId')

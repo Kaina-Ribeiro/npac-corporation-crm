@@ -14,6 +14,10 @@
       "types": "./dist/enums.d.ts",
       "default": "./dist/enums.js"
     },
+    "./renda": {
+      "types": "./dist/renda.d.ts",
+      "default": "./dist/renda.js"
+    },
     "./activity": {
       "types": "./dist/activity.d.ts",
       "default": "./dist/activity.js"

@@ -861,6 +861,11 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   disso o SDR não mexe mais. `closer_has_lead` vale também para `leads.closer_id` nessa etapa e, com
   venda ativa dele, depois dela. Closer sem reunião que tira o lead da etapa o perde: a timeline
   grava antes do UPDATE (`lead-mutations.service.ts`).
+  **Reunião que já começou** (NPAC-84, Igor 30/11/2026, "1B, 2A, 3A, 4C"): só o **cadastro** em Agendado
+  (`leadCreateSchema`, `readStageFields(..., { pastMeeting: true })` em `lead-form.tsx`) e o "Agendou reunião" do
+  Concluir tarefa aceitam horário passado, de qualquer dia, sem limite; a reunião entra agendada, sem resultado
+  (lembretes só olham reunião futura, então nada dispara). Mover para Agendado (`stageMeetingSchema`) e o POST
+  `/meetings` ("Agendar reunião" da ficha) seguem só futuro.
 - Ficha: botões WhatsApp (`wa.me`, conversa) e Instagram (perfil, `instagram.com/<usuario>/`, NPAC-41 "3B").
 - **Vendas a registrar no Hoje** (NPAC-51, Gabriel 18/11/2026): `salesToRegister` em `POST /today/search`
   (`api/today/today.service.ts`) lista os leads em Venda sem venda ativa, com o produto, para quem
@@ -873,6 +878,13 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
 - Resultado de reunião só depois do horário (400 "A reunião ainda não aconteceu"). Resultados:
   `DONE`, `NO_SHOW`, `RESCHEDULED`. Valor por reunião realizada = `MEETING_VALUE_CENTS`
   (P0 900, P1 700, P2 500, DESCOBRINDO 0), pelo perfil **atual** do lead; no-show e remarcada não somam.
+  **Uma reunião por lead e minuto** (NPAC-82, Igor 27/11/2026: duas iguais realizadas "somou 2x os ganhos"):
+  `scheduleMeeting` (POST /meetings, troca de etapa, cadastro, "A reunião já aconteceu", Concluir tarefa) e o
+  remarcar recusam outra reunião não cancelada do mesmo lead no mesmo minuto (409 `MEETING_EXISTS`, "O lead já tem
+  reunião nesse horário."); o banco também (índice único `meetings_lead_minuto_uniq`, 0094, que cancelou as
+  repetidas de antes: fica a da renda extra, senão a realizada, senão a com resultado, senão a mais antiga). A
+  correção da liderança mantém o `outcome_at` do primeiro resultado (o ganho não muda de dia) e o mesmo resultado de
+  novo dá 409 "A reunião já está com esse resultado"; a ficha não oferece o botão do resultado atual.
 - **Perfil = faixa de renda** (Igor, 05/11/2026, "1B, 2B"): 5–8 mil P2, 8–15 mil P1, 15 mil+ P0
   (`TIER_BY_INCOME_BAND` em `sh/enums.ts` + gatilho `leads_tier_from_income`, 0036, que reescreve
   `tier` em todo INSERT e UPDATE de faixa/perfil). Sem troca à mão: cadastro ignora `tier`, PATCH
@@ -880,9 +892,15 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   **Descobrindo renda** (Igor, 10/11/2026, "1C"): faixa e perfil `DESCOBRINDO` (0040, último nas
   listas); telas mostram o perfil por `TIER_LABELS`, nunca a chave crua. Reunião vale R$ 0 (Igor: "só vai
   para a reunião quando descobrimos a renda"); trocar a faixa recalcula; relatórios contam `descobrindo` ao lado de p0–p2.
-  O lead fica **só em Criando Relacionamento** (SONDAGEM, etapa de descobrir os dados): cadastro,
-  PATCH (etapa ou faixa), reunião e venda dão 409 `INCOME_REQUIRED` (`assertIncomeStage`/`assertIncomeKnown`
-  em `api/leads/stage-fields.ts`); gatilhos da 0041 garantem no banco; telas travam via `StageOptions incomeUnknown`.
+  Sem a renda, o lead fica em **Criando Relacionamento, Em follow-up ou Sem Perfil**, no cadastro e ao mover
+  (NPAC-86, Gabriel 30/11/2026: "se o lead não responder podemos marcar um novo follow"; Igor "8A";
+  `INCOME_UNKNOWN_STAGES`/`stageAllowedForBand` em `sh/renda.ts`, `@npac/shared/renda`, fora do `enums.ts` que entra
+  inteiro no JS de `/leads`; o `StageOptions` do `crm-ui.tsx` repete a lista, travada por
+  `shared/test/tier-by-income.test.ts`). Outra etapa (cadastro, PATCH de etapa ou faixa), reunião e venda dão 409
+  `INCOME_REQUIRED` (`assertIncomeStage`/`assertIncomeKnown` em `api/leads/stage-fields.ts`); o gatilho
+  `leads_descobrindo_so_sondagem` (0095, antes 0041) aceita as três etapas, `meetings_renda_descoberta` (0041) segue;
+  telas travam via `StageOptions incomeUnknown`. Escolher "Descobrindo renda" no formulário só volta a etapa para
+  Criando Relacionamento se a etapa escolhida não aceita o lead sem renda.
 - **Etapas**: `pipeline_stages.key` é texto; `system` é coluna gerada (`key` ∈ `STAGE_KEYS`). A
   liderança cria (`C_` + 8 hex), renomeia, reordena e exclui; não exclui de sistema, com lead ativo
   ou referenciada por venda (`deals.previous_stage_id`, imutável). Validação: `stageKeySchema`.
@@ -908,6 +926,15 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   Agendou Pagamento não muda o contato (403, como a ação rápida). "Agendou reunião" usa `scheduleMeeting` e
   `rearm()` depois do commit e leva o lead para Agendado como o Pipeline: Criando Relacionamento → Agendado direto,
   Em follow-up e No-show → Agendado follow-up; nas outras etapas o lead fica e a reunião entra como follow-up.
+  **Novo follow-up** leva o lead para Em follow-up (NPAC-86, Igor 30/11/2026, "9A"; `stagePatch` em
+  `task-complete.service.ts`, com as regras do "Mover para": dados de fora da etapa apagados, motivo do Sem Perfil
+  inclusive); quem está em Em follow-up, Agendou Pagamento ou Venda fica e só muda a data (`FICA_NO_FOLLOW_UP`).
+  **Lead perdido** (NPAC-85, Igor 30/11/2026, "5A, 6B, 7A"): `next: 'LOST'` (sem `at`, `closerId` nem `meetingId`, 400)
+  leva o lead para Sem Perfil **sem motivo** (`reasonOptional` no `resolveStageFields`, só nesse caminho; o "Mover para"
+  continua pedindo) e cancela as reuniões futuras sem resultado (`cancelOpenMeetings`, `cancel_meeting` +
+  `meeting.canceled`, `rearm()` depois do commit); a que já passou sem resultado fica. Em Venda Fechada recusa (409
+  `SALE_STAGE`, "use “Mover para” na ficha"); já em Sem Perfil só conclui. A janelinha mostra as 4 opções em 2 por
+  linha e avisa qual reunião será cancelada.
   O closer e a tarefa pessoal concluem direto, como antes. **Reunião já marcada** (NPAC-81, Igor 27/11/2026: duplicava):
   com "Agendou reunião", a janelinha busca `/api/meetings?leadId=` e, havendo reunião em aberto (sem resultado, não
   cancelada, futura), mostra "Reunião já marcada" (dia, hora e closer) já escolhida, mais "Marcar outra reunião" (os
@@ -1144,6 +1171,9 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
 - Valor novo de enum não vale na mesma transação da migration (compare como texto). Num banco novo
   todas as migrations rodam numa transação só: em função `LANGUAGE sql` (o corpo é conferido ao criar),
   nada de `'ACOMPANHAMENTO'::role` ou `'DIRETOR'::role`; leia o valor como texto e converta na execução.
+- Migration que grava numa tabela do canal ao vivo e depois cria índice ou altera a tabela: o gatilho adiado deixa
+  evento pendente ("cannot CREATE INDEX … pending trigger events"). Use `SET CONSTRAINTS app_revision_<tabela>
+IMMEDIATE` antes e `DEFERRED` depois (exemplo: 0094).
 - **Cargo** (0072): função ou política nova lê o cargo por `app_role()`, `mentoria_perfil*()`, `mentoria_admin()`,
   `area_mestre()`, `area_head_areas()` ou `area_membros`, nunca `user.role` nem `mentoria_perfis` (teste-guarda em
   `db/test/areas-compat.test.ts`). Gatilhos de `area_membros`/`user` usam `npac.area_sync` para não traduzir de volta.

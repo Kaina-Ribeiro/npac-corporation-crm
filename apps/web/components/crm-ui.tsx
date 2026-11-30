@@ -1,7 +1,6 @@
 'use client';
 import { cloneElement, useId, type ReactElement } from 'react';
 import type { StageKey } from '@npac/shared';
-import { INCOME_DISCOVERY_STAGE } from '@npac/shared/enums';
 
 export function Field({
   label,
@@ -42,12 +41,13 @@ export function StageOptions({
   current: StageKey;
   /** Cadastro (NPAC-39): Venda Fechada entra com a reunião e, se quiser, a venda. */
   allowSale?: boolean;
-  /** "Descobrindo renda" (Igor, 10/11/2026): só Criando Relacionamento até informar a faixa. */
+  /** "Descobrindo renda": Criando Relacionamento, Em follow-up e Sem Perfil até informar a faixa (NPAC-86). */
   incomeUnknown?: boolean;
 }) {
   return stages.map((s) => {
     const sale = s.key === 'VENDA' && current !== 'VENDA' && !allowSale;
-    const income = incomeUnknown && s.key !== INCOME_DISCOVERY_STAGE;
+    // Mesma lista de `INCOME_UNKNOWN_STAGES` (sh/enums.ts), escrita aqui pelo limite de JS de /leads.
+    const income = incomeUnknown && !['SONDAGEM', 'EM_FOLLOW', 'PERDIDO'].includes(s.key);
     return (
       <option key={s.key} value={s.key} disabled={sale || income}>
         {income
