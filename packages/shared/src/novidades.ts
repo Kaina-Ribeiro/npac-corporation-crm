@@ -83,8 +83,8 @@ export const NOVIDADES: readonly Novidade[] = [
     icone: 'list',
     titulo: 'Lead sem renda vai para Em Follow-up',
     texto:
-      'Lead em “Descobrindo renda” agora também pode ir para Em Follow-up e Sem Perfil, sem informar a renda. Assim dá para marcar um novo follow quando ele não responde. Reunião e venda continuam só depois de informar a renda.',
-    onde: 'Ficha do lead → “Mover para”, Pipeline e Leads',
+      'Lead em “Descobrindo renda” agora também pode ficar em Em Follow-up e Sem Perfil, no cadastro ou movendo. No “Concluir tarefa”, “Novo follow-up” leva o lead para Em Follow-up. Reunião e venda continuam só depois de informar a renda.',
+    onde: 'Novo lead, ficha do lead → “Mover para” e Concluir tarefa',
   },
   {
     id: 'npac-84-reuniao-ja-comecou',

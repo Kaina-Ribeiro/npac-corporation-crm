@@ -94,7 +94,9 @@ describe('concluir tarefa com o próximo passo', () => {
           'task.created:',
           'task.updated:completedAt',
           'note.created:',
-          'lead.contact_rescheduled:nextContactAt',
+          next === 'FOLLOW_UP'
+            ? 'lead.moved:stageKey,nextContactAt'
+            : 'lead.contact_rescheduled:nextContactAt',
         ].sort(),
       );
       const timeline = await owner`select * from lead_timeline where lead_id = ${lead}`;
@@ -102,9 +104,46 @@ describe('concluir tarefa com o próximo passo', () => {
       // Some do Atrasados do Hoje.
       const today = await h.post('/api/today/search', {}, ale);
       expect(today.body.overdueTasks).toEqual([]);
-      expect(await stageOf()).toBe('SONDAGEM');
+      // NPAC-86 (Igor, 30/11/2026, "9A"): "Novo follow-up" leva o lead para Em follow-up.
+      expect(await stageOf()).toBe(next === 'FOLLOW_UP' ? 'EM_FOLLOW' : 'SONDAGEM');
     },
   );
+
+  it('Novo follow-up (9A): sai de Sem Perfil sem o motivo; lead sem renda também vai', async () => {
+    await owner`update leads set stage_id = (select id from pipeline_stages where key = 'PERDIDO'),
+      lost_reason = 'NAO_RESPONDEU', income_band = 'DESCOBRINDO' where id = ${lead}`;
+    const task = await overdueTask();
+    const at = inDays(2);
+    const res = await complete(task.id, {
+      version: task.version,
+      note: 'Voltou a responder',
+      next: 'FOLLOW_UP',
+      at,
+    });
+    expect(res.status).toBe(200);
+    const [l] = await owner<{ key: string; lost_reason: string | null; next_contact_at: Date }[]>`
+      select s.key, l.lost_reason, l.next_contact_at from leads l
+      join pipeline_stages s on s.id = l.stage_id where l.id = ${lead}`;
+    expect(l).toMatchObject({ key: 'EM_FOLLOW', lost_reason: null });
+    expect(l!.next_contact_at.toISOString()).toBe(at);
+  });
+
+  it('Novo follow-up em Em follow-up só muda a data', async () => {
+    await setStage('EM_FOLLOW');
+    const task = await overdueTask();
+    const res = await complete(task.id, {
+      version: task.version,
+      note: 'Sem resposta',
+      next: 'FOLLOW_UP',
+      at: inDays(1),
+    });
+    expect(res.status).toBe(200);
+    expect(await stageOf()).toBe('EM_FOLLOW');
+    expect((await kinds()).filter((k) => k.startsWith('lead.'))).toEqual([
+      'lead.contact_rescheduled:nextContactAt',
+      'lead.created:',
+    ]);
+  });
 
   it('Agendou reunião: cria a reunião e leva o lead de Criando Relacionamento para Agendado', async () => {
     const task = await overdueTask();

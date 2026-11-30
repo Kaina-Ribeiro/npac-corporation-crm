@@ -201,10 +201,9 @@ export function LeadForm({
             onChange={(e) => {
               const next = e.target.value as IncomeBand;
               setBand(next);
-              // Renda a descobrir: lead novo nasce em Criando Relacionamento (Igor, 10/11/2026); o que
-              // já existe fica onde está se a etapa aceita o lead sem renda (NPAC-86).
-              if (next === 'DESCOBRINDO' && (!lead || !stageAllowedForBand(next, stage)))
-                setStage(INCOME_DISCOVERY_STAGE);
+              // Renda a descobrir: o lead fica na etapa se ela aceita o lead sem renda (Criando
+              // Relacionamento, Em follow-up, Sem Perfil; NPAC-86); senão volta a Criando Relacionamento.
+              if (!stageAllowedForBand(next, stage)) setStage(INCOME_DISCOVERY_STAGE);
             }}
             required
           >
@@ -283,7 +282,6 @@ export function LeadForm({
               current={lead?.stageKey ?? 'SONDAGEM'}
               allowSale={!lead}
               incomeUnknown={band === 'DESCOBRINDO'}
-              newLead={!lead}
               // Agendou Pagamento pede ali mesmo a reunião que já aconteceu (NPAC-65), também no
               // cadastro; o closer não usa este formulário.
               meetingDone

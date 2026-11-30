@@ -53,14 +53,20 @@ const incomeRequired = (res: { status: number; body: { code?: string; message?: 
 };
 
 describe('Descobrindo renda fica só em Criando Relacionamento', () => {
-  it('cadastro em outra etapa → 409; em Criando Relacionamento passa', async () => {
-    incomeRequired(await h.post('/api/leads', lead({ stageKey: 'EM_FOLLOW' }), ale));
+  it('cadastro: Criando Relacionamento, Em follow-up e Sem Perfil passam (NPAC-86, 8A); o resto → 409', async () => {
     incomeRequired(
       await h.post('/api/leads', lead({ stageKey: 'AGENDADO_DIRETO', meeting: meeting() }), ale),
+    );
+    incomeRequired(
+      await h.post('/api/leads', lead({ stageKey: 'NO_SHOW', nextContactAt: inDays(1) }), ale),
     );
     expect(await owner`select id from leads`).toHaveLength(0);
     const id = await create(lead({ stageKey: 'SONDAGEM' }));
     expect(await get(id)).toMatchObject({ stageKey: 'SONDAGEM', tier: 'DESCOBRINDO' });
+    const follow = await create(lead({ stageKey: 'EM_FOLLOW', nextContactAt: inDays(2) }));
+    expect(await get(follow)).toMatchObject({ stageKey: 'EM_FOLLOW', tier: 'DESCOBRINDO' });
+    const perdido = await create(lead({ stageKey: 'PERDIDO', lostReason: 'NAO_RESPONDEU' }));
+    expect(await get(perdido)).toMatchObject({ stageKey: 'PERDIDO', tier: 'DESCOBRINDO' });
   });
 
   // NPAC-86 (Gabriel, 30/11/2026): sem a renda, o lead também vai para Em follow-up e Sem Perfil,

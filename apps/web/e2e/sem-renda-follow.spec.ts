@@ -58,15 +58,26 @@ test('ficha: lead sem renda vai para Em follow-up e Sem Perfil; o resto fica tra
   await expect(page.getByText('Sem Perfil · Descobrindo renda · SDR Ale')).toBeVisible();
 });
 
-test('cadastro: lead novo sem renda continua só em Criando Relacionamento', async ({ page }) => {
+// Igor, 30/11/2026, "8A": no cadastro também.
+test('cadastro: lead novo sem renda entra em Em follow-up; Agendado fica travado', async ({
+  page,
+}) => {
   await login(page, 'ale@npac.com.br');
   await page.goto('/leads/new');
-  await page.getByLabel('Faixa de renda', { exact: true }).selectOption('DESCOBRINDO');
   const stage = page.getByLabel('Etapa', { exact: true });
-  await expect(stage).toHaveValue('SONDAGEM');
-  await expect(stage.locator('option[value="EM_FOLLOW"]')).toBeDisabled();
-  await expect(stage.locator('option[value="PERDIDO"]')).toBeDisabled();
-  await expect(stage.locator('option[value="EM_FOLLOW"]')).toHaveText(
-    'Em Follow-up (informe a renda)',
+  await stage.selectOption('EM_FOLLOW');
+  await page.getByLabel('Faixa de renda', { exact: true }).selectOption('DESCOBRINDO');
+  // Escolher Descobrindo renda não tira o lead de Em follow-up.
+  await expect(stage).toHaveValue('EM_FOLLOW');
+  await expect(stage.locator('option[value="PERDIDO"]')).toBeEnabled();
+  await expect(stage.locator('option[value="AGENDADO_DIRETO"]')).toBeDisabled();
+  await expect(stage.locator('option[value="AGENDADO_DIRETO"]')).toHaveText(
+    'Agendado Direto (informe a renda)',
   );
+  await page.getByLabel('Nome', { exact: true }).fill('Lead sem renda no cadastro');
+  await page.getByLabel('Instagram', { exact: true }).fill(`@sem.renda.cad.${Date.now()}`);
+  await page.getByLabel('Origem', { exact: true }).selectOption('BIO');
+  await page.getByRole('button', { name: 'Cadastrar lead', exact: true }).click();
+  await page.waitForURL(/\/leads\/[0-9a-f-]{36}$/);
+  await expect(page.getByText('Em Follow-up · Descobrindo renda · SDR Ale')).toBeVisible();
 });

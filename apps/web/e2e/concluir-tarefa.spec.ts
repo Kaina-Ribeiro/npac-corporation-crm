@@ -63,9 +63,10 @@ const CASOS = [
     historico: 'Reunião agendada',
   },
   {
+    // NPAC-86 (Igor, 30/11/2026, "9A"): o lead vai para Em follow-up.
     opcao: 'Novo follow-up',
     campo: 'Nova data de contato (Brasília)',
-    historico: 'Contato remarcado',
+    historico: 'Etapa alterada',
   },
   {
     opcao: 'Ligar para a pessoa',
@@ -140,6 +141,9 @@ for (const caso of CASOS) {
       await expect(section(page, /^Reuniões$/)).toContainText(quando.ficha);
     } else {
       await expect(page.getByText(`Próximo contato: ${quando.ficha}`)).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 }).locator('+ p')).toContainText(
+        caso.opcao === 'Novo follow-up' ? 'Em Follow-up' : 'Criando Relacionamento',
+      );
     }
     await expect(section(page, /^Histórico$/)).toContainText(caso.historico);
     await expect(

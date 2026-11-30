@@ -22,9 +22,15 @@ import { DB } from '../common/db/db.module.js';
 import { scheduleMeeting } from '../meetings/meetings.service.js';
 import { ReminderScheduler } from '../push/reminders.js';
 import { recordActivity } from './activity.js';
-import { lockLead } from './lead-mutations.service.js';
+import { lockLead, sameValue } from './lead-mutations.service.js';
 import type { RequestMeta } from './leads.service.js';
-import { assertIncomeStage } from './stage-fields.js';
+import {
+  assertIncomeStage,
+  resolveStageFields,
+  timelineField,
+  type StageFieldsInput,
+  type StageState,
+} from './stage-fields.js';
 
 /**
  * Próximo passo ao concluir a tarefa (NPAC-67, Igor 23/11/2026): Agendou reunião, Novo follow-up
@@ -57,6 +63,13 @@ export type TaskCompletion = TaskCompletionBase &
         closerId?: undefined;
       }
   );
+
+/**
+ * "Novo follow-up" leva o lead para Em follow-up (NPAC-86, Igor 30/11/2026, "9A"). Fica onde está quem
+ * já está lá e quem tem pagamento combinado ou venda (a data muda, como antes): sair dessas etapas
+ * apagaria o pagamento ou a venda a registrar.
+ */
+const FICA_NO_FOLLOW_UP = new Set(['EM_FOLLOW', 'AGENDOU_PAGAMENTO', 'VENDA']);
 
 /** "Agendou reunião" leva o lead para o Agendado, como o Pipeline; nas outras etapas ele fica. */
 const AGENDADO_DE: Partial<Record<string, string>> = {
@@ -156,16 +169,25 @@ export class TaskCompleteService {
             origin: MEETING_ORIGIN_BY_STAGE[target ?? stage!.key] ?? 'FOLLOW',
           });
       } else {
+        const move =
+          input.next === 'FOLLOW_UP' && !FICA_NO_FOLLOW_UP.has(stage!.key)
+            ? await stagePatch(tx, u, lead, stage!.key, 'EM_FOLLOW', { nextContactAt: input.at! })
+            : null;
         await tx
           .update(leads)
-          .set({ nextContactAt: input.at!, version: lead.version + 1, updatedAt: now })
+          .set({
+            nextContactAt: input.at!,
+            ...move?.patch,
+            version: lead.version + 1,
+            updatedAt: now,
+          })
           .where(eq(leads.id, leadId));
         await recordActivity(
           tx,
           u,
           leadId,
-          'lead.contact_rescheduled',
-          ['nextContactAt'],
+          move ? 'lead.moved' : 'lead.contact_rescheduled',
+          move?.fields ?? ['nextContactAt'],
           undefined,
           meta,
         );
@@ -209,4 +231,43 @@ export class TaskCompleteService {
         message: 'O lead já tem reunião marcada nesse horário. Escolha a reunião marcada.',
       });
   }
+}
+
+/**
+ * Troca de etapa do Concluir tarefa com as regras do "Mover para": renda, dados da etapa (os de fora
+ * dela são apagados, como o motivo do Sem Perfil e o pagamento combinado) e o produto da venda a
+ * registrar. Devolve o que gravar no lead e os campos para a timeline (só nomes).
+ */
+async function stagePatch(
+  tx: Tx,
+  u: AuthUser,
+  lead: typeof leads.$inferSelect,
+  from: string,
+  target: string,
+  input: StageFieldsInput,
+) {
+  assertIncomeStage(lead.incomeBand, target);
+  const [to] = await tx
+    .select({ id: pipelineStages.id })
+    .from(pipelineStages)
+    .where(eq(pipelineStages.key, target));
+  const stage = await resolveStageFields(tx, {
+    leadId: lead.id,
+    target,
+    changed: true,
+    input,
+    old: lead as StageState,
+    role: u.role,
+    closerId: lead.closerId,
+    leavingPayment: from === 'AGENDOU_PAGAMENTO',
+  });
+  const patch: Partial<typeof leads.$inferInsert> = { stageId: to!.id };
+  const fields = ['stageKey'];
+  for (const [key, value] of Object.entries(stage.values) as [keyof StageState, unknown][]) {
+    if (sameValue(value, lead[key])) continue;
+    Object.assign(patch, { [key]: value });
+    if (!fields.includes(timelineField(key))) fields.push(timelineField(key));
+  }
+  if (lead.soldProductId) patch.soldProductId = null;
+  return { patch, fields };
 }
