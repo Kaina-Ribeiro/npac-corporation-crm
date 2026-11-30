@@ -148,6 +148,8 @@ export async function resolveStageFields(
     closerId?: string | null;
     /** Saindo de Agendou Pagamento: a data combinada não vira próximo contato (item 13). */
     leavingPayment?: boolean;
+    /** "Lead perdido" do Concluir tarefa: Sem Perfil sem o motivo (NPAC-85, Igor "6B"). */
+    reasonOptional?: boolean;
   },
 ): Promise<ResolvedStageFields> {
   const { target, changed, input, old } = opts;
@@ -249,7 +251,11 @@ export async function resolveStageFields(
           : changed || input.lostReason !== undefined
             ? null
             : old.lostReasonOther;
-    if ((changed || input.lostReason !== undefined) && (!reason || (reason === 'OUTRO' && !other)))
+    if (
+      !opts.reasonOptional &&
+      (changed || input.lostReason !== undefined) &&
+      (!reason || (reason === 'OUTRO' && !other))
+    )
       throw reasonRequired();
     values.lostReason = reason;
     values.lostReasonOther = other;

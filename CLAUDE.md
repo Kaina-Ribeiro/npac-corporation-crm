@@ -929,6 +929,12 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   **Novo follow-up** leva o lead para Em follow-up (NPAC-86, Igor 30/11/2026, "9A"; `stagePatch` em
   `task-complete.service.ts`, com as regras do "Mover para": dados de fora da etapa apagados, motivo do Sem Perfil
   inclusive); quem está em Em follow-up, Agendou Pagamento ou Venda fica e só muda a data (`FICA_NO_FOLLOW_UP`).
+  **Lead perdido** (NPAC-85, Igor 30/11/2026, "5A, 6B, 7A"): `next: 'LOST'` (sem `at`, `closerId` nem `meetingId`, 400)
+  leva o lead para Sem Perfil **sem motivo** (`reasonOptional` no `resolveStageFields`, só nesse caminho; o "Mover para"
+  continua pedindo) e cancela as reuniões futuras sem resultado (`cancelOpenMeetings`, `cancel_meeting` +
+  `meeting.canceled`, `rearm()` depois do commit); a que já passou sem resultado fica. Em Venda Fechada recusa (409
+  `SALE_STAGE`, "use “Mover para” na ficha"); já em Sem Perfil só conclui. A janelinha mostra as 4 opções em 2 por
+  linha e avisa qual reunião será cancelada.
   O closer e a tarefa pessoal concluem direto, como antes. **Reunião já marcada** (NPAC-81, Igor 27/11/2026: duplicava):
   com "Agendou reunião", a janelinha busca `/api/meetings?leadId=` e, havendo reunião em aberto (sem resultado, não
   cancelada, futura), mostra "Reunião já marcada" (dia, hora e closer) já escolhida, mais "Marcar outra reunião" (os
