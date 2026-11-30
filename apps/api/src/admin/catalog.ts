@@ -26,7 +26,7 @@ import {
   type Tx,
 } from '@npac/db';
 import type { AuthUser } from '@npac/shared';
-import { and, asc, desc, eq, isNotNull, isNull, max, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, max, ne, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
 import { Can } from '../auth/can.decorator.js';
@@ -60,7 +60,16 @@ const productUpdate = z
   .partial()
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'Informe alteração');
-const stageUpdate = z.object({ label: z.string().trim().min(1).max(60) }).strict();
+const stageCreate = z.object({ label: z.string().trim().min(1).max(60) }).strict();
+/** NPAC-87: além do nome, as opções da etapa da liderança ("Ligar para a pessoa", lead sem renda). */
+const stageUpdate = z
+  .object({
+    label: stageCreate.shape.label.optional(),
+    callTarget: z.boolean().optional(),
+    unknownIncome: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, 'Informe alteração');
 const stageOrder = z.object({ ids: z.array(z.uuid()).min(1).max(100) }).strict();
 const auditQuery = z
   .object({
@@ -134,6 +143,8 @@ export class AdminCatalogService {
           label: pipelineStages.label,
           position: pipelineStages.position,
           system: pipelineStages.system,
+          callTarget: pipelineStages.callTarget,
+          unknownIncome: pipelineStages.unknownIncome,
         })
         .from(pipelineStages)
         .orderBy(asc(pipelineStages.position)),
@@ -217,16 +228,46 @@ export class AdminCatalogService {
     await this.record(u, 'admin.stage.delete', 'stage', id);
   }
 
-  async updateStage(u: AuthUser, id: string, label: string) {
+  /**
+   * Nome e opções da etapa. As opções (NPAC-87, Igor 30/11/2026) são só das etapas da liderança: "Ligar para
+   * a pessoa" leva para uma etapa só (marcar outra tira da anterior) e "Aceita lead sem renda" não sai com
+   * lead sem renda nela (o gatilho só confere ao mover o lead).
+   */
+  async updateStage(u: AuthUser, id: string, patch: z.output<typeof stageUpdate>) {
     await withUser(this.db, u.id, async (tx) => {
-      const [row] = await tx
-        .update(pipelineStages)
-        .set({ label })
+      const [stage] = await tx
+        .select({ system: pipelineStages.system, unknownIncome: pipelineStages.unknownIncome })
+        .from(pipelineStages)
         .where(eq(pipelineStages.id, id))
-        .returning({ id: pipelineStages.id });
-      if (!row) throw new NotFoundException();
+        .for('update');
+      if (!stage) throw new NotFoundException();
+      if (stage.system && (patch.callTarget !== undefined || patch.unknownIncome !== undefined))
+        throw new BadRequestException('Esta etapa é do sistema e já tem regra própria.');
+      if (patch.unknownIncome === false && stage.unknownIncome) {
+        const [semRenda] = await tx
+          .select({ id: leads.id })
+          .from(leads)
+          .where(
+            and(
+              eq(leads.stageId, id),
+              isNull(leads.deletedAt),
+              eq(leads.incomeBand, 'DESCOBRINDO'),
+            ),
+          )
+          .limit(1);
+        if (semRenda)
+          throw new ConflictException(
+            'Há leads sem renda nesta etapa. Informe a renda ou mova esses leads antes de desmarcar.',
+          );
+      }
+      if (patch.callTarget)
+        await tx
+          .update(pipelineStages)
+          .set({ callTarget: false })
+          .where(and(eq(pipelineStages.callTarget, true), ne(pipelineStages.id, id)));
+      await tx.update(pipelineStages).set(patch).where(eq(pipelineStages.id, id));
     });
-    await this.record(u, 'admin.stage.update', 'stage', id, ['label']);
+    await this.record(u, 'admin.stage.update', 'stage', id, Object.keys(patch));
     return { id };
   }
 
@@ -312,10 +353,10 @@ export class AdminCatalogController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    return this.catalog.updateStage(u, entityId(id), validate(stageUpdate, body).label);
+    return this.catalog.updateStage(u, entityId(id), validate(stageUpdate, body));
   }
   @Post('stages') createStage(@CurrentUser() u: SessionUser, @Body() body: unknown) {
-    return this.catalog.createStage(u, validate(stageUpdate, body).label);
+    return this.catalog.createStage(u, validate(stageCreate, body).label);
   }
   @Post('stages/order') @HttpCode(200) reorderStages(
     @CurrentUser() u: SessionUser,

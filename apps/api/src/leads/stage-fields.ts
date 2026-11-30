@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
-import { leads, meetings, products, user, type Tx } from '@npac/db';
+import { leads, meetings, pipelineStages, products, user, type Tx } from '@npac/db';
 import {
   MEETING_ORIGIN_BY_STAGE,
   stageAllowedForBand,
@@ -43,8 +43,17 @@ export const incomeRequired = (action = 'mudar a etapa') =>
     code: 'INCOME_REQUIRED',
     message: `O lead está em Descobrindo renda. Informe a faixa de renda antes de ${action}.`,
   });
-export function assertIncomeStage(band: IncomeBand, stageKey: string) {
-  if (!stageAllowedForBand(band, stageKey)) throw incomeRequired();
+/**
+ * Sem a renda, só as etapas de `INCOME_UNKNOWN_STAGES` e a da liderança marcada "Aceita lead sem renda"
+ * (NPAC-87, Igor "12A"); o gatilho da 0096 garante o mesmo no banco.
+ */
+export async function assertIncomeStage(tx: Tx, band: IncomeBand, stageKey: string) {
+  if (stageAllowedForBand(band, stageKey)) return;
+  const [stage] = await tx
+    .select({ unknownIncome: pipelineStages.unknownIncome })
+    .from(pipelineStages)
+    .where(eq(pipelineStages.key, stageKey));
+  if (!stage?.unknownIncome) throw incomeRequired();
 }
 /** Reunião e venda só depois de descobrir a renda. */
 export async function assertIncomeKnown(tx: Tx, leadId: string, action: string) {
@@ -317,7 +326,7 @@ async function assertActiveCloser(tx: Tx, id: string) {
 }
 
 /** Reunião marcada: futura, não cancelada e sem resultado. Agendado com ela não pede outra. */
-async function hasOpenMeeting(tx: Tx, leadId: string) {
+export async function hasOpenMeeting(tx: Tx, leadId: string) {
   const [m] = await tx
     .select({ id: meetings.id })
     .from(meetings)

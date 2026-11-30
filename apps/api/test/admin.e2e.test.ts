@@ -510,4 +510,77 @@ describe('colunas do pipeline (pedido do cliente de 04/11)', () => {
     expect((await h.post('/api/admin/stages/order', { ids: [id] }, ale)).status).toBe(403);
     expect((await h.del(`/api/admin/stages/${id}`, {}, ale)).status).toBe(403);
   });
+
+  // NPAC-87 (Igor, 30/11/2026): a liderança diz para que serve a etapa que criou.
+  describe('opções da etapa da liderança', () => {
+    const create = async (label: string) =>
+      (await h.post('/api/admin/stages', { label }, head)).body as { id: string; key: string };
+    const flags = async (id: string) =>
+      (await catalog()).find((s) => s.id === id) as unknown as {
+        callTarget: boolean;
+        unknownIncome: boolean;
+      };
+
+    it('marca "Ligar para a pessoa" e "Aceita lead sem renda"; o catálogo traz as duas', async () => {
+      const lig = await create('Ligações');
+      const res = await h.patch(
+        `/api/admin/stages/${lig.id}`,
+        { callTarget: true, unknownIncome: true },
+        head,
+      );
+      expect(res.status).toBe(200);
+      expect(await flags(lig.id)).toMatchObject({ callTarget: true, unknownIncome: true });
+      const admin = (await h.get('/api/admin/stages', head)).body as {
+        id: string;
+        callTarget: boolean;
+      }[];
+      expect(admin.find((s) => s.id === lig.id)?.callTarget).toBe(true);
+      expect(await flags((await catalog())[0]!.id)).toMatchObject({
+        callTarget: false,
+        unknownIncome: false,
+      });
+    });
+
+    it('"Ligar para a pessoa" vai para uma etapa só: marcar outra tira da anterior', async () => {
+      const a = await create('Ligações');
+      const b = await create('Ligações novas');
+      await h.patch(`/api/admin/stages/${a.id}`, { callTarget: true }, head);
+      expect((await h.patch(`/api/admin/stages/${b.id}`, { callTarget: true }, head)).status).toBe(
+        200,
+      );
+      expect((await flags(a.id)).callTarget).toBe(false);
+      expect((await flags(b.id)).callTarget).toBe(true);
+    });
+
+    it('etapa do sistema não recebe as opções (400); SDR não mexe (403)', async () => {
+      const sondagem = (await catalog()).find((s) => s.key === 'SONDAGEM')!;
+      const res = await h.patch(`/api/admin/stages/${sondagem.id}`, { callTarget: true }, head);
+      expect(res.status).toBe(400);
+      const lig = await create('Ligações');
+      expect(
+        (await h.patch(`/api/admin/stages/${lig.id}`, { unknownIncome: true }, ale)).status,
+      ).toBe(403);
+    });
+
+    it('desmarcar "Aceita lead sem renda" com lead sem renda na etapa → 409', async () => {
+      const lig = await create('Ligações');
+      await h.patch(`/api/admin/stages/${lig.id}`, { unknownIncome: true }, head);
+      const lead = await h.post(
+        '/api/leads',
+        {
+          name: 'Lead sem renda ligação',
+          instagram: '@sem.renda.ligacao',
+          incomeBand: 'DESCOBRINDO',
+          source: 'BIO',
+          stageKey: lig.key,
+        },
+        ale,
+      );
+      expect(lead.status).toBe(201);
+      const res = await h.patch(`/api/admin/stages/${lig.id}`, { unknownIncome: false }, head);
+      expect(res.status).toBe(409);
+      expect(res.body.message).toMatch(/sem renda/);
+      expect((await flags(lig.id)).unknownIncome).toBe(true);
+    });
+  });
 });

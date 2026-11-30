@@ -673,6 +673,13 @@
       "when": 1796056124724,
       "tag": "0095_sem_renda_follow",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796068923447,
+      "tag": "0096_etapas_da_lideranca",
+      "breakpoints": true
     }
   ]
 }

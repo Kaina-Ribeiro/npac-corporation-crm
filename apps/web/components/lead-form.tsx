@@ -203,7 +203,8 @@ export function LeadForm({
               setBand(next);
               // Renda a descobrir: o lead fica na etapa se ela aceita o lead sem renda (Criando
               // Relacionamento, Em follow-up, Sem Perfil; NPAC-86); senão volta a Criando Relacionamento.
-              if (!stageAllowedForBand(next, stage)) setStage(INCOME_DISCOVERY_STAGE);
+              if (!stageAllowedForBand(next, catalog.stages.find((s) => s.key === stage) ?? stage))
+                setStage(INCOME_DISCOVERY_STAGE);
             }}
             required
           >

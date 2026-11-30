@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-87-ligacoes',
+    data: '2026-11-30',
+    para: ['sdr'],
+    tipo: 'novo',
+    icone: 'phone',
+    titulo: '“Ligar para a pessoa” leva para Ligações',
+    texto:
+      'No “Concluir tarefa”, “Ligar para a pessoa” leva o lead para Ligações, e de lá “Agendou reunião” leva para Agendado do Follow. Quem já tem reunião marcada fica onde está, também no “Novo follow-up”. A liderança escolhe a etapa em Admin → Etapas, onde também marca se ela aceita lead sem renda.',
+    onde: 'Concluir tarefa e Admin → Etapas',
+  },
+  {
     id: 'npac-85-lead-perdido',
     data: '2026-11-30',
     para: ['sdr'],
