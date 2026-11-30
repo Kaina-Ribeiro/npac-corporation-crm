@@ -56,6 +56,9 @@ test('Head marca a Ligações; "Ligar para a pessoa" leva o lead para ela', asyn
   await expect(page.getByLabel('“Ligar para a pessoa” leva para esta etapa')).toHaveCount(1);
   await ligar.check();
   await expect(ligar).toBeChecked();
+  // O "Salvo" aparece no canto; o aviso do topo empurrava a tela e o clique seguinte errava a caixa.
+  await expect(page.locator('.toast-region')).toContainText('Salvo');
+  await expect(page.getByText('Etapa atualizada')).toHaveCount(0);
   await semRenda.check();
   await expect(semRenda).toBeChecked();
   for (const largura of [1440, 375]) {
