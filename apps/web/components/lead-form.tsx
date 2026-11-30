@@ -15,11 +15,11 @@ import {
   SOURCE_OTHER_MAX,
   TIER_BY_INCOME_BAND,
   TIER_LABELS,
-  INCOME_DISCOVERY_STAGE,
   isLeader,
   type IncomeBand,
   isLegacyLeadSource,
 } from '@npac/shared/enums';
+import { INCOME_DISCOVERY_STAGE, stageAllowedForBand } from '@npac/shared/renda';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { clientApi } from '@/lib/client-api';
@@ -201,8 +201,9 @@ export function LeadForm({
             onChange={(e) => {
               const next = e.target.value as IncomeBand;
               setBand(next);
-              // Renda a descobrir: o lead fica em Criando Relacionamento (Igor, 10/11/2026).
-              if (next === 'DESCOBRINDO') setStage(INCOME_DISCOVERY_STAGE);
+              // Renda a descobrir: o lead fica na etapa se ela aceita o lead sem renda (Criando
+              // Relacionamento, Em follow-up, Sem Perfil; NPAC-86); senão volta a Criando Relacionamento.
+              if (!stageAllowedForBand(next, stage)) setStage(INCOME_DISCOVERY_STAGE);
             }}
             required
           >

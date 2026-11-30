@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-86-sem-renda-follow',
+    data: '2026-11-30',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'list',
+    titulo: 'Lead sem renda vai para Em Follow-up',
+    texto:
+      'Lead em “Descobrindo renda” agora também pode ficar em Em Follow-up e Sem Perfil, no cadastro ou movendo. No “Concluir tarefa”, “Novo follow-up” leva o lead para Em Follow-up. Reunião e venda continuam só depois de informar a renda.',
+    onde: 'Novo lead, ficha do lead → “Mover para” e Concluir tarefa',
+  },
+  {
     id: 'npac-84-reuniao-ja-comecou',
     data: '2026-11-30',
     para: ['sdr'],

@@ -892,9 +892,15 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   **Descobrindo renda** (Igor, 10/11/2026, "1C"): faixa e perfil `DESCOBRINDO` (0040, último nas
   listas); telas mostram o perfil por `TIER_LABELS`, nunca a chave crua. Reunião vale R$ 0 (Igor: "só vai
   para a reunião quando descobrimos a renda"); trocar a faixa recalcula; relatórios contam `descobrindo` ao lado de p0–p2.
-  O lead fica **só em Criando Relacionamento** (SONDAGEM, etapa de descobrir os dados): cadastro,
-  PATCH (etapa ou faixa), reunião e venda dão 409 `INCOME_REQUIRED` (`assertIncomeStage`/`assertIncomeKnown`
-  em `api/leads/stage-fields.ts`); gatilhos da 0041 garantem no banco; telas travam via `StageOptions incomeUnknown`.
+  Sem a renda, o lead fica em **Criando Relacionamento, Em follow-up ou Sem Perfil**, no cadastro e ao mover
+  (NPAC-86, Gabriel 30/11/2026: "se o lead não responder podemos marcar um novo follow"; Igor "8A";
+  `INCOME_UNKNOWN_STAGES`/`stageAllowedForBand` em `sh/renda.ts`, `@npac/shared/renda`, fora do `enums.ts` que entra
+  inteiro no JS de `/leads`; o `StageOptions` do `crm-ui.tsx` repete a lista, travada por
+  `shared/test/tier-by-income.test.ts`). Outra etapa (cadastro, PATCH de etapa ou faixa), reunião e venda dão 409
+  `INCOME_REQUIRED` (`assertIncomeStage`/`assertIncomeKnown` em `api/leads/stage-fields.ts`); o gatilho
+  `leads_descobrindo_so_sondagem` (0095, antes 0041) aceita as três etapas, `meetings_renda_descoberta` (0041) segue;
+  telas travam via `StageOptions incomeUnknown`. Escolher "Descobrindo renda" no formulário só volta a etapa para
+  Criando Relacionamento se a etapa escolhida não aceita o lead sem renda.
 - **Etapas**: `pipeline_stages.key` é texto; `system` é coluna gerada (`key` ∈ `STAGE_KEYS`). A
   liderança cria (`C_` + 8 hex), renomeia, reordena e exclui; não exclui de sistema, com lead ativo
   ou referenciada por venda (`deals.previous_stage_id`, imutável). Validação: `stageKeySchema`.
@@ -920,6 +926,9 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   Agendou Pagamento não muda o contato (403, como a ação rápida). "Agendou reunião" usa `scheduleMeeting` e
   `rearm()` depois do commit e leva o lead para Agendado como o Pipeline: Criando Relacionamento → Agendado direto,
   Em follow-up e No-show → Agendado follow-up; nas outras etapas o lead fica e a reunião entra como follow-up.
+  **Novo follow-up** leva o lead para Em follow-up (NPAC-86, Igor 30/11/2026, "9A"; `stagePatch` em
+  `task-complete.service.ts`, com as regras do "Mover para": dados de fora da etapa apagados, motivo do Sem Perfil
+  inclusive); quem está em Em follow-up, Agendou Pagamento ou Venda fica e só muda a data (`FICA_NO_FOLLOW_UP`).
   O closer e a tarefa pessoal concluem direto, como antes. **Reunião já marcada** (NPAC-81, Igor 27/11/2026: duplicava):
   com "Agendou reunião", a janelinha busca `/api/meetings?leadId=` e, havendo reunião em aberto (sem resultado, não
   cancelada, futura), mostra "Reunião já marcada" (dia, hora e closer) já escolhida, mais "Marcar outra reunião" (os

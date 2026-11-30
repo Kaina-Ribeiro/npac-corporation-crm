@@ -27,6 +27,13 @@ async function insert(band: string, tier: string) {
 const tierOf = async (id: string) =>
   (await owner<{ tier: string }[]>`select tier from leads where id = ${id}`)[0]!.tier;
 
+/** Etapa nova do teste; devolve o id. */
+const newStage = async (key: string, label: string, position: number) =>
+  (
+    await owner<{ id: string }[]>`
+      insert into pipeline_stages (key, label, position) values (${key}, ${label}, ${position}) returning id`
+  )[0]!.id;
+
 describe('perfil pela faixa de renda', () => {
   it('cadastro grava o perfil da faixa, seja qual for o enviado', async () => {
     expect((await insert('R5_8K', 'P0')).tier).toBe('P2');
@@ -65,23 +72,42 @@ describe('Descobrindo renda só em Criando Relacionamento', () => {
   });
   const rule = /Criando Relacionamento/;
 
-  it('cadastro em outra etapa é recusado', async () => {
+  it('cadastro fora das etapas sem renda é recusado', async () => {
+    const agendado = await newStage('AGENDADO_DIRETO', 'Agendado', 5);
     await expect(owner`
       insert into leads (name, income_band, source, tier, stage_id, sdr_id, created_by, instagram)
-      values ('Maria', 'DESCOBRINDO', 'BIO', 'P2', ${follow}, 'u-ale', 'u-ale', 'maria.x')`).rejects.toThrow(
+      values ('Maria', 'DESCOBRINDO', 'BIO', 'P2', ${agendado}, 'u-ale', 'u-ale', 'maria.x')`).rejects.toThrow(
       rule,
     );
   });
 
-  it('mover a etapa ou voltar a faixa fora dela é recusado; os dois juntos passam', async () => {
+  it('mover para uma etapa fora delas é recusado; trocar a faixa junto passa', async () => {
+    const noShow = await newStage('NO_SHOW', 'No-Show', 6);
     const { id } = await insert('DESCOBRINDO', 'P2');
-    await expect(owner`update leads set stage_id = ${follow} where id = ${id}`).rejects.toThrow(
+    await expect(owner`update leads set stage_id = ${noShow} where id = ${id}`).rejects.toThrow(
       rule,
     );
-    await owner`update leads set stage_id = ${follow}, income_band = 'R8_15K' where id = ${id}`;
+    await owner`update leads set stage_id = ${noShow}, income_band = 'R8_15K' where id = ${id}`;
     await expect(
       owner`update leads set income_band = 'DESCOBRINDO' where id = ${id}`,
     ).rejects.toThrow(rule);
+  });
+
+  // NPAC-86 (Gabriel, 30/11/2026): sem a renda, o lead também vai para Em follow-up e Sem Perfil.
+  it('Em follow-up e Sem Perfil aceitam o lead sem renda; as outras etapas não', async () => {
+    const perdido = await newStage('PERDIDO', 'Sem Perfil', 3);
+    const noShow = await newStage('NO_SHOW', 'No-Show', 4);
+    const { id } = await insert('DESCOBRINDO', 'P2');
+    await owner`update leads set stage_id = ${follow} where id = ${id}`;
+    await owner`update leads set stage_id = ${perdido} where id = ${id}`;
+    await expect(owner`update leads set stage_id = ${noShow} where id = ${id}`).rejects.toThrow(
+      rule,
+    );
+    await owner`update leads set stage_id = ${stage} where id = ${id}`;
+    // Lead já em Em follow-up com renda volta para Descobrindo renda sem trocar a etapa.
+    await owner`update leads set stage_id = ${follow}, income_band = 'R8_15K' where id = ${id}`;
+    await owner`update leads set income_band = 'DESCOBRINDO' where id = ${id}`;
+    expect(await tierOf(id)).toBe('DESCOBRINDO');
   });
 
   it('reunião para lead em Descobrindo renda é recusada', async () => {

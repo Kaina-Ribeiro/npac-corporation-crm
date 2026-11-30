@@ -46,7 +46,7 @@ import {
 
 /** Campos da timeline que acompanham a troca de etapa: com eles a mudança ainda é "moveu". */
 const MOVE_FIELDS = new Set(['stageKey', 'nextContactAt', 'payment', 'lostReason']);
-const sameValue = (a: unknown, b: unknown) =>
+export const sameValue = (a: unknown, b: unknown) =>
   a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b;
 
 /** Ação rápida do Hoje (pedido do cliente, 04/11/2026). */
