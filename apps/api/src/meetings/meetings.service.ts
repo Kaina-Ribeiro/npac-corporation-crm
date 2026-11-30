@@ -6,9 +6,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { meetingConfirmations, meetings, user, withUser, type Db, type Tx } from '@npac/db';
+import {
+  leadTimeline,
+  meetingConfirmations,
+  meetings,
+  user,
+  withUser,
+  type Db,
+  type Tx,
+} from '@npac/db';
 import { isLeader, type AuthUser, type MeetingOrigin, type MeetingOutcome } from '@npac/shared';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { DB } from '../common/db/db.module.js';
 import { recordActivity } from '../leads/activity.js';
 import { lockLead } from '../leads/lead-mutations.service.js';
@@ -129,8 +137,24 @@ export class MeetingsService {
               ),
             )
         : [];
+      // NPAC-89 (Igor, "16A"): quando o horário atual foi marcado (criação ou a última remarcação; trocar só o
+      // closer não conta). A ficha não mostra "não confirmada" de lembrete que já tinha passado nessa hora.
+      const reschedules = rows.length
+        ? await tx
+            .select({ meetingId: leadTimeline.entityId, at: max(leadTimeline.at) })
+            .from(leadTimeline)
+            .where(
+              and(
+                eq(leadTimeline.leadId, leadId),
+                eq(leadTimeline.kind, 'meeting.rescheduled'),
+                sql`'scheduledAt' = any(${leadTimeline.fields})`,
+              ),
+            )
+            .groupBy(leadTimeline.entityId)
+        : [];
       return rows.map((m) => ({
         ...m,
+        scheduledSetAt: reschedules.find((r) => r.meetingId === m.id)?.at ?? m.createdAt,
         confirmations: confirmed
           .filter(
             (c) => c.meetingId === m.id && c.scheduledAt.getTime() === m.scheduledAt.getTime(),

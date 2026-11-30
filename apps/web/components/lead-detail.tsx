@@ -71,15 +71,21 @@ const EVENT_LABEL: Record<string, string> = {
 
 /**
  * Liderança vê, por reunião, as etapas de confirmação já vencidas: feitas ou não
- * (NPAC-26: sem alerta extra, só o registro).
+ * (NPAC-26: sem alerta extra, só o registro). Só as que a reunião já tinha quando foi marcada (NPAC-89).
  */
 function ConfirmationSteps({ meeting: m }: { meeting: MeetingDTO }) {
   const now = useReminderClock([{ scheduledAt: m.scheduledAt }]);
   const at = new Date(m.scheduledAt).getTime();
+  const set = new Date(m.scheduledSetAt).getTime();
+  // NPAC-89 (Igor, "16A"): lembrete que já tinha passado quando a reunião foi marcada não aparece
+  // (ex.: reunião das 10:30 cadastrada às 10:34 não mostra "1 h"/"15 min: não confirmada").
   const steps =
     now === null
       ? []
-      : (['H1', 'M15'] as const).filter((s) => now >= at - REMINDER_MINUTES[s] * 60_000);
+      : (['H1', 'M15'] as const).filter((s) => {
+          const due = at - REMINDER_MINUTES[s] * 60_000;
+          return now >= due && set <= due;
+        });
   if (!steps.length) return null;
   return (
     <p className="flex flex-wrap gap-1.5 text-xs" aria-label="Confirmações ao lead">

@@ -76,6 +76,30 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-89-selo-confirmacao',
+    data: '2026-11-30',
+    para: ['comercial'],
+    cargos: ['HEAD'],
+    tipo: 'corrigido',
+    icone: 'bell',
+    titulo: 'Aviso de confirmação só quando dava para confirmar',
+    texto:
+      'Reunião cadastrada depois do horário de confirmar não mostra mais “1 h: não confirmada” nem “15 min: não confirmada”. O aviso fica só para quando o SDR tinha como confirmar.',
+    onde: 'Ficha do lead → Reuniões',
+  },
+  {
+    id: 'npac-88-outro-mes',
+    data: '2026-11-30',
+    para: ['comercial'],
+    tipo: 'novo',
+    icone: 'calendar',
+    titulo: 'Ver um mês que já passou no Dashboard',
+    texto:
+      'No topo do Dashboard, ao lado de Hoje, 7 dias e o mês atual, toque em “Outro mês” e escolha o mês. Os quadros mostram o mês inteiro, comparando com o mês anterior. No dia seguinte, o Dashboard volta a abrir no mês atual.',
+    onde: 'Dashboard → “Outro mês”',
+    href: '/dashboard',
+  },
+  {
     id: 'npac-87-ligacoes',
     data: '2026-11-30',
     para: ['sdr'],

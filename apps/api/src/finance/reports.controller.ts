@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { LEAD_SOURCES, stageKeySchema, TIERS } from '@npac/shared';
+import { MES_RE } from '@npac/shared/dashboard-mes';
 import { z } from 'zod';
 import { Can } from '../auth/can.decorator.js';
 import { CurrentUser, type SessionUser } from '../auth/current-user.decorator.js';
@@ -12,6 +13,8 @@ const query = z
     period: z.enum(['TODAY', 'MONTH', 'RANGE']).default('MONTH'),
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
+    /** Mês já fechado do Dashboard (NPAC-88), só com `period: 'MONTH'`. */
+    month: z.string().regex(MES_RE).optional(),
     sdrId: z.string().optional(),
     closerId: z.string().optional(),
     source: z.enum(LEAD_SOURCES).optional(),
@@ -32,6 +35,10 @@ export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
   @Get('activity') @Can('audit:view') activity(@CurrentUser() u: SessionUser) {
     return this.reports.activity(u);
+  }
+  /** Primeiro mês com dado que a pessoa enxerga: a lista de meses do Dashboard (NPAC-88, 1A). */
+  @Get('months') months(@CurrentUser() u: SessionUser) {
+    return this.reports.firstMonth(u);
   }
   @Post('search') @HttpCode(200) search(@CurrentUser() u: SessionUser, @Body() b: unknown) {
     return this.reports.search(u, validate(query, b));
