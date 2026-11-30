@@ -37,17 +37,19 @@ export function StageOptions({
   allowSale = false,
   incomeUnknown = false,
 }: {
-  stages: { key: StageKey; label: string }[];
+  stages: { key: StageKey; label: string; unknownIncome?: boolean }[];
   current: StageKey;
   /** Cadastro (NPAC-39): Venda Fechada entra com a reunião e, se quiser, a venda. */
   allowSale?: boolean;
-  /** "Descobrindo renda": Criando Relacionamento, Em follow-up e Sem Perfil até informar a faixa (NPAC-86). */
+  /** "Descobrindo renda": Criando Relacionamento, Em follow-up, Sem Perfil e a etapa marcada (NPAC-86, 87). */
   incomeUnknown?: boolean;
 }) {
   return stages.map((s) => {
     const sale = s.key === 'VENDA' && current !== 'VENDA' && !allowSale;
-    // Mesma lista de `INCOME_UNKNOWN_STAGES` (sh/enums.ts), escrita aqui pelo limite de JS de /leads.
-    const income = incomeUnknown && !['SONDAGEM', 'EM_FOLLOW', 'PERDIDO'].includes(s.key);
+    // Mesma regra de `stageAllowedForBand` (sh/renda.ts), escrita aqui pelo limite de JS de /leads;
+    // a etapa da liderança marcada "Aceita lead sem renda" também libera (NPAC-87).
+    const income =
+      incomeUnknown && !s.unknownIncome && !['SONDAGEM', 'EM_FOLLOW', 'PERDIDO'].includes(s.key);
     return (
       <option key={s.key} value={s.key} disabled={sale || income}>
         {income

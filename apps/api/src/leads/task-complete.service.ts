@@ -27,6 +27,7 @@ import { lockLead, sameValue } from './lead-mutations.service.js';
 import type { RequestMeta } from './leads.service.js';
 import {
   assertIncomeStage,
+  hasOpenMeeting,
   resolveStageFields,
   timelineField,
   type StageFieldsInput,
@@ -73,11 +74,12 @@ export type TaskCompletion = TaskCompletionBase &
   );
 
 /**
- * "Novo follow-up" leva o lead para Em follow-up (NPAC-86, Igor 30/11/2026, "9A"). Fica onde está quem
- * já está lá e quem tem pagamento combinado ou venda (a data muda, como antes): sair dessas etapas
- * apagaria o pagamento ou a venda a registrar.
+ * "Novo follow-up" leva o lead para Em follow-up (NPAC-86, Igor 30/11/2026, "9A") e "Ligar para a pessoa"
+ * para a etapa que a liderança marcou (NPAC-87, a "Ligações"; "13A"). Ficam onde estão: quem tem pagamento
+ * combinado ou venda (sair apagaria um ou outro; só a data muda) e quem tem reunião marcada ("a ligação é
+ * antes de agendar", Igor). Sem etapa marcada, "Ligar para a pessoa" só muda a data, como antes.
  */
-const FICA_NO_FOLLOW_UP = new Set(['EM_FOLLOW', 'AGENDOU_PAGAMENTO', 'VENDA']);
+const FICA_NA_ETAPA = new Set(['AGENDOU_PAGAMENTO', 'VENDA']);
 
 /** "Agendou reunião" leva o lead para o Agendado, como o Pipeline; nas outras etapas ele fica. */
 const AGENDADO_DE: Partial<Record<string, string>> = {
@@ -134,7 +136,7 @@ export class TaskCompleteService {
           message: 'Esta tarefa já foi concluída.',
         });
       const [stage] = await tx
-        .select({ key: pipelineStages.key })
+        .select({ key: pipelineStages.key, callTarget: pipelineStages.callTarget })
         .from(pipelineStages)
         .where(eq(pipelineStages.id, lead.stageId));
       // Mesma regra da ação rápida: a data do pagamento combinado é do closer e da liderança.
@@ -165,9 +167,11 @@ export class TaskCompleteService {
       await recordActivity(tx, u, leadId, 'note.created', [], note!.id, meta);
 
       if (input.next === 'MEETING') {
-        const target = AGENDADO_DE[stage!.key];
+        // De Ligações, Agendado do Follow (NPAC-87, Igor "14B").
+        const target =
+          AGENDADO_DE[stage!.key] ?? (stage!.callTarget ? 'AGENDADO_FOLLOW' : undefined);
         if (target) {
-          assertIncomeStage(lead.incomeBand, target);
+          await assertIncomeStage(tx, lead.incomeBand, target);
           const [to] = await tx
             .select({ id: pipelineStages.id })
             .from(pipelineStages)
@@ -200,9 +204,13 @@ export class TaskCompleteService {
           await recordActivity(tx, u, leadId, 'lead.moved', move.fields, undefined, meta);
         }
       } else {
+        const destino = input.next === 'FOLLOW_UP' ? 'EM_FOLLOW' : await callTargetKey(tx);
         const move =
-          input.next === 'FOLLOW_UP' && !FICA_NO_FOLLOW_UP.has(stage!.key)
-            ? await stagePatch(tx, u, lead, stage!.key, 'EM_FOLLOW', { nextContactAt: input.at! })
+          destino &&
+          destino !== stage!.key &&
+          !FICA_NA_ETAPA.has(stage!.key) &&
+          !(await hasOpenMeeting(tx, leadId))
+            ? await stagePatch(tx, u, lead, stage!.key, destino, { nextContactAt: input.at! })
             : null;
         await tx
           .update(leads)
@@ -278,7 +286,7 @@ async function stagePatch(
   input: StageFieldsInput,
   reasonOptional = false,
 ) {
-  assertIncomeStage(lead.incomeBand, target);
+  await assertIncomeStage(tx, lead.incomeBand, target);
   const [to] = await tx
     .select({ id: pipelineStages.id })
     .from(pipelineStages)
@@ -324,4 +332,13 @@ async function cancelOpenMeetings(tx: Tx, u: AuthUser, leadId: string, meta: Req
     await cancelMeeting(tx, m.id, m.version);
   }
   return open.length;
+}
+
+/** A etapa que a liderança marcou para o "Ligar para a pessoa" (NPAC-87), se houver. */
+async function callTargetKey(tx: Tx) {
+  const [s] = await tx
+    .select({ key: pipelineStages.key })
+    .from(pipelineStages)
+    .where(eq(pipelineStages.callTarget, true));
+  return s?.key ?? null;
 }

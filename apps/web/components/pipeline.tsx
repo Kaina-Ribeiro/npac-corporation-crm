@@ -153,7 +153,10 @@ export function Pipeline({
     if (busy || lead.stageKey === target) return;
     setError('');
     // Arrastar o card: o select já trava as outras etapas (a API recusa com a mesma regra).
-    if (lead.tier === 'DESCOBRINDO' && !stageAllowedForBand('DESCOBRINDO', target)) {
+    if (
+      lead.tier === 'DESCOBRINDO' &&
+      !stageAllowedForBand('DESCOBRINDO', stages.find((s) => s.key === target) ?? target)
+    ) {
       setError(
         `${lead.name} está em Descobrindo renda. Informe a faixa de renda antes de mudar a etapa.`,
       );

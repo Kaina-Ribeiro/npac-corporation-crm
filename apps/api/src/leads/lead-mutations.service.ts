@@ -112,7 +112,7 @@ export class LeadMutationsService {
       }
       const stageChanged = stageId !== old.stageId;
       if (stageChanged || input.incomeBand)
-        assertIncomeStage(input.incomeBand ?? old.incomeBand, target);
+        await assertIncomeStage(tx, input.incomeBand ?? old.incomeBand, target);
       // Closer move a etapa e, junto com a troca, grava os dados dela (pagamento, motivo, data).
       // Reunião nova ele não agenda (RLS e permissão `meeting:schedule`). Sem trocar a etapa, só
       // o closer do lead completa o pagamento que o SDR informou (item 13).
@@ -325,7 +325,7 @@ export class LeadMutationsService {
           code: 'ALREADY_SOLD',
           message: 'Este lead já está em Venda.',
         });
-      assertIncomeStage(old.incomeBand, 'VENDA');
+      await assertIncomeStage(tx, old.incomeBand, 'VENDA');
       // A reunião realizada mais recente (pelo horário, como a ficha mostra) decide o closer da venda.
       const [meeting] = await tx
         .select({ id: meetings.id, closerId: meetings.closerId })

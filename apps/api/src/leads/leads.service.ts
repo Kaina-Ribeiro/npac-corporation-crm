@@ -219,7 +219,7 @@ export class LeadsService {
       const stageId = await this.repo.stageId(tx, input.stageKey);
       if (!stageId) throw new BadRequestException('Etapa inexistente');
       // Sem a renda: Criando Relacionamento, Em follow-up ou Sem Perfil (NPAC-86, Igor "8A").
-      assertIncomeStage(input.incomeBand, input.stageKey);
+      await assertIncomeStage(tx, input.incomeBand, input.stageKey);
       // Dados que a etapa pede (NPAC-38): reunião, pagamento combinado ou motivo.
       const stage = await resolveStageFields(tx, {
         target: input.stageKey,
