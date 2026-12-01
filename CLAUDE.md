@@ -963,8 +963,9 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   janelinha `components/no-show-dialog.tsx` ("Próximo passo", Novo follow-up já escolhido) na ficha → Reuniões e no
   Hoje (`comoCloser` nas reuniões do `TodayDTO` diz quem marca direto). **Realizada** não muda a etapa: abre o "Mover
   para" (na ficha, foco e contorno dourado no select e o aviso "Reunião realizada… Para onde vai o lead agora?" com
-  "Agora não"; sem `showPicker`, que engoliria o clique; no Hoje, vai para
-  `/leads/<id>?mover=1`). Marcas no lead (`LeadDTO`/`PipelineLead`): `ultimoNoShow` (último no-show, para sempre, "3B";
+  "Agora não"; sem `showPicker`, que engoliria o clique; no Hoje, a janelinha
+  "Reunião realizada" (`components/realizada-dialog.tsx`) com "Mover para", que abre `/leads/<id>?mover=1`, e "Agora
+  não", que segue na fila do Hoje). Marcas no lead (`LeadDTO`/`PipelineLead`): `ultimoNoShow` (último no-show, para sempre, "3B";
   card "No-show DD/MM" cinza) e `reuniaoRealizada` (no Agendado, a última reunião se foi realizada; card dourado
   "Reunião realizada DD/MM" e o aviso da ficha). A 0099 levou para Em follow-up quem estava na etapa No-show e quem
   ficou num Agendado com a última reunião em no-show, e apontou para Em follow-up as vendas que voltariam para ela no

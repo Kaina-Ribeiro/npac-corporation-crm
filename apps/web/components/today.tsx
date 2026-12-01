@@ -2,7 +2,6 @@
 import type { LeadCatalog, TodayDTO } from '@npac/shared';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { money } from '@npac/shared/money';
 import { brasiliaInput, clientApi } from '@/lib/client-api';
@@ -15,7 +14,6 @@ import {
 import { readPreference, savePreference } from '@/lib/user-cookie';
 import { button, control, Field, FormError, quietButton } from './crm-ui';
 import { useCrmRefresh } from './shell/live-updates';
-import { startNavProgress } from './shell/nav-progress';
 import type { NoShowMeeting } from './no-show-dialog';
 import { SEM_FOTOS, type TeamPhotos } from './avatar';
 import { MeetingReminder } from './meeting-reminder';
@@ -27,8 +25,11 @@ const TaskCompleteDialog = dynamic(
   { ssr: false },
 );
 
-// NPAC-91: o próximo passo do No-show, só quando abre.
+// NPAC-91: o próximo passo do No-show e a pergunta depois da Realizada, só quando abrem.
 const NoShowDialog = dynamic(() => import('./no-show-dialog').then((m) => m.NoShowDialog), {
+  ssr: false,
+});
+const RealizadaDialog = dynamic(() => import('./realizada-dialog').then((m) => m.RealizadaDialog), {
   ssr: false,
 });
 
@@ -248,7 +249,8 @@ export function Today({
   const [completing, setCompleting] = useState<TodayDTO['tasks'][number] | null>(null);
   /** NPAC-91: reunião que recebe o No-show; a janelinha pede o próximo passo. */
   const [noShow, setNoShow] = useState<NoShowMeeting | null>(null);
-  const router = useRouter();
+  /** NPAC-91, "2B/2A": depois da Realizada, pergunta para onde vai o lead (pode fechar). */
+  const [realizada, setRealizada] = useState<{ leadId: string; leadName: string } | null>(null);
   // Relógio do navegador para a marca "agora" da agenda: só depois de montar (sem divergir do
   // HTML do servidor) e a cada 30 s, junto com a passagem do que venceu para Atrasados.
   const [now, setNow] = useState<number | null>(null);
@@ -343,12 +345,8 @@ export function Today({
           return;
         }
         const ok = await action(`/api/meetings/${m.id}/outcome`, 'POST', body);
-        // "2B": depois da Realizada, o "Mover para" da ficha (pode fechar e deixar no Agendado).
-        if (ok && body.outcome === 'DONE') {
-          const href = `/leads/${m.leadId}?mover=1`;
-          startNavProgress(href);
-          router.push(href);
-        }
+        // "2B/2A": depois da Realizada, "Mover para" (a ficha) ou "Agora não" (segue no Hoje).
+        if (ok && body.outcome === 'DONE') setRealizada({ leadId: m.leadId, leadName: m.name });
       }}
       reschedule={async (body) => void (await action(`/api/meetings/${m.id}`, 'PATCH', body))}
     />
@@ -553,6 +551,7 @@ export function Today({
           onClose={() => setNoShow(null)}
         />
       )}
+      {realizada && <RealizadaDialog {...realizada} onClose={() => setRealizada(null)} />}
 
       {/* Fila de trabalho à esquerda, agenda do dia à direita (empilha abaixo de xl). */}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] 3xl:grid-cols-[minmax(0,1fr)_480px]">

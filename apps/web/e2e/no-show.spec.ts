@@ -184,3 +184,25 @@ test('capturas: janelinha e aviso em 375, 768, 1024 e 1440 px, sem rolar para o 
     expect(lateral, `rolagem lateral em ${largura}`).toBeLessThanOrEqual(0);
   }
 });
+
+test('Hoje: Realizada pergunta para onde vai o lead; "Mover para" abre a ficha no campo', async ({
+  page,
+}) => {
+  const { id } = await leadComReuniao('Veio pelo Hoje');
+  await login(page, 'ale@npac.com.br');
+  await page.goto('/hoje');
+  const row = page
+    .locator('[data-lead-row]', { hasText: 'Veio pelo Hoje' })
+    .filter({ visible: true })
+    .first();
+  const realizada = row.getByRole('button', { name: 'Realizada', exact: true });
+  await clicarAte(row.getByRole('button', { name: 'Ação rápida' }), realizada);
+  await realizada.click();
+  const janela = page.getByRole('dialog', { name: 'Reunião realizada' });
+  await expect(janela.getByText('Para onde vai o lead agora?')).toBeVisible();
+  await janela.getByRole('button', { name: 'Mover para' }).click();
+  await page.waitForURL(new RegExp(`/leads/${id}$`));
+  await expect(page.getByLabel('Mover para', { exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Agora não' })).toBeVisible();
+  expect(await stageOf(id)).toBe('AGENDADO_DIRETO');
+});
