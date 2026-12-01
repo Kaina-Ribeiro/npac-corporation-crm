@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, Injectable } from '@nestjs/common';
-import { isLeader } from '@npac/shared';
+import { isLeader, soSdr } from '@npac/shared';
 import { withUser, type Db } from '@npac/db';
 import type { AuthUser } from '@npac/shared';
 import { sql } from 'drizzle-orm';
@@ -69,7 +69,7 @@ export class TeamService {
         done: n(s?.done) + n(c?.done),
         sales: n(sales.get(id)?.sales),
         // SDR não vê faturamento (pedido do cliente, 04/11/2026): o corte é no servidor.
-        ...(u.role === 'SDR' ? {} : { soldCents: n(sales.get(id)?.cents) }),
+        ...(soSdr(u) ? {} : { soldCents: n(sales.get(id)?.cents) }),
       };
     };
     return {

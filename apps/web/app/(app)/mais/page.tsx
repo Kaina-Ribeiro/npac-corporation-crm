@@ -1,4 +1,4 @@
-import { ATUA_COMO, temCaixas } from '@npac/shared/cargos';
+import { ATUA_COMO, caixasDoCargo } from '@npac/shared/cargos';
 import { hasCommercialAccess, isLeader, MFA_LIGADO } from '@npac/shared/enums';
 import { pendingAccessRequests } from '@/lib/access-requests';
 import Link from 'next/link';
@@ -37,13 +37,10 @@ export default async function MorePage() {
     ...(isLeader(me.role) ? [ADMIN_ITEM] : []),
   ];
   const requests = await pendingAccessRequests(me.role);
-  // "Atua como SDR/Closer" só na liderança; SDR e Closer mostram só o cargo.
-  const flags = temCaixas(me.role)
-    ? [
-        me.canProspect && ATUA_COMO.canProspect.label,
-        me.canClose && ATUA_COMO.canClose.label,
-      ].filter(Boolean)
-    : [];
+  // "Atua como SDR/Closer" marcado: na liderança as duas; no SDR e no Closer, a outra função (NPAC-90).
+  const flags = caixasDoCargo(me.role)
+    .filter((c) => me[c])
+    .map((c) => ATUA_COMO[c].label);
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-5 pt-2">
       {/* Mesmo cartão do Mais do Acompanhamento: Meu perfil e Sair no topo, sem rolar. */}

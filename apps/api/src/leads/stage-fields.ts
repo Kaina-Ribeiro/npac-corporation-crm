@@ -5,7 +5,7 @@ import {
   stageAllowedForBand,
   type IncomeBand,
   type LostReason,
-  type Role,
+  type PapelNoLead,
 } from '@npac/shared';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 
@@ -152,7 +152,8 @@ export async function resolveStageFields(
     changed: boolean;
     input: StageFieldsInput;
     old: StageState;
-    role: Role;
+    /** Papel de quem grava neste lead (NPAC-90): o SDR do lead informa só produto e closer. */
+    papel: PapelNoLead;
     /** Closer atual do lead (nulo no cadastro). */
     closerId?: string | null;
     /** Saindo de Agendou Pagamento: a data combinada não vira próximo contato (item 13). */
@@ -162,7 +163,7 @@ export async function resolveStageFields(
   },
 ): Promise<ResolvedStageFields> {
   const { target, changed, input, old } = opts;
-  const sdr = opts.role === 'SDR';
+  const sdr = opts.papel === 'SDR';
   // Closer do lead pela etapa é coisa do SDR; a liderança usa `closerId`.
   if (input.paymentCloserId !== undefined) {
     if (!sdr) throw new BadRequestException('Use o closer do lead.');

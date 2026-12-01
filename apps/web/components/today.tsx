@@ -301,7 +301,7 @@ export function Today({
 
   const contactActions = (l: TodayDTO['contacts'][number]) => (
     <>
-      {quick && (
+      {quick && !l.comoCloser && (
         <QuickAction
           version={l.version}
           busy={busy}
@@ -329,7 +329,7 @@ export function Today({
       onClick={() =>
         // Tarefa de lead, para quem edita o lead: pede o próximo passo (NPAC-67). Tarefa pessoal
         // e o closer (não muda contato nem agenda) concluem direto, como antes.
-        quick && t.leadId
+        quick && t.leadId && !t.comoCloser
           ? setCompleting(t)
           : void action(
               t.leadId ? `/api/leads/${t.leadId}/tasks/${t.id}` : `/api/tasks/${t.id}`,

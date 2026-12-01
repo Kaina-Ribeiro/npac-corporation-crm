@@ -1,5 +1,6 @@
 import type { LeadCatalog, PipelineDTO } from '@npac/shared';
 import { isLeader } from '@npac/shared/enums';
+import { sdrECloser } from '@npac/shared/permissions';
 import { pipelineRules, readPipelinePrefs, writePrefs } from '@npac/shared/screen-prefs';
 import { cookies } from 'next/headers';
 import { Pipeline } from '@/components/pipeline';
@@ -52,6 +53,7 @@ export default async function PipelinePage() {
       canCreate={!!me && (isLeader(me.role) || me.canProspect)}
       canEditColumns={!!me && isLeader(me.role)}
       role={me?.role ?? 'SDR'}
+      dono={me && sdrECloser(me) ? me.id : undefined}
     />
   );
 }

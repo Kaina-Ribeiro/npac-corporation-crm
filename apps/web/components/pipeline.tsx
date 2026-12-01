@@ -65,6 +65,7 @@ export function Pipeline({
   canCreate,
   canEditColumns = false,
   role,
+  dono,
   cookie,
   initialHidden,
   prefs,
@@ -75,6 +76,8 @@ export function Pipeline({
   catalog: LeadCatalog;
   canCreate: boolean;
   role: Role;
+  /** Id de quem é SDR e Closer (NPAC-90): no lead dele age como SDR, nos outros como closer. */
+  dono?: string;
   /** Cookie da pessoa com as colunas ocultas (pedido do Igor, 10/11/2026). */
   cookie: string;
   initialHidden: StageKey[];
@@ -93,7 +96,7 @@ export function Pipeline({
     (cols, m: { lead: PipelineLead; target: string }) => moveCard(cols, m.lead, m.target),
   );
   const [, startTransition] = useTransition();
-  const canRegister = can({ role }, 'sale:register');
+  const canRegister = can({ role, canProspect: !!dono, canClose: !!dono }, 'sale:register');
   const [active, setActive] = useState<StageKey>((initialCol as StageKey) ?? 'SONDAGEM');
   // Etapas vivas (o editor de colunas muda a lista) e as ocultas pela pessoa: coluna nova aparece.
   const [stages, setStages] = useState(catalog.stages);
@@ -374,7 +377,7 @@ export function Pipeline({
           stage={pending.target}
           lead={pending.lead}
           team={catalog.team}
-          role={role}
+          role={dono ? (pending.lead.comoCloser ? 'CLOSER' : 'SDR') : role}
           onSubmit={async (fields) => {
             await save(pending.lead, pending.target, fields);
             showToast();

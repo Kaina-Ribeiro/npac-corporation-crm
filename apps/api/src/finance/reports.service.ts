@@ -1,6 +1,14 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { withUser, type Db, type Tx } from '@npac/db';
-import { isLeader, spDayRange, TIER_LABELS, TIERS, type AuthUser, type Tier } from '@npac/shared';
+import {
+  isLeader,
+  soSdr,
+  spDayRange,
+  TIER_LABELS,
+  TIERS,
+  type AuthUser,
+  type Tier,
+} from '@npac/shared';
 import { somarMes } from '@npac/shared/dashboard-mes';
 import { MEETING_VALUE_CENTS } from '@npac/shared/money';
 import { sql, type SQL } from 'drizzle-orm';
@@ -261,6 +269,24 @@ type BonusRow = { id: string; name: string; count: number; cents: number };
  * valor do catálogo naquele dia. Por produto com o nome atual, como o relatório de vendas. O SDR
  * vê a dele; a liderança, a de todos (Gabriel, 17/11/2026), com o filtro de SDR e a linha por SDR.
  */
+/**
+ * Ganho como SDR de quem também é closer (NPAC-90): reuniões realizadas e o valor delas só nos leads
+ * de que é o dono (`q.sdrId` = ele), com as mesmas consultas do relatório.
+ */
+async function ganhosComoSdr(tx: Tx, q: ReportQuery, w: ReturnType<typeof window>) {
+  const base = baseCtes(q, w.start, w.end);
+  const [m] = await tx.execute<Record<string, unknown>>(metricsSql(base, w.start, w.end));
+  const days = await tx.execute<Record<string, unknown>>(dailySql(base, q, w));
+  return {
+    done: Number(m!.done ?? 0),
+    meetingValueCents: Number(m!.meetingValueCents ?? 0),
+    daily: days.map((d) => ({
+      date: d.date as string,
+      meetingValueCents: Number(d.meetingValueCents ?? 0),
+    })),
+  };
+}
+
 async function sdrSaleBonus(tx: Tx, sdrId: string | null, start: Date, end: Date, team: boolean) {
   const where = sql`k.canceled_at is null and k.marked_at>=${start.toISOString()} and k.marked_at<${end.toISOString()}
       and (${sdrId}::text is null or k.sdr_id=${sdrId})`;
@@ -399,16 +425,23 @@ export class ReportsService {
         const days = await tx.execute<Record<string, unknown>>(dailySql(base, q, w));
         // O SDR não recebe a comparação de venda: no mês fechado, nem calcula.
         const prevDays =
-          w.wholeMonth && u.role !== 'SDR'
+          w.wholeMonth && !soSdr(u)
             ? await tx.execute<Record<string, unknown>>(prevMonthSql(base, q, w))
             : undefined;
-        const saleBonus =
-          u.role === 'SDR'
+        // Renda extra: a liderança vê a de todos; quem atua como SDR (também o SDR e Closer,
+        // NPAC-90), a dele; o só Closer não recebe.
+        const saleBonus = isLeader(u.role)
+          ? await sdrSaleBonus(tx, q.sdrId ?? null, start, end, true)
+          : u.canProspect
             ? await sdrSaleBonus(tx, u.id, start, end, false)
-            : isLeader(u.role)
-              ? await sdrSaleBonus(tx, q.sdrId ?? null, start, end, true)
-              : undefined;
-        const sold = u.role === 'SDR' ? await sdrSales(tx, q, start, end) : undefined;
+            : undefined;
+        const sold = soSdr(u) ? await sdrSales(tx, q, start, end) : undefined;
+        // Quem é SDR e Closer (NPAC-90, "2A") ganha pelas reuniões realizadas dos leads de que é o
+        // dono, com a mesma conta do SDR; o resto da tela é a do closer (que cobre outros leads).
+        const asSdr =
+          !isLeader(u.role) && !soSdr(u) && u.canProspect
+            ? await ganhosComoSdr(tx, { ...q, sdrId: u.id }, w)
+            : undefined;
         const rows = await tx.execute<{ id: string; name: string; stage: string; tier: string }>(
           sql`select l.id,l.name,s.label as stage,l.tier from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q)} and l.created_at>=${start.toISOString()} and l.created_at<${end.toISOString()} order by l.created_at desc,l.id limit ${q.pageSize ?? 20} offset ${((q.page ?? 1) - 1) * (q.pageSize ?? 20)}`,
         );
@@ -439,6 +472,7 @@ export class ReportsService {
           to: end.toISOString(),
           saleBonus,
           sold,
+          asSdr,
         };
       },
       { isolationLevel: 'repeatable read' },
@@ -450,10 +484,12 @@ export class ReportsService {
         entityType: 'report',
         data: { ids: result.leads.map((r) => r.id) },
       });
-    const { saleBonus, sold, ...rest } = result;
+    const { saleBonus, sold, asSdr, ...rest } = result;
     // Renda extra (NPAC-48): o SDR vê a dele e a liderança a de todos; o closer não recebe.
     if (isLeader(u.role)) return { ...rest, saleBonus };
-    if (u.role !== 'SDR' || !sold) return rest;
+    // SDR e Closer (NPAC-90): a tela do closer, com a renda extra e as reuniões dele como SDR.
+    if (asSdr) return { ...rest, saleBonus, asSdr };
+    if (!soSdr(u) || !sold) return rest;
     // Vendas do SDR (NPAC-51, "1A"): contam ao marcar; liderança e closer, só a venda registrada.
     const sdrRows = sold.filter((r) => r.kind === 'sdr');
     const closerRows = sold.filter((r) => r.kind === 'closer');
@@ -563,7 +599,7 @@ export class ReportsService {
     // No CSV do SDR entra o valor a receber pelas vendas que ele marcou (NPAC-51).
     const m: Record<string, unknown> = {
       ...r.metrics,
-      ...(u.role === 'SDR' && 'saleBonus' in r ? { saleBonusCents: r.saleBonus?.cents ?? 0 } : {}),
+      ...(!isLeader(u.role) && 'saleBonus' in r ? { saleBonusCents: r.saleBonus?.cents ?? 0 } : {}),
     };
     const indicators: [string, string][] = [
       ['leads', 'Leads novos'],
@@ -623,7 +659,7 @@ export class ReportsService {
       ...indicators.filter(([k]) => m[k] !== undefined).map(([k, label]) => [label, fmt(k, m[k])]),
       ...table('Por SDR', r.bySdr, people),
       ...table('Por closer', r.byCloser, people),
-      ...(u.role === 'SDR' ? [] : table('Por produto', r.byProduct, people)),
+      ...(soSdr(u) ? [] : table('Por produto', r.byProduct, people)),
     ]);
   }
   async summary(u: AuthUser, q: ReportQuery) {
@@ -638,7 +674,7 @@ export class ReportsService {
       action: 'report.export.summary',
       entityType: 'report',
     });
-    if (u.role === 'SDR')
+    if (soSdr(u))
       return {
         // Vendas do SDR (NPAC-51): as que ele marcou e o valor a receber por elas, nunca o R$ da venda.
         text: `NPAC Corporation\nLeads: ${m.leads}\nReuniões: ${m.meetings}\nReuniões realizadas: ${m.done}\nNo-show / Remarcados: ${Number(m.noShow) + Number(m.rescheduled)}\nValor a receber por reunião realizada: ${money(m.meetingValueCents)}\nVendas: ${m.sales}\nValor a receber por venda feita: ${money(('saleBonus' in r && r.saleBonus?.cents) || 0)}`,

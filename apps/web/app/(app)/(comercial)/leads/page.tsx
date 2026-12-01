@@ -1,5 +1,6 @@
 import type { LeadCatalog, LeadDTO, Page, SavedViewDTO } from '@npac/shared';
 import { isLeader } from '@npac/shared/enums';
+import { sdrECloser } from '@npac/shared/permissions';
 import {
   leadFilterRules,
   oneOf,
@@ -63,6 +64,7 @@ export default async function LeadsPage({
       canCreate={!!me && (isLeader(me.role) || me.canProspect)}
       catalog={catalog}
       role={me?.role ?? 'SDR'}
+      dono={me && sdrECloser(me) ? me.id : undefined}
       views={views}
       activeView={active}
       cookie={cookie}

@@ -18,6 +18,7 @@ import {
 import { isLeader, type AuthUser, type MeetingOrigin, type MeetingOutcome } from '@npac/shared';
 import { and, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { DB } from '../common/db/db.module.js';
+import { exigirSdrDoLead } from '../common/sdr-filtro.js';
 import { recordActivity } from '../leads/activity.js';
 import { lockLead } from '../leads/lead-mutations.service.js';
 import { recordLoggedMeetingSaleMark } from '../leads/sale-mark.js';
@@ -207,7 +208,7 @@ export class MeetingsService {
   }
   async create(u: AuthUser, input: Schedule) {
     const result = await withUser(this.db, u.id, async (tx) => {
-      await lockLead(tx, input.leadId);
+      exigirSdrDoLead(u, await lockLead(tx, input.leadId));
       return scheduleMeeting(tx, u, input);
     });
     void this.reminders.rearm();
@@ -222,7 +223,7 @@ export class MeetingsService {
   async createDone(u: AuthUser, input: Omit<Schedule, 'outcome' | 'outcomeAt'>) {
     return withUser(this.db, u.id, async (tx) => {
       const lead = await lockLead(tx, input.leadId);
-      if (!isLeader(u.role) && lead.sdrId !== u.id) throw new ForbiddenException();
+      exigirSdrDoLead(u, lead);
       return logDoneMeeting(tx, u, lead, input);
     });
   }

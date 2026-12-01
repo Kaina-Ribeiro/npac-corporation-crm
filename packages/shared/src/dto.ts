@@ -111,7 +111,10 @@ export type PipelineLead = Pick<
   | 'nextContactAt'
   | 'saleToRegister'
   | 'paymentToComplete'
->;
+> & {
+  /** Quem é SDR e Closer (NPAC-90), num lead de outro SDR: age como closer. */
+  comoCloser?: true;
+};
 export type PipelineDTO = {
   stage: LeadCatalog['stages'][number];
   items: PipelineLead[];

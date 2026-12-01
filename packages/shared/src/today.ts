@@ -7,6 +7,8 @@ type TodayTask = {
   name: string | null;
   dueAt: string | null;
   version: number;
+  /** Quem é SDR e Closer (NPAC-90), num lead de outro SDR: age como closer (conclui direto). */
+  comoCloser?: true;
 };
 
 export type TodayDTO = {
@@ -23,7 +25,14 @@ export type TodayDTO = {
     product: string | null;
     closer: { id: string; name: string } | null;
   }[];
-  overdue: { id: string; name: string; nextContactAt: string | null; version: number }[];
+  /** `comoCloser`: quem é SDR e Closer (NPAC-90), num lead de outro SDR: sem a ação rápida. */
+  overdue: {
+    id: string;
+    name: string;
+    nextContactAt: string | null;
+    version: number;
+    comoCloser?: true;
+  }[];
   /** Reuniões que já passaram sem resultado, de qualquer data e em qualquer etapa do lead. */
   overdueMeetings: {
     id: string;
@@ -35,7 +44,13 @@ export type TodayDTO = {
   }[];
   /** Tarefas com prazo vencido; não aparecem em `tasks`. */
   overdueTasks: TodayTask[];
-  contacts: { id: string; name: string; nextContactAt: string | null; version: number }[];
+  contacts: {
+    id: string;
+    name: string;
+    nextContactAt: string | null;
+    version: number;
+    comoCloser?: true;
+  }[];
   meetings: {
     id: string;
     leadId: string;

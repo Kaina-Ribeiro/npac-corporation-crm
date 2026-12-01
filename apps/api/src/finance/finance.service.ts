@@ -18,7 +18,7 @@ import {
   type Db,
   type Tx,
 } from '@npac/db';
-import type { AuthUser } from '@npac/shared';
+import { isLeader, soSdr, type AuthUser } from '@npac/shared';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { DB } from '../common/db/db.module.js';
 import { recordActivity } from '../leads/activity.js';
@@ -51,7 +51,8 @@ export async function insertSale(
   closedAt?: Date,
   inscricao?: InscricaoDaVenda,
 ) {
-  if (u.role === 'CLOSER' && input.closerId !== u.id) throw new ForbiddenException();
+  // Fora da liderança, a venda é sempre de quem registra (o closer; quem é SDR e Closer, NPAC-90).
+  if (!isLeader(u.role) && input.closerId !== u.id) throw new ForbiddenException();
   await assertIncomeKnown(tx, lead.id, 'registrar a venda');
   const [product] = await tx
     .select({ id: products.id, name: products.name, priceCents: products.priceCents })
@@ -152,7 +153,7 @@ export class FinanceService {
   ) {}
   /** SDR não vê R$ de venda (item 13): sem o preço e sem a ordem por preço. */
   async catalog(u: AuthUser) {
-    const sdr = u.role === 'SDR';
+    const sdr = soSdr(u);
     const rows = await withUser(this.db, u.id, (tx) =>
       tx
         .select({

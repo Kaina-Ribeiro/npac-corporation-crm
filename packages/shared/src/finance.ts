@@ -59,6 +59,15 @@ export type ReportDTO = {
     /** Por dia de Brasília (AAAA-MM-DD), só dias com venda marcada: o balão acumula. */
     daily: { date: string; cents: number }[];
   };
+  /**
+   * Quem é SDR e Closer (NPAC-90, Igor "2A"): o que ganha como SDR, só nos leads de que é o dono
+   * (reuniões realizadas e o valor delas, por dia). O resto do relatório é o do closer.
+   */
+  asSdr?: {
+    done: number;
+    meetingValueCents: number;
+    daily: { date: string; meetingValueCents: number }[];
+  };
 };
 export type ReportRow = {
   id: string;

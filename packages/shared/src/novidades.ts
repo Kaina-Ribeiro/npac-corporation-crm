@@ -76,6 +76,19 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-90-sdr-e-closer',
+    data: '2026-11-30',
+    para: ['comercial'],
+    cargos: ['HEAD'],
+    tipo: 'novo',
+    icone: 'user',
+    titulo: 'SDR e Closer na mesma pessoa',
+    texto:
+      'Em Admin → Usuários, o SDR agora tem a caixa “Atua como Closer” e o Closer, “Atua como SDR”. Marcada, a pessoa cadastra e agenda nos leads dela, faz reuniões e registra as vendas dela, sem virar Head nem ver os leads dos outros.',
+    onde: 'Admin → Usuários',
+    href: '/admin',
+  },
+  {
     id: 'npac-83-primeira-reuniao',
     data: '2026-11-30',
     para: ['comercial'],
