@@ -541,9 +541,12 @@ describe('resposta idêntica à de antes da reescrita', () => {
       expect(team.text, `${who} /team`).toBe(JSON.stringify(await legacyTeam(db, u)));
     }
     expect(compared).toBe(filters.length * people.length);
-    // Os dados cobrem o que a reescrita precisa acertar (senão o teste passaria no vazio).
-    const month = await legacy.search({ id: ids.diretor!, role: 'DIRETOR' }, { period: 'MONTH' });
-    const m = month.metrics as Record<string, number>;
+    // Os dados cobrem o que a reescrita precisa acertar (senão o teste passaria no vazio). Contados
+    // no período inteiro dos dados: no começo do mês quase tudo cai no mês anterior.
+    const diretor = { id: ids.diretor!, role: 'DIRETOR' } as const;
+    const month = await legacy.search(diretor, { period: 'MONTH' });
+    const todo = await legacy.search(diretor, { period: 'RANGE', from, to: today });
+    const m = todo.metrics as Record<string, number>;
     for (const k of ['leads', 'meetings', 'done', 'noShow', 'sales', 'soldCents', 'receivedCents'])
       expect(m[k], k).toBeGreaterThan(0);
     expect(month.previousDaily.some((d) => Number(d.soldCents) > 0)).toBe(true);
