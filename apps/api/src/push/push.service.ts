@@ -136,12 +136,15 @@ export class PushService {
     return { ok: true };
   }
 
-  /** A pessoa só enxerga as próprias inscrições (RLS): a de outra pessoa responde `false`. */
+  /**
+   * O CRM abriu neste aparelho: responde se a inscrição é da pessoa (a de outra pessoa responde
+   * `false`) e marca o visto. iPhone sem abrir o CRM há 30 dias sai da lista (NPAC-93, `push_visto`).
+   */
   async known(userId: string, endpoint: string) {
-    const rows = await withUser(this.db, userId, (tx) =>
-      tx.execute(sql`select 1 from push_subscriptions where endpoint = ${endpoint}`),
+    const [row] = await withUser(this.db, userId, (tx) =>
+      tx.execute<{ known: boolean }>(sql`select push_visto(${endpoint}) as known`),
     );
-    return { known: rows.length > 0 };
+    return { known: row?.known === true };
   }
 
   async unsubscribe(userId: string, endpoint: string) {

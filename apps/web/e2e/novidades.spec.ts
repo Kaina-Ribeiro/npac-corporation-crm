@@ -80,13 +80,16 @@ test('Acompanhamento (Admin): vê só o do módulo; Entendi marca na conta', asy
     await expect(item(j, fora)).toHaveCount(0);
   // Agrupado por data, com "Faça isso" no topo.
   await expect(j.getByText('Precisa de você', { exact: true })).toBeVisible();
+  // NPAC-93: a de 01/12 vale para todos, também para o módulo.
+  await expect(j.getByText('Atualização de 01/12', { exact: true })).toBeVisible();
+  await expect(item(j, 'Avisos em todos os seus aparelhos')).toBeVisible();
   await expect(j.getByText('Atualização de 26/11', { exact: true })).toBeVisible();
   await expect(item(j, 'Banco do cronograma')).toBeVisible();
   await expect(j.getByText('Atualização de 25/11', { exact: true })).toBeVisible();
   await expect(j.getByText('Atualização de 23/11', { exact: true })).toBeVisible();
   await expect(item(j, 'Renovações e gestão')).toBeVisible();
   await expect(
-    j.getByText(/^\d+ mudanças em 4 atualizações desde a sua última visita\.$/),
+    j.getByText(/^\d+ mudanças em 5 atualizações desde a sua última visita\.$/),
   ).toBeVisible();
   await expect(j.getByRole('button', { name: 'Entendi' })).toBeFocused();
 
@@ -115,7 +118,8 @@ test('SDR: "Faça isso" primeiro, só o do SDR; o link fecha e abre a tela', asy
   ])
     await expect(item(j, fora)).toHaveCount(0);
 
-  await j.getByRole('link', { name: 'Meu perfil → Avisos neste aparelho' }).click();
+  // O link do item de "Faça isso" (a nota do NPAC-93 aponta para a mesma tela).
+  await primeiro.getByRole('link', { name: 'Meu perfil → Avisos neste aparelho' }).click();
   await page.waitForURL(/\/conta\/perfil/);
   await expect(j).toBeHidden();
   await expect.poll(() => vistaDe('ale')).toBe(MAIS_NOVA);
