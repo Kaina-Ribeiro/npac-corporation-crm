@@ -554,7 +554,12 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   próximo passo, `POST /meetings` e `/meetings/done`; `resolveStageFields` recebe `papel`. Hoje e Pipeline marcam
   `comoCloser` nos itens dos outros SDRs (só para quem faz as duas). Dashboard e Relatórios: a tela do closer + a
   renda extra dele e `asSdr` (reuniões realizadas e valor só dos leads de que é dono; 2A: ganha mesmo sendo ele o
-  closer). Ficha: `papel` decide cada botão. Testes: `shared/test/permissions.test.ts`, `cargos.test.ts`,
+  closer). **Renda extra da venda** (Igor 01/12/2026, "A": ganha sempre que vende um lead dele): a venda registrada
+  (`POST /finance/deals`) com o closer = dono do lead que faz as duas (`sdrECloser`; liderança e só Closer não) grava a
+  marcação sem "Marcar venda" (`recordOwnLeadSaleMark` em `api/leads/sale-mark.ts`: produto da venda, reunião
+  realizada mais recente ou nula, data do registro; com marcação ativa, nada). Ficha: `papel` decide cada botão. A
+  novidade abre `/admin?aba=usuarios` (`abaDaUrl` em `lib/admin-tabs.ts`: a aba do link vence a lembrada e vira a
+  lembrada). Testes: `shared/test/permissions.test.ts`, `cargos.test.ts`,
   `db/test/sdr-e-closer.test.ts`, `api/test/sdr-e-closer.e2e.test.ts`, `e2e/sdr-e-closer.spec.ts`.
 - **Filtro de SDR fixo no próprio SDR** (NPAC-66, Igor 23/11/2026): para o papel SDR, a API troca qualquer
   `sdrId` pelo id dele (`sdrDoFiltro` em `api/common/sdr-filtro.ts`, em `reports.service.ts` `search`/`csv` e

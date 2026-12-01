@@ -182,6 +182,71 @@ describe('a Sônia, Closer que atua como SDR', () => {
     expect(r.body.asSdr).toMatchObject({ done: 1, meetingValueCents: 700 });
     expect(r.body.saleBonus).toMatchObject({ cents: 0 });
   });
+
+  it('a venda que ela registra num lead dela dá a renda extra de SDR, sem "Marcar venda" (Igor, "A")', async () => {
+    const sonia = await soniaAtuaComoSdr();
+    const dela = await novoLead(sonia, '@renda.sonia');
+    const doAle = await novoLead(ale, '@renda.ale');
+    for (const [cookie, leadId] of [
+      [sonia, dela],
+      [ale, doAle],
+    ] as const) {
+      const r = await h.post(
+        '/api/meetings/done',
+        { leadId, closerId: ids.sonia, scheduledAt: passado(2), origin: 'DIRETO' },
+        cookie,
+      );
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+    }
+    const [p] = await owner<{ id: string; bonus: number }[]>`
+      select id, sdr_bonus_cents as bonus from products where code = 'NACAO_PROMO'`;
+    expect(p!.bonus).toBeGreaterThan(0);
+    for (const leadId of [dela, doAle]) {
+      const r = await h.post(
+        '/api/finance/deals',
+        {
+          leadId,
+          productId: p!.id,
+          closerId: ids.sonia,
+          version: await versao(leadId),
+          totalCents: 250000,
+          method: 'PIX',
+          requestKey: randomUUID(),
+        },
+        sonia,
+      );
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+    }
+    // Só o lead dela: no do Ale a venda registrada direto segue sem renda (NPAC-48, "2B").
+    const marcas = await owner<{ lead_id: string; sdr_id: string; bonus_cents: number }[]>`
+      select lead_id, sdr_id, bonus_cents from sdr_sale_marks where canceled_at is null`;
+    expect(marcas).toEqual([{ lead_id: dela, sdr_id: ids.sonia, bonus_cents: p!.bonus }]);
+    const r = await h.post('/api/reports/search', { period: 'TODAY' }, sonia);
+    expect(r.body.saleBonus).toMatchObject({ cents: p!.bonus, count: 1 });
+  });
+
+  it('quem é só Closer não ganha renda de SDR, mesmo dono de um lead antigo', async () => {
+    const lead = await novoLead(ale, '@antigo.sonia');
+    // Lead que ficou com ela de quando era SDR.
+    await owner`update leads set sdr_id = ${ids.sonia!} where id = ${lead}`;
+    const sonia = await h.signIn('sonia@npac.com.br');
+    const [p] = await owner<{ id: string }[]>`select id from products where code = 'NACAO_PROMO'`;
+    const r = await h.post(
+      '/api/finance/deals',
+      {
+        leadId: lead,
+        productId: p!.id,
+        closerId: ids.sonia,
+        version: await versao(lead),
+        totalCents: 250000,
+        method: 'PIX',
+        requestKey: randomUUID(),
+      },
+      sonia,
+    );
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await owner`select 1 from sdr_sale_marks where canceled_at is null`).toHaveLength(0);
+  });
 });
 
 describe('o Murilo, SDR que atua como Closer', () => {
