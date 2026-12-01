@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { VOLTA_PARAM, voltaSegura } from '@npac/shared/volta';
 import { loginPath } from './lib/login-path';
 
 const SESSION_COOKIES = ['better-auth.session_token', '__Secure-better-auth.session_token'];
@@ -40,6 +41,9 @@ export function proxy(request: NextRequest) {
     // Sem sessão no módulo, a tela de entrada do Acompanhamento; no resto, a do CRM.
     url.pathname = loginPath(pathname);
     url.search = '';
+    // O login volta para a tela pedida (NPAC-92: "Abrir no CRM" do Telegram, sem a sessão).
+    const volta = voltaSegura(pathname + request.nextUrl.search);
+    if (volta) url.searchParams.set(VOLTA_PARAM, volta);
     return NextResponse.redirect(url);
   }
 
