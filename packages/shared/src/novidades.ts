@@ -76,6 +76,18 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-93-todos-aparelhos',
+    data: '2026-12-01',
+    para: ['todos'],
+    tipo: 'corrigido',
+    icone: 'bell',
+    titulo: 'Avisos em todos os seus aparelhos',
+    texto:
+      'Os avisos agora chegam em todos os celulares e computadores em que você ativou, também em dois iPhones. Se um aparelho parou de receber, abra o CRM nele e toque em “Ativar avisos”.',
+    onde: 'Meu perfil → Avisos neste aparelho',
+    href: '/conta/avisos',
+  },
+  {
     id: 'npac-90-sdr-e-closer',
     data: '2026-11-30',
     para: ['comercial'],

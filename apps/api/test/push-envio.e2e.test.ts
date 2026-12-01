@@ -73,6 +73,15 @@ describe('aparelho inscrito × o que o servidor conhece', () => {
     expect((await conferir(murilo, 'a')).body).toEqual({ known: false });
   });
 
+  it('conferir marca o aparelho como visto (NPAC-93)', async () => {
+    await subscribe('a');
+    await owner`update push_subscriptions set visto_em = now() - interval '20 days'`;
+    expect((await conferir(ale, 'a')).body).toEqual({ known: true });
+    const [r] = await owner<{ dias: number }[]>`
+      select extract(day from now() - visto_em)::int as dias from push_subscriptions`;
+    expect(r!.dias).toBe(0);
+  });
+
   it('depois de apagada no servidor, o aparelho deixa de constar e pode ativar de novo', async () => {
     await subscribe('a');
     await owner`delete from push_subscriptions`;
@@ -114,6 +123,30 @@ describe('envio do push', () => {
     await service.notify([aleId], PAYLOAD);
     expect(push.sent.map((s) => s.endpoint)).toEqual([device('b')]);
     expect(await inscritos()).toEqual([device('b')]);
+  });
+
+  // NPAC-93 (Gabriel, 01/12/2026: o Igor tem 2 celulares): ativar no segundo iPhone não tira o primeiro.
+  it('dois iPhones e o computador da mesma conta recebem o mesmo aviso', async () => {
+    const IPHONE =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+    const aparelhos = [
+      ['https://web.push.apple.com/iphone-1', IPHONE],
+      ['https://web.push.apple.com/iphone-2', IPHONE],
+      [
+        device('computador'),
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36',
+      ],
+    ] as const;
+    for (const [endpoint, ua] of aparelhos) {
+      const res = await h
+        .post('/api/push/subscriptions', { endpoint, keys: { p256dh: 'p', auth: 'a' } }, ale)
+        .set('User-Agent', ua);
+      expect(res.status).toBe(200);
+    }
+    await service.notify([aleId], PAYLOAD);
+    const esperado = aparelhos.map(([endpoint]) => endpoint).sort();
+    expect(push.sent.map((s) => s.endpoint).sort()).toEqual(esperado);
+    expect(await inscritos()).toEqual(esperado);
   });
 
   it('falha num aparelho não tira o aviso dos outros', async () => {
