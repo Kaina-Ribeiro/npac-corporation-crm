@@ -1,5 +1,6 @@
 'use client';
 import type { LeadDTO, ProductDTO, Role } from '@npac/shared';
+import { isLeader } from '@npac/shared/enums';
 import { money, parseCents } from '@npac/shared/money';
 import { useState, type FormEvent } from 'react';
 import { brasiliaInput, clientApi } from '@/lib/client-api';
@@ -22,7 +23,7 @@ export function SaleFlow({
   // Agendou Pagamento (NPAC-38): abre com o produto e o valor combinados, se o produto está na lista.
   // Venda a registrar (NPAC-41): abre com o produto que o SDR informou no cadastro.
   const mine = (id: string | null) =>
-    products.find((p) => p.id === id && (me.role !== 'CLOSER' || p.closerId === me.id));
+    products.find((p) => p.id === id && (isLeader(me.role) || p.closerId === me.id));
   const agreed = mine(lead.paymentProductId);
   const sold = agreed ? undefined : mine(lead.soldProductId);
   // O combinado vale mesmo se o produto for de outro closer (o SDR pode trocar o closer: item 13).
@@ -128,7 +129,7 @@ export function SaleFlow({
             >
               <option value="">Escolha</option>
               {products
-                .filter((p) => me.role !== 'CLOSER' || p.closerId === me.id)
+                .filter((p) => isLeader(me.role) || p.closerId === me.id)
                 .map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} — {p.closerName} — {money(p.priceCents ?? 0)}

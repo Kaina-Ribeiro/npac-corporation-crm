@@ -7,7 +7,6 @@ import {
   cargoDe,
   CARGO_INFO,
   MODULO_ADMIN_LABEL,
-  temCaixas,
   type Cargo,
 } from '@npac/shared/cargos';
 import { entrouHa } from '@npac/shared/acessos';
@@ -503,7 +502,7 @@ export function Admin({
                   )}
                   {u.id !== meId && podeAlterar(u) && (
                     <div className="flex flex-wrap items-center gap-2">
-                      {/* SDR, Closer e Acompanhamento não têm caixa: o cargo define (C4). */}
+                      {/* SDR e Closer: a caixa da outra função (NPAC-90); Acompanhamento: o selo. */}
                       <CargoExtras
                         compacto
                         nome={u.name}
@@ -568,8 +567,9 @@ export function Admin({
                             )
                               return;
                             // Quem deixa de atuar como SDR fica com os leads (a liderança vê); avisa.
+                            // Trocar de cargo tira a caixa extra do SDR e do Closer (NPAC-90).
                             const atuaSdr =
-                              info.role === 'SDR' || (temCaixas(info.role) && u.canProspect);
+                              info.role === 'SDR' || (isLeader(info.role) && u.canProspect);
                             if (!atuaSdr && !confirmarLeads(u)) return;
                             void run(
                               () =>

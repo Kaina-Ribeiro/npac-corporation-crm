@@ -16,9 +16,10 @@ import {
   type Db,
   type Tx,
 } from '@npac/db';
-import { can, MEETING_ORIGIN_BY_STAGE, type AuthUser } from '@npac/shared';
+import { can, MEETING_ORIGIN_BY_STAGE, papelNoLead, type AuthUser } from '@npac/shared';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { DB } from '../common/db/db.module.js';
+import { exigirSdrDoLead } from '../common/sdr-filtro.js';
 import { cancelMeeting } from '../meetings/cancel.js';
 import { scheduleMeeting } from '../meetings/meetings.service.js';
 import { ReminderScheduler } from '../push/reminders.js';
@@ -119,6 +120,7 @@ export class TaskCompleteService {
     let canceled = 0;
     const result = await withUser(this.db, u.id, async (tx) => {
       const lead = await lockLead(tx, leadId);
+      exigirSdrDoLead(u, lead);
       const [task] = await tx
         .select()
         .from(leadTasks)
@@ -142,7 +144,8 @@ export class TaskCompleteService {
       // Mesma regra da ação rápida: a data do pagamento combinado é do closer e da liderança.
       if (
         (input.next === 'FOLLOW_UP' || input.next === 'CALL') &&
-        u.role === 'SDR' &&
+        papelNoLead(u, lead) === 'SDR' &&
+        lead.closerId !== u.id &&
         stage!.key === 'AGENDOU_PAGAMENTO'
       )
         throw new ForbiddenException('A data do pagamento fica com o closer.');
@@ -297,7 +300,7 @@ async function stagePatch(
     changed: true,
     input,
     old: lead as StageState,
-    role: u.role,
+    papel: papelNoLead(u, lead),
     closerId: lead.closerId,
     leavingPayment: from === 'AGENDOU_PAGAMENTO',
     reasonOptional,

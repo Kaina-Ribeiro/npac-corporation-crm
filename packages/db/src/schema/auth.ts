@@ -42,14 +42,15 @@ export const user = pgTable(
     // primeira leitura de `/api/me` grava a mais nova (conta nova não recebe o histórico).
     novidadesVista: text('novidades_vista'),
   },
-  // Cargos em um passo (0049): SDR, Closer e Acompanhamento têm as caixas definidas pelo cargo;
-  // só Head e Diretoria escolhem "Atua como SDR/Closer". Cargo comparado como texto.
+  // Cargos em um passo (0049): o SDR sempre prospecta, o Closer sempre fecha e o Acompanhamento não
+  // tem caixa. Desde a 0097 (NPAC-90) o SDR pode marcar "Atua como Closer" e o Closer "Atua como
+  // SDR"; Head e Diretoria escolhem as duas. Cargo comparado como texto.
   (t) => [
     check(
       'user_cargo_caixas',
       sql`case ${t.role}::text
-        when 'SDR' then ${t.canProspect} and not ${t.canClose}
-        when 'CLOSER' then ${t.canClose} and not ${t.canProspect}
+        when 'SDR' then ${t.canProspect}
+        when 'CLOSER' then ${t.canClose}
         when 'ACOMPANHAMENTO' then not ${t.canProspect} and not ${t.canClose}
         else true end`,
     ),

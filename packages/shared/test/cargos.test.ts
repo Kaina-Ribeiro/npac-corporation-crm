@@ -5,7 +5,7 @@ import {
   CARGO_INFO,
   CARGOS_POR_AREA,
   cargoDe,
-  caixasFixas,
+  caixasDoCargo,
   resolverCargo,
   temCaixas,
 } from '../src/cargos.js';
@@ -47,14 +47,14 @@ describe('mapa cargo ↔ (role, perfil)', () => {
     expect(cargoDe('SDR', 'OPERACAO')).toBe('SDR');
   });
 
-  it('caixas só para Head e Diretoria; os outros cargos têm valor fixo', () => {
-    expect(temCaixas('HEAD')).toBe(true);
-    expect(temCaixas('DIRETOR')).toBe(true);
-    expect(temCaixas('SDR')).toBe(false);
-    expect(caixasFixas('SDR')).toEqual({ canProspect: true, canClose: false });
-    expect(caixasFixas('CLOSER')).toEqual({ canProspect: false, canClose: true });
-    expect(caixasFixas('ACOMPANHAMENTO')).toEqual({ canProspect: false, canClose: false });
-    expect(caixasFixas('HEAD')).toBeNull();
+  it('Head e Diretoria escolhem as duas caixas; SDR e Closer, só a da outra função (NPAC-90)', () => {
+    expect(caixasDoCargo('HEAD')).toEqual(['canProspect', 'canClose']);
+    expect(caixasDoCargo('DIRETOR')).toEqual(['canProspect', 'canClose']);
+    expect(caixasDoCargo('SDR')).toEqual(['canClose']);
+    expect(caixasDoCargo('CLOSER')).toEqual(['canProspect']);
+    expect(caixasDoCargo('ACOMPANHAMENTO')).toEqual([]);
+    expect(temCaixas('SDR')).toBe(true);
+    expect(temCaixas('ACOMPANHAMENTO')).toBe(false);
   });
 });
 
@@ -70,15 +70,57 @@ describe('resolverCargo', () => {
     });
   });
 
-  it('caixa contrária ao cargo é recusada', () => {
-    expect(resolverCargo({ role: 'SDR', canClose: true })).toEqual({
+  it('tirar a função do próprio cargo é recusado; Acompanhamento não tem caixa', () => {
+    expect(resolverCargo({ role: 'SDR', canProspect: false })).toEqual({
       ok: false,
       erro: 'OPCAO_INVALIDA',
     });
-    expect(resolverCargo({ role: 'CLOSER', canProspect: true })).toMatchObject({ ok: false });
+    expect(resolverCargo({ role: 'CLOSER', canClose: false })).toMatchObject({ ok: false });
     expect(resolverCargo({ role: 'ACOMPANHAMENTO', perfil: 'MENTOR', canClose: true })).toEqual({
       ok: false,
       erro: 'OPCAO_INVALIDA',
+    });
+  });
+
+  it('SDR marca "Atua como Closer" e Closer marca "Atua como SDR" (NPAC-90)', () => {
+    expect(resolverCargo({ role: 'SDR', canClose: true })).toMatchObject({
+      ok: true,
+      valor: { role: 'SDR', canProspect: true, canClose: true },
+    });
+    const closer = {
+      role: 'CLOSER' as const,
+      canProspect: false,
+      canClose: true,
+      perfil: null,
+      moduloAdmin: false,
+    };
+    expect(resolverCargo({ role: 'CLOSER', canProspect: true }, closer)).toMatchObject({
+      ok: true,
+      valor: { canProspect: true, canClose: true },
+    });
+    const ambos = { ...closer, canProspect: true };
+    // Mesmo cargo sem mexer na caixa: mantém.
+    expect(resolverCargo({ role: 'CLOSER' }, ambos)).toMatchObject({
+      ok: true,
+      valor: { canProspect: true, canClose: true },
+    });
+    expect(resolverCargo({ role: 'CLOSER', canProspect: false }, ambos)).toMatchObject({
+      ok: true,
+      valor: { canProspect: false, canClose: true },
+    });
+    // Trocar de cargo volta ao padrão do cargo novo, a não ser que a caixa venha marcada.
+    expect(resolverCargo({ role: 'SDR' }, ambos)).toMatchObject({
+      ok: true,
+      valor: { role: 'SDR', canProspect: true, canClose: false },
+    });
+    expect(resolverCargo({ role: 'SDR', canClose: true }, closer)).toMatchObject({
+      ok: true,
+      valor: { role: 'SDR', canProspect: true, canClose: true },
+    });
+    const head = { ...closer, role: 'HEAD' as const, canProspect: true };
+    expect(resolverCargo({ role: 'CLOSER' }, head)).toMatchObject({
+      ok: true,
+      valor: { role: 'CLOSER', canProspect: false, canClose: true },
     });
   });
 

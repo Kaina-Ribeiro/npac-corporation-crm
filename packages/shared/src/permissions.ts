@@ -67,6 +67,41 @@ const MATRIX: Record<Role, ReadonlySet<Action>> = {
   ACOMPANHAMENTO: new Set<Action>(['mentoria:view', 'mentoria:edit', 'mentoria:export']),
 };
 
-export function can(user: Pick<AuthUser, 'role'>, action: Action): boolean {
-  return MATRIX[user.role].has(action);
+type Funcoes = Pick<AuthUser, 'role'> & Partial<Pick<AuthUser, 'canProspect' | 'canClose'>>;
+
+/**
+ * Ações do cargo, somadas às da outra função quando a pessoa a tem (NPAC-90): Closer com "Atua como
+ * SDR" ganha as do SDR; SDR com "Atua como Closer", as do Closer.
+ */
+export function can(user: Funcoes, action: Action): boolean {
+  if (MATRIX[user.role].has(action)) return true;
+  if (user.role === 'CLOSER' && user.canProspect) return MATRIX.SDR.has(action);
+  if (user.role === 'SDR' && user.canClose) return MATRIX.CLOSER.has(action);
+  return false;
+}
+
+/** Só SDR (sem "Atua como Closer"): para ele valem as restrições do SDR (sem R$ de venda, filtro fixo). */
+export const soSdr = (u: Pick<AuthUser, 'role' | 'canClose'>) => u.role === 'SDR' && !u.canClose;
+
+/** Só Closer (sem "Atua como SDR"): não cadastra lead nem agenda reunião. */
+export const soCloser = (u: Pick<AuthUser, 'role' | 'canProspect'>) =>
+  u.role === 'CLOSER' && !u.canProspect;
+
+/** SDR que também fecha ou Closer que também prospecta (NPAC-90). */
+export const sdrECloser = (u: Pick<AuthUser, 'role' | 'canProspect' | 'canClose'>) =>
+  (u.role === 'SDR' || u.role === 'CLOSER') && u.canProspect && u.canClose;
+
+export type PapelNoLead = 'LIDER' | 'SDR' | 'CLOSER';
+
+/**
+ * Papel de quem não é liderança num lead (NPAC-90): o dono (`sdr_id`) com "Atua como SDR" age como
+ * o SDR dele; nos outros leads que vê, como closer. Para quem é só SDR ou só Closer dá o de sempre
+ * (o SDR só vê os dele; o Closer não prospecta). No banco: `app_atua_sdr()` e `OLD.sdr_id`.
+ */
+export function papelNoLead(
+  u: Pick<AuthUser, 'id' | 'role' | 'canProspect'>,
+  lead: { sdrId: string },
+): PapelNoLead {
+  if (u.role === 'DIRETOR' || u.role === 'HEAD') return 'LIDER';
+  return u.canProspect && lead.sdrId === u.id ? 'SDR' : 'CLOSER';
 }

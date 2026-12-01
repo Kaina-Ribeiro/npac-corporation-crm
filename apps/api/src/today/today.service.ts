@@ -13,7 +13,15 @@ import {
   withUser,
   type Db,
 } from '@npac/db';
-import { can, spDayRange, type AuthUser, isLeader } from '@npac/shared';
+import {
+  can,
+  papelNoLead,
+  soCloser,
+  soSdr,
+  spDayRange,
+  type AuthUser,
+  isLeader,
+} from '@npac/shared';
 import {
   and,
   asc,
@@ -50,24 +58,37 @@ export class TodayService {
             name: leads.name,
             nextContactAt: leads.nextContactAt,
             version: leads.version,
+            sdrId: leads.sdrId,
           })
           .from(leads)
           .innerJoin(pipelineStages, eq(pipelineStages.id, leads.stageId));
+      // Quem é SDR e Closer (NPAC-90) age como closer nos leads dos outros SDRs: sem a ação rápida
+      // nem o próximo passo do Concluir tarefa. Só sai para ele (o só Closer já não tem as duas).
+      const marcar = <T extends { sdrId: string | null }>(rows: T[]) =>
+        rows.map(({ sdrId, ...r }) =>
+          !soCloser(u) && sdrId !== null && papelNoLead(u, { sdrId }) === 'CLOSER'
+            ? { ...r, comoCloser: true as const }
+            : r,
+        );
       // O pagamento combinado é do closer (item 13): não entra no Hoje do SDR.
       const open = notInArray(
         pipelineStages.key,
-        u.role === 'SDR' ? ['VENDA', 'PERDIDO', 'AGENDOU_PAGAMENTO'] : ['VENDA', 'PERDIDO'],
+        soSdr(u) ? ['VENDA', 'PERDIDO', 'AGENDOU_PAGAMENTO'] : ['VENDA', 'PERDIDO'],
       );
       // Atrasado = já passou da hora (não só de ontem): o contato de hoje vencido sobe sozinho.
       const now = new Date();
-      const overdue = await base()
-        .where(and(...scope, open, lt(leads.nextContactAt, now)))
-        .orderBy(asc(leads.nextContactAt), asc(leads.id))
-        .limit(100);
-      const contacts = await base()
-        .where(and(...scope, open, gte(leads.nextContactAt, now), lt(leads.nextContactAt, end)))
-        .orderBy(asc(leads.nextContactAt), asc(leads.id))
-        .limit(100);
+      const overdue = marcar(
+        await base()
+          .where(and(...scope, open, lt(leads.nextContactAt, now)))
+          .orderBy(asc(leads.nextContactAt), asc(leads.id))
+          .limit(100),
+      );
+      const contacts = marcar(
+        await base()
+          .where(and(...scope, open, gte(leads.nextContactAt, now), lt(leads.nextContactAt, end)))
+          .orderBy(asc(leads.nextContactAt), asc(leads.id))
+          .limit(100),
+      );
       const calls = await tx
         .select({
           id: meetings.id,
@@ -131,6 +152,7 @@ export class TodayService {
           title: leadTasks.title,
           dueAt: leadTasks.dueAt,
           version: leadTasks.version,
+          sdrId: leads.sdrId,
         })
         .from(leadTasks)
         .leftJoin(leads, eq(leads.id, leadTasks.leadId))
@@ -151,9 +173,10 @@ export class TodayService {
         )
         .orderBy(sql`${leadTasks.dueAt} asc nulls last`, asc(leadTasks.id))
         .limit(100);
-      const isLate = (t: (typeof openTasks)[number]) => t.dueAt !== null && t.dueAt < now;
-      const overdueTasks = openTasks.filter(isLate);
-      const tasks = openTasks.filter((t) => !isLate(t));
+      const isLate = (t: { dueAt: Date | null }) => t.dueAt !== null && t.dueAt < now;
+      const marked = marcar(openTasks);
+      const overdueTasks = marked.filter(isLate);
+      const tasks = marked.filter((t) => !isLate(t));
       // Vendas a registrar (NPAC-51): lead em Venda sem venda ativa. Quem registra é o closer da
       // venda (`leads.closer_id`, definido ao marcar a venda ou no cadastro) ou a liderança.
       const pendingSales = !can(u, 'sale:register')

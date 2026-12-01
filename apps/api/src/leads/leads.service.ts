@@ -31,6 +31,8 @@ import {
   type LeadDTO,
   type Page,
   isLeader,
+  sdrECloser,
+  soSdr,
   can,
 } from '@npac/shared';
 import { money } from '@npac/shared/money';
@@ -123,7 +125,7 @@ export class LeadsService {
         .from(user)
         .where(eq(user.active, true));
       // Filtro de SDR fixo no próprio SDR (NPAC-66): as telas mostram só o nome dele.
-      const sdrFixo = u.role === 'SDR' ? team.find((m) => m.id === u.id)?.name : undefined;
+      const sdrFixo = soSdr(u) ? team.find((m) => m.id === u.id)?.name : undefined;
       return {
         stages: await tx.select().from(pipelineStages).orderBy(asc(pipelineStages.position)),
         team,
@@ -153,6 +155,7 @@ export class LeadsService {
                 nextContactAt,
                 saleToRegister,
                 paymentToComplete,
+                comoCloser,
               }) => ({
                 id,
                 name,
@@ -162,6 +165,7 @@ export class LeadsService {
                 nextContactAt,
                 saleToRegister,
                 paymentToComplete,
+                ...(comoCloser ? { comoCloser } : {}),
               }),
             ),
           };
@@ -226,7 +230,8 @@ export class LeadsService {
         changed: true,
         input,
         old: EMPTY_STAGE_STATE,
-        role: u.role,
+        // Quem cadastra é o SDR do lead novo (ou a liderança).
+        papel: isLeader(u.role) ? 'LIDER' : 'SDR',
       });
       const created = await this.repo.insert(tx, {
         name: input.name,
@@ -542,7 +547,7 @@ export class LeadsService {
 
   private toDTO(r: LeadRow, u: AuthUser): LeadDTO {
     // SDR não vê R$ de venda (item 13): corte aqui, não na tela.
-    const sees = u.role !== 'SDR';
+    const sees = !soSdr(u);
     return {
       id: r.id,
       name: r.name,
@@ -578,6 +583,8 @@ export class LeadsService {
       soldProductId: r.saleToRegister ? r.soldProductId : null,
       version: r.version,
       createdAt: r.createdAt.toISOString(),
+      // Quem é SDR e Closer (NPAC-90): nos leads dos outros SDRs, age como closer.
+      ...(sdrECloser(u) && r.sdrId !== u.id ? { comoCloser: true as const } : {}),
     };
   }
 }

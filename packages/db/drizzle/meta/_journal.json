@@ -680,6 +680,13 @@
       "when": 1796068923447,
       "tag": "0096_etapas_da_lideranca",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796082812839,
+      "tag": "0097_sdr_e_closer",
+      "breakpoints": true
     }
   ]
 }

@@ -126,9 +126,10 @@ describe('row-level security', () => {
     >`insert into products(code,name,closer_id,price_cents) values('BALANCE','Teste saldo',${sonia.id},250000) returning id`;
     await expect(
       app.begin(async (s) => {
-        await s`select set_config('app.user_id',${ale.id},true)`;
+        // A liderança registra em nome de qualquer closer; o SDR não registra venda (NPAC-90).
+        await s`select set_config('app.user_id',${ana.id},true)`;
         await s`insert into deals(lead_id,product_id,product_name,catalog_price_cents,closer_id,sdr_id,total_cents,method,created_by,request_key)
-        values(${A},${p!.id},'Teste saldo',250000,${sonia.id},${ale.id},250000,'PIX',${ale.id},'00000000-0000-4000-8000-000000000002')`;
+        values(${A},${p!.id},'Teste saldo',250000,${sonia.id},${ale.id},250000,'PIX',${ana.id},'00000000-0000-4000-8000-000000000002')`;
       }),
     ).rejects.toThrow(/parcelas/);
   });

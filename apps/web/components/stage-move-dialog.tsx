@@ -18,7 +18,7 @@ export function StageMoveDialog({
   stage,
   lead,
   team,
-  role,
+  role: cargo,
   products: givenProducts,
   onSubmit,
   onClose,
@@ -26,7 +26,7 @@ export function StageMoveDialog({
   title: string;
   stage: string;
   /** Lead que muda de etapa; sem ele (ação em massa) a reunião aberta não é consultada. */
-  lead?: StageFieldsLead & { id: string };
+  lead?: StageFieldsLead & { id: string; comoCloser?: true };
   team: LeadCatalog['team'];
   role: Role;
   products?: ProductDTO[];
@@ -35,6 +35,8 @@ export function StageMoveDialog({
   /** Fechou (salvou ou cancelou); quem abriu desmonta a janelinha. */
   onClose: () => void;
 }) {
+  // Quem é SDR e Closer (NPAC-90) é o closer nos leads dos outros SDRs.
+  const role: Role = lead?.comoCloser ? 'CLOSER' : cargo;
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const kind = stageFieldsKind(stage);

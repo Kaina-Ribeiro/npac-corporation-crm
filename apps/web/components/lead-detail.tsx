@@ -1,5 +1,6 @@
 'use client';
 import { isLeader, LOST_REASON_LABELS, TIER_LABELS } from '@npac/shared/enums';
+import { papelNoLead } from '@npac/shared/permissions';
 import { money } from '@npac/shared/money';
 import { REMINDER_MINUTES } from '@npac/shared/reminders';
 import { HandoffActions } from './handoff-actions';
@@ -124,9 +125,16 @@ export function LeadDetail({
   /** `null` para quem não vê vendas e pagamentos (SDR). */
   deals: DealDTO[] | null;
   products: ProductDTO[];
-  me: { id: string; role: Role };
+  me: { id: string; role: Role; canProspect: boolean; canClose: boolean };
 }) {
   const router = useRouter();
+  // Papel neste lead (NPAC-90): quem é SDR e Closer age como SDR no lead de que é o dono e como
+  // closer nos dos outros SDRs; para os demais é o próprio cargo.
+  const papel: Role = isLeader(me.role)
+    ? me.role
+    : papelNoLead(me, { sdrId: lead.sdr.id }) === 'SDR'
+      ? 'SDR'
+      : 'CLOSER';
   useCrmRefresh(() => router.refresh());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -174,7 +182,7 @@ export function LeadDetail({
   // Reunião que já aconteceu (NPAC-62, Igor 23/11/2026, "1A"): o SDR dono do lead ou a liderança
   // lança com o horário passado e ela entra realizada.
   const [alreadyDone, setAlreadyDone] = useState(false);
-  const canLogDone = isLeader(me.role) || lead.sdr.id === me.id;
+  const canLogDone = isLeader(me.role) || papel === 'SDR';
   const open = meetings.find(
     (m) => !m.canceledAt && !m.outcome && new Date(m.scheduledAt).getTime() > Date.now(),
   );
@@ -182,7 +190,7 @@ export function LeadDetail({
     ? { scheduledAt: open.scheduledAt, closerName: person(open.closerId) }
     : null;
   // Closer não agenda reunião (a API recusa): o Agendado só segue com reunião já marcada.
-  const moveBlocked = stageFieldsKind(moveTo) === 'MEETING' && !openMeeting && me.role === 'CLOSER';
+  const moveBlocked = stageFieldsKind(moveTo) === 'MEETING' && !openMeeting && papel === 'CLOSER';
   const payment = products.find((p) => p.id === lead.paymentProductId);
   // Venda a registrar (NPAC-41): o produto que o SDR informou no cadastro, só o nome.
   const soldProduct = products.find((p) => p.id === lead.soldProductId);
@@ -192,7 +200,7 @@ export function LeadDetail({
   const canComplete = lead.paymentToComplete && (isLeader(me.role) || lead.closer?.id === me.id);
   // Closer que só vê o lead pelo Agendou Pagamento o perde ao tirá-lo da etapa: volta ao Pipeline.
   const keepsLead =
-    me.role !== 'CLOSER' ||
+    papel !== 'CLOSER' ||
     meetings.some((m) => m.closerId === me.id && !m.canceledAt) ||
     Boolean(deals?.some((d) => !d.reversedAt));
   const afterMove = () => (keepsLead ? router.refresh() : router.push('/pipeline'));
@@ -203,7 +211,7 @@ export function LeadDetail({
   const canMark =
     lead.stageKey !== 'VENDA' &&
     lead.tier !== 'DESCOBRINDO' &&
-    (isLeader(me.role) || (me.role === 'SDR' && lead.sdr.id === me.id));
+    (isLeader(me.role) || (papel === 'SDR' && lead.sdr.id === me.id));
   // NPAC-68 (Igor, 23/11/2026): o cliente pagou. Em Agendou Pagamento a venda é marcada ao lado do
   // "Mover para", com o closer e o produto do pagamento; nas outras etapas, na reunião realizada.
   const paidMark = canMark && lead.stageKey === 'AGENDOU_PAGAMENTO';
@@ -214,7 +222,7 @@ export function LeadDetail({
   const directSale = canMark && !lastDone && lead.stageKey !== 'AGENDOU_PAGAMENTO';
   // O SDR não registra a venda: nos selects de etapa a dica da Venda aponta para o "Marcar venda".
   const saleHint =
-    me.role !== 'SDR'
+    papel !== 'SDR'
       ? undefined
       : lastDone
         ? '(use “Marcar venda”)'
@@ -228,7 +236,7 @@ export function LeadDetail({
       body = readStageFields(moveTo, new FormData(e.currentTarget), {
         changed: true,
         withMeeting: !openMeeting,
-        role: me.role,
+        role: papel,
       });
     } catch (err) {
       setError((err as Error).message);
@@ -333,14 +341,14 @@ export function LeadDetail({
         />
       )}
       {/* Primeiro bloco da ficha (pedido do Igor, 10/11/2026): os dados à mão, sem rolar a página. */}
-      {me.role !== 'CLOSER' && (
+      {papel !== 'CLOSER' && (
         <details className="glass-card p-5">
           <summary className="toque cursor-pointer font-semibold">Editar dados do lead</summary>
           <div className="mt-5">
             <LeadForm
               lead={lead}
               catalog={catalog}
-              me={me}
+              me={{ ...me, role: papel }}
               products={products}
               openMeeting={openMeeting}
               saleHint={saleHint}
@@ -381,7 +389,7 @@ export function LeadDetail({
                 current={lead.stageKey}
                 incomeUnknown={lead.tier === 'DESCOBRINDO'}
                 // SDR e liderança lançam ali a reunião que já aconteceu (NPAC-65); o closer, não.
-                meetingDone={Boolean(lastDone) || me.role !== 'CLOSER'}
+                meetingDone={Boolean(lastDone) || papel !== 'CLOSER'}
                 saleHint={saleHint}
               />
             </select>
@@ -396,7 +404,7 @@ export function LeadDetail({
                 openMeeting={openMeeting}
                 team={catalog.team}
                 products={products}
-                role={me.role}
+                role={papel}
                 lead={lead}
                 meetingDone={Boolean(lastDone)}
               />
@@ -435,7 +443,7 @@ export function LeadDetail({
                     ? 'Falta informar o valor e a data.'
                     : 'Aguardando o closer informar o valor e a data.'}
                 </>
-              ) : lead.stageKey === 'AGENDOU_PAGAMENTO' && me.role === 'SDR' ? (
+              ) : lead.stageKey === 'AGENDOU_PAGAMENTO' && papel === 'SDR' ? (
                 // SDR não vê R$ nem a data combinada (item 13).
                 <>
                   {payment ? `Produto: ${payment.name}` : 'Produto não informado'}
@@ -539,7 +547,7 @@ export function LeadDetail({
                 </small>
               </div>
               {/* NPAC-67: concluir pede o que aconteceu e o próximo passo (o closer conclui direto). */}
-              {!t.completedAt && me.role !== 'CLOSER' ? (
+              {!t.completedAt && papel !== 'CLOSER' ? (
                 <TaskCompleteButton
                   task={{ ...t, leadId: lead.id, leadName: lead.name }}
                   team={catalog.team}
@@ -712,14 +720,14 @@ export function LeadDetail({
               )}
             </article>
           ))}
-          {me.role !== 'CLOSER' && lead.tier === 'DESCOBRINDO' && (
+          {papel !== 'CLOSER' && lead.tier === 'DESCOBRINDO' && (
             // Só vai para a reunião quando a renda é descoberta (Igor, 10/11/2026).
             <p className="rounded-xl border border-dashed border-ink3/50 p-3 text-sm text-ink2">
               Lead em Descobrindo renda: informe a faixa de renda em “Editar dados do lead” para
               agendar a reunião.
             </p>
           )}
-          {me.role !== 'CLOSER' && lead.tier !== 'DESCOBRINDO' && (
+          {papel !== 'CLOSER' && lead.tier !== 'DESCOBRINDO' && (
             <form
               className="flex flex-col gap-3"
               onSubmit={(e) => {

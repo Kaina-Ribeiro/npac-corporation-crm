@@ -65,6 +65,7 @@ export function Pipeline({
   canCreate,
   canEditColumns = false,
   role,
+  duas,
   cookie,
   initialHidden,
   prefs,
@@ -75,6 +76,8 @@ export function Pipeline({
   catalog: LeadCatalog;
   canCreate: boolean;
   role: Role;
+  /** Quem é SDR e Closer (NPAC-90): `role` vem como SDR e também registra venda. */
+  duas?: boolean;
   /** Cookie da pessoa com as colunas ocultas (pedido do Igor, 10/11/2026). */
   cookie: string;
   initialHidden: StageKey[];
@@ -93,7 +96,7 @@ export function Pipeline({
     (cols, m: { lead: PipelineLead; target: string }) => moveCard(cols, m.lead, m.target),
   );
   const [, startTransition] = useTransition();
-  const canRegister = can({ role }, 'sale:register');
+  const canRegister = can({ role, canClose: duas }, 'sale:register');
   const [active, setActive] = useState<StageKey>((initialCol as StageKey) ?? 'SONDAGEM');
   // Etapas vivas (o editor de colunas muda a lista) e as ocultas pela pessoa: coluna nova aparece.
   const [stages, setStages] = useState(catalog.stages);

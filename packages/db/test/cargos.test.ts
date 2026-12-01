@@ -68,17 +68,19 @@ describe('migration de cargos', () => {
   });
 
   it('CHECK recusa combinação sem sentido', async () => {
+    // Desde a 0097 (NPAC-90) o SDR pode atuar como Closer e o Closer como SDR; a função do próprio
+    // cargo é que não sai.
     await expect(
-      owner`update "user" set can_close = true where id = 'sdr-fecha'`,
+      owner`update "user" set can_prospect = false where id = 'sdr-fecha'`,
     ).rejects.toMatchObject({ code: '23514' });
     await expect(
-      owner`update "user" set can_prospect = true where id = 'closer-prospecta'`,
+      owner`update "user" set can_close = false where id = 'closer-prospecta'`,
     ).rejects.toMatchObject({ code: '23514' });
     await expect(
       owner`update "user" set can_prospect = true where id = 'acomp'`,
     ).rejects.toMatchObject({ code: '23514' });
     // Troca de cargo sem ajustar as caixas também é recusada.
-    await expect(owner`update "user" set role = 'SDR' where id = 'head'`).rejects.toMatchObject({
+    await expect(owner`update "user" set role = 'SDR' where id = 'dir'`).rejects.toMatchObject({
       code: '23514',
     });
     await expect(

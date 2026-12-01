@@ -17,6 +17,8 @@ export type LeadDTO = {
   tier: Tier;
   stageKey: StageKey;
   sdr: { id: string; name: string };
+  /** Quem é SDR e Closer (NPAC-90), num lead de outro SDR: age como closer (só sai para ele). */
+  comoCloser?: true;
   closer: { id: string; name: string } | null;
   nextContactAt: string | null;
   summary: string | null;
@@ -111,6 +113,7 @@ export type PipelineLead = Pick<
   | 'nextContactAt'
   | 'saleToRegister'
   | 'paymentToComplete'
+  | 'comoCloser'
 >;
 export type PipelineDTO = {
   stage: LeadCatalog['stages'][number];
