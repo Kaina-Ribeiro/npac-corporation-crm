@@ -18,9 +18,13 @@ function as<T extends Record<string, unknown>>(userId: string, q: ReturnType<typ
 }
 const claim = (now: Date) =>
   db
-    .execute<{ meeting_id: string; step: string; sdr_id: string; lead_name: string }>(
-      sql`select * from meeting_reminder_claim(${now.toISOString()}::timestamptz)`,
-    )
+    .execute<{
+      meeting_id: string;
+      step: string;
+      sdr_id: string;
+      lead_id: string;
+      lead_name: string;
+    }>(sql`select * from meeting_reminder_claim(${now.toISOString()}::timestamptz)`)
     .then((r) => [...r]);
 const next = (now: Date) =>
   db
@@ -66,7 +70,8 @@ describe('despertador de lembretes', () => {
     expect(await next(min(120))).toEqual(min(60));
     expect(await claim(min(61))).toEqual([]);
     const h1 = await claim(min(60));
-    expect(h1).toMatchObject([{ meeting_id: meeting, step: 'H1', sdr_id: 'u-ale' }]);
+    // NPAC-92: o lead vem junto, para o lembrete abrir a ficha dele.
+    expect(h1).toMatchObject([{ meeting_id: meeting, step: 'H1', sdr_id: 'u-ale', lead_id: lead }]);
     expect(h1[0]!.lead_name).toBe('Lead do Ale');
     expect(await next(min(60))).toEqual(min(15));
     expect(await claim(min(15))).toMatchObject([{ step: 'M15' }]);

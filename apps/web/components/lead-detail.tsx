@@ -4,6 +4,7 @@ import { papelNoLead } from '@npac/shared/permissions';
 import { money } from '@npac/shared/money';
 import { REMINDER_MINUTES } from '@npac/shared/reminders';
 import { HandoffActions } from './handoff-actions';
+import { MeetingReminder } from './meeting-reminder';
 import type {
   DealDTO,
   FormResponseDTO,
@@ -373,6 +374,21 @@ export function LeadDetail({
           )}
         </div>
       </div>
+      {/* NPAC-92: o lembrete de reunião (push e Telegram) abre esta ficha; o dono do lead manda a
+          confirmação pelo WhatsApp logo acima e registra aqui, como em Avisos e no Hoje. */}
+      {lead.sdr.id === me.id &&
+        meetings
+          .filter((m) => !m.canceledAt && !m.outcome)
+          .map((m) => (
+            <MeetingReminder
+              key={m.id}
+              meetingId={m.id}
+              leadName={lead.name}
+              scheduledAt={m.scheduledAt}
+              confirmed={m.confirmations}
+              onConfirmed={() => router.refresh()}
+            />
+          ))}
       <FormError message={error} />
       {canComplete && (
         <PaymentComplete
