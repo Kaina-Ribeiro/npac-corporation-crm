@@ -41,7 +41,8 @@ export function LeadForm({
   meetingDone = false,
 }: {
   catalog: LeadCatalog;
-  me: { id: string; role: Role };
+  /** As caixas entram no `can()` (NPAC-90: quem é SDR e Closer registra a venda do lead dele). */
+  me: { id: string; role: Role; canProspect?: boolean; canClose?: boolean };
   lead?: LeadDTO;
   /** Produtos ativos, para o Agendou Pagamento. */
   products: ProductDTO[];

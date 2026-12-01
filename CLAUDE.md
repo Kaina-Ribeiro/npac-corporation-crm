@@ -530,14 +530,32 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   `api/admin/cargo.ts` em convite, aprovação de pedido e PATCH (mesmo schema `sh/schemas/account.ts`).
   Cargo do Acompanhamento grava `role = ACOMPANHAMENTO` + perfil (`mentoria_definir_perfil`) na mesma
   transação; sem perfil, 400. Sair do cargo apaga o perfil. "Atua como SDR/Closer" (`can_prospect`/
-  `can_close`) só para Head/Diretoria (sem vir, mantêm o que tinham); SDR `t/f`, Closer `f/t`,
-  Acompanhamento `f/f`, fixos pelo cargo (caixa contrária: 400) e por `CHECK user_cargo_caixas` (0049).
+  `can_close`): Head/Diretoria escolhem as duas (sem vir, mantêm o que tinham); SDR e Closer, só a da
+  outra função (NPAC-90, abaixo); a do próprio cargo não sai (400) e o Acompanhamento é `f/f`
+  (`caixasDoCargo` em `sh/cargos.ts`, `CHECK user_cargo_caixas` refeito na 0097).
   `GET /admin/users` traz `perfil`/`moduloAdmin` para a Diretoria e o Admin do Acompanhamento. A aba Perfis do módulo
   troca perfil (`PUT /mentoria/perfis` recusa `null`) e, desde a Fase 3 do NPAC-54, convida, aprova e desativa; "Peça ao
   Admin" fica para conta antiga sem perfil (selo "falta perfil"). O selo aparece como "Admin do Acompanhamento".
 - Liderança vê tudo; SDR, os próprios leads; CLOSER, leads com reunião não cancelada dele ou
   que o SDR lhe passou em Agendou Pagamento (`leads.closer_id`; também depois, como venda a registrar, NPAC-68).
   Invisível e inexistente → **404**, nunca 403. `canProspect`/`canClose` são dados; nada depende de nomes.
+- **SDR e Closer na mesma pessoa** (NPAC-90, Igor 30/11/2026, "1A, 2A": o Murilo prospecta e fecha, sem virar
+  Head). O cargo continua um só; no Admin o SDR marca "Atua como Closer" e o Closer "Atua como SDR" (Diretoria e
+  Head do Comercial; trocar de cargo volta às caixas do cargo novo: `area_sincronizar` da 0097 e `resolverCargo`).
+  Regra: **ações somadas** (`can()` em `sh/permissions.ts` soma as do SDR com `canProspect` e as do Closer com
+  `canClose`) e **papel por lead** (`papelNoLead`: no lead de que é o dono com "Atua como SDR" age como SDR; nos
+  dos outros SDRs, como closer; liderança à parte). Restrições do SDR (sem R$, filtro de SDR fixo, sem preço,
+  Agendou Pagamento fora do Hoje) só para `soSdr` (sem "Atua como Closer"); as do closer, para `soCloser`. Para quem
+  é só SDR ou só Closer nada muda. Banco (0097): `app_atua_sdr()`/`app_atua_closer()` (caixas de quem está logado)
+  em `leads_insert` (só em nome próprio), `meetings_insert` (só nos leads de que é dono), `meetings_select/update`
+  (as que conduz + as dos leads dele), `cancel_meeting`, `leads_guard_closer_fields` e `leads_guard_owner_columns`
+  (por `OLD.sdr_id`); `deals_insert` fora da liderança só com `closer_id` = quem registra. API: `exigirSdrDoLead`
+  (`common/sdr-filtro.ts`, 403 "Neste lead você é o closer…") na ação rápida, marcar venda, concluir tarefa com o
+  próximo passo, `POST /meetings` e `/meetings/done`; `resolveStageFields` recebe `papel`. Hoje e Pipeline marcam
+  `comoCloser` nos itens dos outros SDRs (só para quem faz as duas). Dashboard e Relatórios: a tela do closer + a
+  renda extra dele e `asSdr` (reuniões realizadas e valor só dos leads de que é dono; 2A: ganha mesmo sendo ele o
+  closer). Ficha: `papel` decide cada botão. Testes: `shared/test/permissions.test.ts`, `cargos.test.ts`,
+  `db/test/sdr-e-closer.test.ts`, `api/test/sdr-e-closer.e2e.test.ts`, `e2e/sdr-e-closer.spec.ts`.
 - **Filtro de SDR fixo no próprio SDR** (NPAC-66, Igor 23/11/2026): para o papel SDR, a API troca qualquer
   `sdrId` pelo id dele (`sdrDoFiltro` em `api/common/sdr-filtro.ts`, em `reports.service.ts` `search`/`csv` e
   `leads.service.ts` `list`/`csv`; o Pipeline passa pelo `list`): pedir outro SDR devolve os dados dele, sem

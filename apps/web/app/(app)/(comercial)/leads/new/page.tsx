@@ -24,7 +24,12 @@ export default async function NewLeadPage() {
       </Link>
       <h1 className="text-3xl font-bold tracking-tight">Novo lead</h1>
       <section className="glass-card w-full p-5 md:p-7">
-        <LeadForm catalog={catalog} me={me} products={products} />
+        {/* No lead novo quem cadastra é o SDR dele (também o Closer que atua como SDR, NPAC-90). */}
+        <LeadForm
+          catalog={catalog}
+          me={{ ...me, role: isLeader(me.role) ? me.role : 'SDR' }}
+          products={products}
+        />
       </section>
     </div>
   );
