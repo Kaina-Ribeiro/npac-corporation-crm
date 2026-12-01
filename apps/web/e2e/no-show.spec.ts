@@ -140,7 +140,7 @@ test('Realizada abre o "Mover para"; o lead fica no Agendado com o aviso', async
     section(page, /^Reuniões$/).getByRole('button', { name: 'Realizada', exact: true }),
     aviso,
   );
-  await expect(page.locator('#move-stage')).toBeFocused();
+  await expect(page.getByLabel('Mover para', { exact: true })).toBeFocused();
   await page.getByRole('button', { name: 'Agora não' }).click();
   // Continua no Agendado: o aviso fica (com o dia), sem o "Agora não".
   await expect(page.getByText(`Reunião realizada em ${dia}.`)).toBeVisible();
@@ -167,11 +167,15 @@ test('capturas: janelinha e aviso em 375, 768, 1024 e 1440 px, sem rolar para o 
       janela,
     );
     await janela.getByText('Remarcar reunião', { exact: true }).click();
+    await expect(janela.getByRole('radio', { name: 'Remarcar reunião' })).toBeChecked();
     await expect(janela.getByLabel('Closer da reunião')).toBeVisible();
     const caixa = await janela.boundingBox();
     expect(caixa!.x).toBeGreaterThanOrEqual(0);
     expect(caixa!.x + caixa!.width).toBeLessThanOrEqual(largura);
-    await page.screenshot({ path: `test-results/no-show-janela-${largura}.png` });
+    await page.screenshot({
+      path: `test-results/no-show-janela-${largura}.png`,
+      animations: 'disabled',
+    });
     await janela.getByRole('button', { name: 'Cancelar' }).click();
     await expect(janela).toBeHidden();
     const lateral = await page.evaluate(

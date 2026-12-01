@@ -32,12 +32,12 @@ que a equipe faz com o lead agora.
 
 | # | Tarefa | Depende do Igor | Status |
 |---|---|---|---|
-| 1 | API: `POST /meetings/:id/outcome` com `next` no NO_SHOW (follow-up, remarcar, perdido), mesma transação; lógica de etapa do Concluir tarefa num módulo comum | não (closer: pergunta 1) | ⏳ |
-| 2 | Banco (0098): aposenta a etapa No-show (some de Pipeline, Mover para, filtros, Admin → Etapas); move os leads dela e os parados em Agendado depois de no-show para Em follow-up; estorno e importação do legado vão para Em follow-up | não | ⏳ |
-| 3 | Web: janelinha "Próximo passo" (`next/dynamic`) no "No-show" da ficha → Reuniões e do Hoje → Reuniões de hoje; correção da liderança | não | ⏳ |
-| 4 | Marca "No-show DD/MM" no card do Pipeline | regra do fim: pergunta 3 | ⏳ |
-| 5 | Realizada abre o "Mover para" (ficha; no Hoje, a janelinha de etapa) | pergunta 2 | ⏳ |
-| 6 | Closer marca No-show | pergunta 1 | ⏳ |
+| 1 | API: `POST /meetings/:id/outcome` com `next` no NO_SHOW (follow-up, remarcar, perdido), mesma transação; lógica de etapa do Concluir tarefa num módulo comum | não (closer: pergunta 1) | ✅ |
+| 2 | Banco (0099): aposenta a etapa No-show (some de Pipeline, Mover para, filtros, Admin → Etapas); move os leads dela e os parados em Agendado depois de no-show para Em follow-up; estorno e importação do legado vão para Em follow-up | não | ✅ |
+| 3 | Web: janelinha "Próximo passo" (`next/dynamic`) no "No-show" da ficha → Reuniões e do Hoje → Reuniões de hoje; correção da liderança | não | ✅ |
+| 4 | Marca "No-show DD/MM" no card do Pipeline | regra do fim: 3B, para sempre | ✅ |
+| 5 | Realizada abre o "Mover para" (ficha; no Hoje, abre a ficha no "Mover para") | 2A, pode fechar | ✅ |
+| 6 | Closer marca No-show | 1A, Em follow-up sozinho | ✅ |
 | 7 | Novidade em `NOVIDADES`, `CLAUDE.md`, testes (API e2e, Playwright, celular), ITODEV por cargo, prod | não | ⏳ |
 
 Pronto quando: no ITODEV, como SDR, "No-show" na ficha e no Hoje abre "Próximo passo" e cada opção leva o lead para a

@@ -144,7 +144,7 @@ export function NoShowDialog({
           </div>
         </div>
         <fieldset className="flex min-w-0 flex-col">
-          <legend className="mb-2 text-sm font-semibold text-ink2">E agora?</legend>
+          <legend className="sr-only">Próximo passo</legend>
           <div className="grid grid-cols-3 gap-1 rounded-2xl bg-black/[.06] p-1 dark:bg-white/[.08]">
             {NEXT_STEPS.map((o) => (
               // Destaque pelo estado do React: `:has(:checked)` às vezes não redesenha no Chrome.
