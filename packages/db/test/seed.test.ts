@@ -49,14 +49,14 @@ describe('seed', () => {
     expect(p!.n).toBeGreaterThanOrEqual(6);
     expect(p!.topics).toBeGreaterThanOrEqual(4);
   });
-  it('é idempotente: 8 usuários e 8 etapas', async () => {
+  it('é idempotente: 8 usuários e 7 etapas (a No-show saiu, NPAC-91)', async () => {
     const [u] = await owner<{ n: number }[]>`select count(*)::int as n from "user"`;
     const [s] = await owner<{ n: number }[]>`select count(*)::int as n from pipeline_stages`;
     expect(u?.n).toBe(8);
-    expect(s?.n).toBe(8);
+    expect(s?.n).toBe(7);
   });
 
-  it('etapas na ordem da spec, posições 1..8', async () => {
+  it('etapas na ordem da spec, posições 1..7', async () => {
     const rows = await owner<{ key: string; label: string; position: number }[]>`
       select key, label, position from pipeline_stages order by position`;
     expect(rows.map((r) => r.position)).toEqual([1, 2, 3, 4, 5, 6, 7]);
