@@ -129,15 +129,16 @@ test('o último usuário vale nas duas telas', async ({ page }) => {
 });
 
 test('sem sessão no módulo e ao sair dele, volta à tela do Acompanhamento', async ({ page }) => {
+  // A tela pedida vai junto, para o login voltar a ela (NPAC-92).
   await page.goto('/acompanhamento/fila');
-  await page.waitForURL(/\/login\/acompanhamento$/);
+  await page.waitForURL(/\/login\/acompanhamento\?volta=%2Facompanhamento%2Ffila$/);
   await entrar(page, ACOMP, 'duda');
   await page.waitForURL(/\/acompanhamento\/fila$/);
   await sair(page);
   await page.waitForURL(/\/login\/acompanhamento$/);
   // No comercial, continua a do CRM.
   await page.goto('/leads');
-  await page.waitForURL(/\/login$/);
+  await page.waitForURL(/\/login\?volta=%2Fleads$/);
 });
 
 for (const tela of [CRM, ACOMP]) {

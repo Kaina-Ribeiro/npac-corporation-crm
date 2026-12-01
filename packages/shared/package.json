@@ -66,6 +66,10 @@
       "types": "./dist/profile.d.ts",
       "default": "./dist/profile.js"
     },
+    "./volta": {
+      "types": "./dist/volta.d.ts",
+      "default": "./dist/volta.js"
+    },
     "./novidades": {
       "types": "./dist/novidades.d.ts",
       "default": "./dist/novidades.js"

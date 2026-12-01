@@ -1170,7 +1170,9 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   cada 4 s e ao voltar para a aba, até o código vencer. `telegram_vinculos`: cada um vê e apaga só o seu (RLS), ninguém
   grava direto; `push_purge_user` (desativar) apaga vínculo e código. **Envio**: `PushService.notify` chama
   `TelegramService.notify` (`api/telegram/*`) junto com o push: `<b>title</b>` + `body` e o botão "Abrir no CRM"
-  (`WEB_ORIGIN` + `url`, só `https:`), lido como a pessoa, fora da transação, em paralelo, 10 s de limite; 403 (bloqueou o
+  (`WEB_ORIGIN` + `url`, só `https:`; abre o navegador do Telegram, sem a sessão do CRM: o `proxy.ts` manda ao login com
+  `?volta=<tela>` e o login volta a ela, NPAC-92: `voltaSegura` em `sh/volta.ts` aceita só caminho do CRM, fora `/`,
+  `/login` e `/api`; e2e `login-volta.spec.ts`), lido como a pessoa, fora da transação, em paralelo, 10 s de limite; 403 (bloqueou o
   bot) apaga o vínculo. Texto igual ao do push, com o nome do lead (S1, sem o sim do Gabriel; `TELEGRAM_SEM_NOME` em
   `telegram/telegram.ts` troca por "Novo aviso no CRM"). Log só `telegram enviado|recusado|sem resposta: <status> <host>`.
   Variáveis `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (juntas; sem elas `telegram: null` no

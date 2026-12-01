@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-92-abrir-no-crm',
+    data: '2026-12-01',
+    para: ['todos'],
+    tipo: 'corrigido',
+    icone: 'send',
+    titulo: '“Abrir no CRM” do Telegram leva ao aviso',
+    texto:
+      'O botão “Abrir no CRM” dos avisos no Telegram agora leva à tela do aviso. Se pedir o login, entre uma vez: depois dele, você cai direto no aviso, e não mais na tela inicial.',
+    onde: 'Telegram → “Abrir no CRM”',
+  },
+  {
     id: 'npac-93-todos-aparelhos',
     data: '2026-12-01',
     para: ['todos'],
