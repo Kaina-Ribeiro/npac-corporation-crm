@@ -166,11 +166,14 @@ export function Admin({
   meId,
   meRole,
   prefs,
+  abaDoLink = false,
   initialTab = 'Usuários',
   initialArea,
   acessos,
   agora,
 }: {
+  /** A aba veio do link (`?aba=`): vence a lembrada e vira a lembrada. */
+  abaDoLink?: boolean;
   initial: AdminData;
   meId: string;
   meRole: Role;
@@ -232,8 +235,12 @@ export function Admin({
     rememberPrefs('admin', prefs.cookie, writePrefs({ tab: t, area: a }, ADMIN_TAB_RULE));
     if (t === 'Auditoria' && !audit) void loadAudit(1);
   }
-  // Ao montar: aba do cookie (voltar do navegador traz a página antiga) e Auditoria já aberta.
-  useLatestPrefs(prefs.cookie, prefs.value, (saved) => {
+  // Ao montar: aba do cookie (voltar do navegador traz a página antiga) e Auditoria já aberta. Com a
+  // aba do link, o cookie não a troca: ela é gravada como a lembrada.
+  useEffect(() => {
+    if (abaDoLink) rememberPrefs('admin', prefs.cookie, prefs.value);
+  }, []);
+  useLatestPrefs(abaDoLink ? '' : prefs.cookie, prefs.value, (saved) => {
     const lido = readPrefs(saved, ADMIN_TAB_RULE);
     const a = diretor ? (lido.area as FiltroArea) : undefined;
     setArea(a);

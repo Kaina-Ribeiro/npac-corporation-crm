@@ -84,9 +84,9 @@ export const NOVIDADES: readonly Novidade[] = [
     icone: 'user',
     titulo: 'SDR e Closer na mesma pessoa',
     texto:
-      'Em Admin → Usuários, o SDR agora tem a caixa “Atua como Closer” e o Closer, “Atua como SDR”. Marcada, a pessoa cadastra e agenda nos leads dela, faz reuniões e registra as vendas dela, sem virar Head nem ver os leads dos outros.',
+      'Em Admin → Usuários, o SDR agora tem a caixa “Atua como Closer” e o Closer, “Atua como SDR”. Marcada, a pessoa cadastra e agenda nos leads dela, faz reuniões e registra as vendas dela, sem virar Head nem ver os leads dos outros. Nos leads dela, ganha como SDR a reunião realizada e a renda extra da venda.',
     onde: 'Admin → Usuários',
-    href: '/admin',
+    href: '/admin?aba=usuarios',
   },
   {
     id: 'npac-83-primeira-reuniao',

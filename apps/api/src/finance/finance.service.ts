@@ -23,7 +23,11 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { DB } from '../common/db/db.module.js';
 import { recordActivity } from '../leads/activity.js';
 import { lockLead } from '../leads/lead-mutations.service.js';
-import { assertDirectSaleMethod, recordPaymentSaleMark } from '../leads/sale-mark.js';
+import {
+  assertDirectSaleMethod,
+  recordOwnLeadSaleMark,
+  recordPaymentSaleMark,
+} from '../leads/sale-mark.js';
 import { assertIncomeKnown } from '../leads/stage-fields.js';
 import { AvisosScheduler } from '../mentoria/avisos.scheduler.js';
 import { InscricaoDaVenda } from '../mentoria/venda/inscricao-da-venda.js';
@@ -211,6 +215,8 @@ export class FinanceService {
       const d = await insertSale(tx, u, lead, input, hash, undefined, this.inscricao);
       // Vinda de Agendou Pagamento com o produto do SDR: a renda extra dele (NPAC-59).
       await recordPaymentSaleMark(tx, u, lead);
+      // Quem é SDR e Closer vendendo um lead dele: a renda extra de SDR (NPAC-90, "A").
+      await recordOwnLeadSaleMark(tx, u, lead, input);
       // Saiu de Agendou Pagamento (NPAC-38): o combinado vira a venda e deixa de ser estado do lead.
       await tx
         .update(leads)
