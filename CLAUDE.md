@@ -39,7 +39,9 @@ pnpm 12 + Turborepo, Node ≥22, Postgres 16 no Docker. Prefixos: `api/` = `apps
   env Zod `api/config/env.ts`
 - **Leads:** rotas/leitura/escrita `api/leads/leads.controller.ts`, `leads.service.ts`,
   `lead-mutations.service.ts` · filtros/SQL `leads.repository.ts` · timeline+audit
-  `activity.ts` (`recordActivity`) · notas/tarefas `lead-activity.*`
+  `activity.ts` (`recordActivity`) · notas/tarefas `lead-activity.*` · importar em lote (NPAC-94, em andamento, plano
+  `docs/plans/npac-94-importar-leads.md`): leitura `sh/leads-importacao.ts` (`@npac/shared/leads-importacao`, sem zod;
+  leitor CSV comum `sh/csv-ler.ts`), prévia `POST /leads/import/preview` em `api/leads/lead-import.*`
 - **Resto da API:** reuniões `api/meetings/*` (`cancel.ts` = SQL restrito) · vendas/parcelas/estorno
   `api/finance/finance.service.ts` · relatórios/dashboard/CSV/feed `api/finance/reports.service.ts` ·
   Hoje `api/today/*` · avisos/filtros salvos `api/notifications/notifications.ts`, `views.ts` ·
