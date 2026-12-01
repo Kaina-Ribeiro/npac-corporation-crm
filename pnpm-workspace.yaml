@@ -11,7 +11,7 @@ allowBuilds:
 overrides:
   fastify: 5.12.7
   vitest: 5.0.5
-  # GHSA-ghv9-86vm-4v8m (01/12/2026, crítico): só no eslint, ferramenta de desenvolvimento.
+  # GHSA-ghv9-86vm-4v8m (01/12/2026, crítico): 7.0.x vem do eslint; a 7.1 corrige.
   cross-spawn: ^7.1.2
 
 # Alertas aceitos no `pnpm audit` (CI). Revisar quando sair correção.
