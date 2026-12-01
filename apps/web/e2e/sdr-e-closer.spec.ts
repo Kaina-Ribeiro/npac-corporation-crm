@@ -72,3 +72,22 @@ test('a Diretoria marca "Atua como SDR" no Closer, e a pessoa cadastra lead e v�
   ).toBeVisible();
   await ctx.close();
 });
+
+test('o link da novidade abre Admin → Usuários, mesmo com outra aba lembrada', async ({ page }) => {
+  await login(page, 'diretor');
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Etapas' }).click();
+  await expect(page.getByRole('tab', { name: 'Etapas' })).toHaveAttribute('aria-selected', 'true');
+  // A aba lembrada é Etapas; o link pede Usuários.
+  await page.goto('/admin?aba=usuarios');
+  await expect(page.getByRole('tab', { name: 'Usuários' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  // E vira a lembrada: abrir o Admin pelo menu continua em Usuários.
+  await page.goto('/admin');
+  await expect(page.getByRole('tab', { name: 'Usuários' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+});

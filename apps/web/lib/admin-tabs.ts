@@ -4,6 +4,10 @@ import { oneOf } from '@npac/shared/screen-prefs';
 export const ADMIN_TABS = ['Usuários', 'Produtos', 'Etapas', 'Auditoria', 'LGPD'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
+/** Aba pelo link (`/admin?aba=usuarios`, ex.: a novidade do NPAC-90): nome sem acento, minúsculo. */
+export const abaDaUrl = (aba: string | undefined): AdminTab | undefined =>
+  ADMIN_TABS.find((t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase() === aba);
+
 /** Filtro de área da Equipe (só a Diretoria; "Todas" = sem valor). */
 export type FiltroArea = 'COMERCIAL' | 'ACOMPANHAMENTO' | undefined;
 
