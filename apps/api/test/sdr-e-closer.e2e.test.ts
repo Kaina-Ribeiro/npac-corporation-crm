@@ -132,7 +132,11 @@ describe('a Sônia, Closer que atua como SDR', () => {
     expect(r.status).toBe(201);
     const version = await versao(lead);
     // Vê o lead (é a closer da reunião), mas não edita como SDR, nem agenda, nem usa a ação rápida.
-    expect((await h.get(`/api/leads/${lead}`, sonia)).status).toBe(200);
+    expect((await h.get(`/api/leads/${lead}`, sonia)).body.comoCloser).toBe(true);
+    const lista = await h.get('/api/leads', sonia);
+    expect(lista.body.items.find((l: { id: string }) => l.id === lead).comoCloser).toBe(true);
+    // Para quem não faz as duas a marca não sai.
+    expect((await h.get(`/api/leads/${lead}`, ale)).body).not.toHaveProperty('comoCloser');
     const edita = await h.patch(`/api/leads/${lead}`, { version, summary: 'anotado' }, sonia);
     expect(edita.status).toBe(403);
     const agenda = await h.post(

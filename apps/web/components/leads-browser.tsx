@@ -53,7 +53,6 @@ export function LeadsBrowser({
   canCreate,
   catalog,
   role,
-  dono,
   views: initialViews = [],
   activeView,
   cookie,
@@ -65,8 +64,6 @@ export function LeadsBrowser({
   canCreate: boolean;
   catalog: LeadCatalog;
   role: Role;
-  /** Id de quem é SDR e Closer (NPAC-90): no lead dele age como SDR, nos outros como closer. */
-  dono?: string;
   views?: SavedViewDTO[];
   /** Filtro salvo aberto pela URL (/leads?view=id); a lista inicial já vem filtrada. */
   activeView?: SavedViewDTO;
@@ -117,7 +114,7 @@ export function LeadsBrowser({
   const canAssign = isLeader(role);
   // Exportar (NPAC-80): liderança e SDR (a API e a RLS dão ao SDR só os leads dele, sem R$).
   // Baixa depois de montar, fora do JS da primeira carga de /leads (limite de 150 KB no e2e).
-  const canExport = canAssign || role === 'SDR' || !!dono;
+  const canExport = canAssign || role === 'SDR';
   const [CsvExport, setCsv] = useState<typeof Csv | null>(null);
   useEffect(() => {
     if (canExport)
@@ -683,7 +680,7 @@ export function LeadsBrowser({
           stage={pending.target}
           lead={pending.lead}
           team={catalog.team}
-          role={dono && pending.lead ? (pending.lead.sdr.id === dono ? 'SDR' : 'CLOSER') : role}
+          role={role}
           onSubmit={async (fields) => {
             const change = { stageKey: pending.target as LeadDTO['stageKey'], ...fields };
             if (pending.lead) {

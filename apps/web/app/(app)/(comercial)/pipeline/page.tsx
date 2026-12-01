@@ -52,8 +52,8 @@ export default async function PipelinePage() {
       initialCol={col}
       canCreate={!!me && (isLeader(me.role) || me.canProspect)}
       canEditColumns={!!me && isLeader(me.role)}
-      role={me?.role ?? 'SDR'}
-      dono={me && sdrECloser(me) ? me.id : undefined}
+      role={me && sdrECloser(me) ? 'SDR' : (me?.role ?? 'SDR')}
+      duas={!!me && sdrECloser(me)}
     />
   );
 }

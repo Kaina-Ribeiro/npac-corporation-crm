@@ -63,8 +63,9 @@ export default async function LeadsPage({
       initialData={data}
       canCreate={!!me && (isLeader(me.role) || me.canProspect)}
       catalog={catalog}
-      role={me?.role ?? 'SDR'}
-      dono={me && sdrECloser(me) ? me.id : undefined}
+      // Quem é SDR e Closer (NPAC-90) usa a lista como SDR; nos leads dos outros SDRs a janelinha
+      // de etapa vira a do closer (`comoCloser`).
+      role={me && sdrECloser(me) ? 'SDR' : (me?.role ?? 'SDR')}
       views={views}
       activeView={active}
       cookie={cookie}

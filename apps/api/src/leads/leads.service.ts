@@ -155,7 +155,7 @@ export class LeadsService {
                 nextContactAt,
                 saleToRegister,
                 paymentToComplete,
-                sdr,
+                comoCloser,
               }) => ({
                 id,
                 name,
@@ -165,8 +165,7 @@ export class LeadsService {
                 nextContactAt,
                 saleToRegister,
                 paymentToComplete,
-                // Quem é SDR e Closer (NPAC-90): nos leads dos outros SDRs, age como closer.
-                ...(sdrECloser(u) && sdr.id !== u.id ? { comoCloser: true as const } : {}),
+                ...(comoCloser ? { comoCloser } : {}),
               }),
             ),
           };
@@ -584,6 +583,8 @@ export class LeadsService {
       soldProductId: r.saleToRegister ? r.soldProductId : null,
       version: r.version,
       createdAt: r.createdAt.toISOString(),
+      // Quem é SDR e Closer (NPAC-90): nos leads dos outros SDRs, age como closer.
+      ...(sdrECloser(u) && r.sdrId !== u.id ? { comoCloser: true as const } : {}),
     };
   }
 }

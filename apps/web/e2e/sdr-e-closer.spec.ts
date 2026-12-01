@@ -38,10 +38,16 @@ test('a Diretoria marca "Atua como SDR" no Closer, e a pessoa cadastra lead e v√
   // Closer tem s√≥ a caixa de SDR; o cargo continua Closer.
   await expect(page.getByLabel('Atua como Closer para S√¥nia')).toHaveCount(0);
   await expect(page.getByLabel('Cargo de S√¥nia')).toHaveValue('CLOSER');
-  await page
-    .getByRole('listitem')
-    .filter({ hasText: 'sonia@npac.com.br' })
-    .screenshot({ path: 'test-results/sdr-e-closer-admin.png' });
+  const linha = page.getByRole('listitem').filter({ hasText: 'sonia@npac.com.br' });
+  await linha.screenshot({ path: 'test-results/sdr-e-closer-admin.png' });
+  // A caixa cabe na linha do celular ao computador, sem rolar para o lado.
+  for (const largura of [375, 768, 1024]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await expect(caixa).toBeVisible();
+    const sobra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(sobra, `rolagem lateral em ${largura}px`).toBeLessThanOrEqual(0);
+    await linha.screenshot({ path: `test-results/sdr-e-closer-admin-${largura}.png` });
+  }
 
   const ctx = await browser.newContext();
   const sonia = await ctx.newPage();
@@ -55,6 +61,9 @@ test('a Diretoria marca "Atua como SDR" no Closer, e a pessoa cadastra lead e v√
     sonia.getByText('Valor a receber por venda feita', { exact: true }).first(),
   ).toBeVisible();
   await sonia.screenshot({ path: 'test-results/sdr-e-closer-dashboard.png', fullPage: true });
+  await sonia.setViewportSize({ width: 375, height: 812 });
+  await sonia.screenshot({ path: 'test-results/sdr-e-closer-dashboard-375.png', fullPage: true });
+  await sonia.setViewportSize({ width: 1280, height: 900 });
   // Cadastra lead, como SDR.
   await menu(sonia).getByRole('link', { name: 'Leads', exact: true }).click();
   await sonia.waitForURL(/\/leads/);
