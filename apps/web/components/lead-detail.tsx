@@ -199,18 +199,20 @@ export function LeadDetail({
   // NPAC-91, "2B/2A": depois da Realizada, o "Mover para" abre; pode fechar e o lead fica no Agendado.
   const [afterDone, setAfterDone] = useState(false);
   const moveRef = useRef<HTMLSelectElement>(null);
+  const [focusMove, setFocusMove] = useState(false);
   function openMove() {
     setAfterDone(true);
+    setFocusMove(true);
+  }
+  // O select fica desativado enquanto salva: o foco vai depois que a tela libera.
+  useEffect(() => {
     const select = moveRef.current;
-    if (!select) return;
+    if (!focusMove || busy || !select) return;
+    setFocusMove(false);
+    // Só foco, contorno dourado e o aviso: abrir a lista sozinha engoliria o clique em "Agora não".
     select.scrollIntoView({ behavior: 'smooth', block: 'center' });
     select.focus({ preventScroll: true });
-    try {
-      select.showPicker();
-    } catch {
-      // Sem o gesto da pessoa (ou navegador sem `showPicker`), fica o foco e o aviso.
-    }
-  }
+  }, [focusMove, busy]);
   // Vindo da Realizada do Hoje (`?mover=1`): abre o "Mover para" e limpa o endereço.
   useEffect(() => {
     const url = new URL(window.location.href);

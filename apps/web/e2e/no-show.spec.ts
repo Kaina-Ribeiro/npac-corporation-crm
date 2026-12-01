@@ -152,3 +152,31 @@ test('Realizada abre o "Mover para"; o lead fica no Agendado com o aviso', async
   const card = page.locator('article', { hasText: 'Veio na Reunião' }).filter({ visible: true });
   await expect(card.getByText(`Reunião realizada ${dia}`)).toBeVisible();
 });
+
+test('capturas: janelinha e aviso em 375, 768, 1024 e 1440 px, sem rolar para o lado', async ({
+  page,
+}) => {
+  const { id } = await leadComReuniao('Capturas do No-show');
+  await login(page, 'ale@npac.com.br');
+  for (const largura of [375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width: largura, height: largura < 768 ? 812 : 900 });
+    await page.goto(`/leads/${id}`);
+    const janela = page.getByRole('dialog', { name: 'Próximo passo' });
+    await clicarAte(
+      section(page, /^Reuniões$/).getByRole('button', { name: 'No-show', exact: true }),
+      janela,
+    );
+    await janela.getByText('Remarcar reunião', { exact: true }).click();
+    await expect(janela.getByLabel('Closer da reunião')).toBeVisible();
+    const caixa = await janela.boundingBox();
+    expect(caixa!.x).toBeGreaterThanOrEqual(0);
+    expect(caixa!.x + caixa!.width).toBeLessThanOrEqual(largura);
+    await page.screenshot({ path: `test-results/no-show-janela-${largura}.png` });
+    await janela.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(janela).toBeHidden();
+    const lateral = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(lateral, `rolagem lateral em ${largura}`).toBeLessThanOrEqual(0);
+  }
+});
