@@ -94,12 +94,13 @@ test('recusar pede confirmação e apaga o pedido', async ({ page }) => {
   await page.goto('/admin');
   const requests = page.getByRole('region', { name: 'Pedidos de acesso' });
   await expect(requests).toContainText('Nova Pessoa');
-  // Head só oferece SDR e Closer, e nenhuma caixa vem marcada (o cargo define).
+  // Head só oferece SDR e Closer; o SDR só tem "Atua como Closer", desmarcada (NPAC-90).
   await expect(requests.getByLabel('Cargo de Nova Pessoa').locator('option')).toHaveText([
     'SDR',
     'Closer',
   ]);
-  await expect(requests.getByRole('checkbox')).toHaveCount(0);
+  await expect(requests.getByRole('checkbox')).toHaveCount(1);
+  await expect(requests.getByLabel('Atua como Closer para Nova Pessoa')).not.toBeChecked();
   page.once('dialog', (d) => void d.accept());
   await requests.getByRole('button', { name: 'Recusar' }).click();
   await expect(requests).toHaveCount(0);
