@@ -85,8 +85,11 @@ test('Acompanhamento (Admin): vê só o do módulo; Entendi marca na conta', asy
   await expect(j.getByText('Atualização de 25/11', { exact: true })).toBeVisible();
   await expect(j.getByText('Atualização de 23/11', { exact: true })).toBeVisible();
   await expect(item(j, 'Renovações e gestão')).toBeVisible();
+  // NPAC-92 vale para todos: entra também para a Admin do módulo.
+  await expect(j.getByText('Atualização de 01/12', { exact: true })).toBeVisible();
+  await expect(item(j, '“Abrir no CRM” do Telegram leva ao aviso')).toBeVisible();
   await expect(
-    j.getByText(/^\d+ mudanças em 4 atualizações desde a sua última visita\.$/),
+    j.getByText(/^\d+ mudanças em 5 atualizações desde a sua última visita\.$/),
   ).toBeVisible();
   await expect(j.getByRole('button', { name: 'Entendi' })).toBeFocused();
 
