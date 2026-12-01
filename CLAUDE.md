@@ -1138,6 +1138,10 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   (`lead-detail.tsx`) esconde o lembrete cujo horário já tinha passado nessa hora.
   O **closer da reunião** (`meetings.closer_id`, NPAC-48, 17/11/2026) recebe só o push de `M15` e `M1`
   ("Reunião com X às HH:MM", `closerReminderPayload`), sem o pedido de confirmação; se for o próprio dono, um só.
+  **Tocar no lembrete abre a ficha do lead** (NPAC-92, Gabriel 01/12/2026, "Sim, faz a ficha"): push e "Abrir no CRM" do
+  Telegram levam a `/leads/<id>` (o `meeting_reminder_claim` devolve `lead_id` desde a 0100), e a ficha mostra ao dono do
+  lead o mesmo cartão de Avisos e do Hoje (`MeetingReminder`, abaixo do WhatsApp), na janela do lembrete. Avisos e Hoje
+  continuam com o cartão. e2e `alerts.spec.ts` ("lembrete na ficha do lead").
 - Push dos lembretes: `ReminderScheduler` = um único timer para o próximo (`meeting_reminder_next`),
   rearmado ao subir a API e depois de criar/remarcar/cancelar/resultado/transferir. Disparo via
   `meeting_reminder_claim` (advisory lock + `meeting_reminders_sent`; 0065 devolve `sdr_id` e `closer_id`,

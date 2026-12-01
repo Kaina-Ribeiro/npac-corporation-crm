@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-92-lembrete-abre-lead',
+    data: '2026-12-01',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'bell',
+    titulo: 'Lembrete de reunião abre o lead',
+    texto:
+      'Tocar no lembrete de reunião, no celular ou em “Abrir no CRM” no Telegram, agora abre a ficha do lead. No topo estão o “WhatsApp”, para mandar a confirmação, e o “Confirmação enviada”, para registrar.',
+    onde: 'Lembrete de reunião → ficha do lead',
+  },
+  {
     id: 'npac-91-no-show',
     data: '2026-12-01',
     para: ['comercial'],

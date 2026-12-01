@@ -701,6 +701,13 @@
       "when": 1796152181035,
       "tag": "0099_no_show_resultado",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796158200000,
+      "tag": "0100_lembrete_abre_lead",
+      "breakpoints": true
     }
   ]
 }
