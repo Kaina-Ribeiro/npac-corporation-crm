@@ -28,6 +28,8 @@ export const pushSubscriptions = pgTable(
     auth: bytea('auth').notNull(),
     userAgent: text('user_agent'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Última vez que o CRM abriu neste aparelho (`push_visto`). iPhone parado há 30 dias sai (NPAC-93). */
+    vistoEm: timestamp('visto_em', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('push_subscriptions_user_idx').on(t.userId)],
 );

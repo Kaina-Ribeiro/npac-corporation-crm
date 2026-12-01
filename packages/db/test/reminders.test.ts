@@ -172,14 +172,62 @@ describe('inscrições de push', () => {
       )
     ).map((r) => r.endpoint);
 
-  it('ativar de novo no iPhone tira as inscrições antigas de iPhone da mesma pessoa', async () => {
+  // NPAC-93 (Gabriel, 01/12/2026: "deve funcionar em todos os celulares e PCs conectados na conta"; o
+  // Igor tem 2 celulares): a 0098 desfaz a regra de um iPhone por pessoa da 0082.
+  it('dois iPhones da mesma pessoa ficam os dois, junto com o computador', async () => {
     await ativar('u-ale', 'https://fcm.googleapis.com/computador', 'Chrome · Windows');
-    await ativar('u-ale', `${APPLE}antiga-1`, 'Safari · iOS');
-    await ativar('u-ale', `${APPLE}antiga-2`, 'Safari · iOS');
+    await ativar('u-ale', `${APPLE}iphone-1`, 'Safari · iOS');
     await ativar('u-murilo', `${APPLE}do-murilo`, 'Safari · iOS');
-    await ativar('u-ale', `${APPLE}nova`, 'Safari · iOS');
-    expect(await de('u-ale')).toEqual(['https://fcm.googleapis.com/computador', `${APPLE}nova`]);
+    await ativar('u-ale', `${APPLE}iphone-2`, 'Safari · iOS');
+    expect(await de('u-ale')).toEqual([
+      'https://fcm.googleapis.com/computador',
+      `${APPLE}iphone-1`,
+      `${APPLE}iphone-2`,
+    ]);
     expect(await de('u-murilo')).toEqual([`${APPLE}do-murilo`]);
+  });
+
+  const visto = (u: string, endpoint: string) =>
+    as<{ ok: boolean }>(u, sql`select push_visto(${endpoint}) as ok`).then((r) => r[0]!.ok);
+
+  it('conferir o aparelho marca o visto só na inscrição da própria pessoa', async () => {
+    await ativar('u-ale', `${APPLE}iphone-1`, 'Safari · iOS');
+    await owner`update push_subscriptions set visto_em = now() - interval '10 days'`;
+    expect(await visto('u-murilo', `${APPLE}iphone-1`)).toBe(false);
+    expect(await visto('u-ale', `${APPLE}nunca-ativado`)).toBe(false);
+    const [antes] = await owner<{ dias: number }[]>`
+      select extract(day from now() - visto_em)::int as dias from push_subscriptions`;
+    expect(antes!.dias).toBe(10);
+    expect(await visto('u-ale', `${APPLE}iphone-1`)).toBe(true);
+    const [depois] = await owner<{ dias: number }[]>`
+      select extract(day from now() - visto_em)::int as dias from push_subscriptions`;
+    expect(depois!.dias).toBe(0);
+  });
+
+  it('iPhone sem abrir o CRM há mais de 30 dias sai quando outro aparelho da pessoa aparece', async () => {
+    await owner`insert into push_subscriptions (user_id, endpoint, p256dh, auth, user_agent, visto_em) values
+      ('u-ale', ${`${APPLE}morto`}, '\\x01', '\\x02', 'Safari · iOS', now() - interval '31 days'),
+      ('u-ale', ${`${APPLE}vivo`}, '\\x01', '\\x02', 'Safari · iOS', now() - interval '29 days'),
+      ('u-ale', ${`${APPLE}hoje`}, '\\x01', '\\x02', 'Safari · iOS', now()),
+      ('u-ale', 'https://fcm.googleapis.com/pc', '\\x01', '\\x02', 'Chrome · Windows', now() - interval '90 days'),
+      ('u-murilo', ${`${APPLE}do-murilo`}, '\\x01', '\\x02', 'Safari · iOS', now() - interval '90 days')`;
+    // Conferir um aparelho (o CRM aberto nele) limpa os iPhones mortos da mesma pessoa.
+    expect(await visto('u-ale', `${APPLE}hoje`)).toBe(true);
+    expect(await de('u-ale')).toEqual([
+      'https://fcm.googleapis.com/pc',
+      `${APPLE}hoje`,
+      `${APPLE}vivo`,
+    ]);
+    expect(await de('u-murilo')).toEqual([`${APPLE}do-murilo`]);
+    // Ativar outro aparelho também.
+    await owner`update push_subscriptions set visto_em = now() - interval '40 days'
+      where endpoint = ${`${APPLE}vivo`}`;
+    await ativar('u-ale', `${APPLE}novo`, 'Safari · iOS');
+    expect(await de('u-ale')).toEqual([
+      'https://fcm.googleapis.com/pc',
+      `${APPLE}hoje`,
+      `${APPLE}novo`,
+    ]);
   });
 
   it('computador, Android e Safari do Mac não perdem a inscrição anterior', async () => {

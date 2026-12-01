@@ -1138,10 +1138,14 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
 - **Avisos no iPhone** (NPAC-71, Igor 24/11/2026: atraso e avisos que somem; medido em prod, o servidor envia na
   hora e uma pessoa tinha 6 inscrições, 5 de iPhone): (1) no Safari (inscrição em `*.push.apple.com`) **todo push
   mostra aviso**, também o do Chat com o Chat aberto (`avisoObrigatorio` em `public/sw.js`; push sem aviso faz o
-  iPhone cancelar a inscrição); no Chrome o Chat aberto e em foco segue sem alerta. (2) **Uma inscrição de
-  iPhone/iPad por pessoa** (0082): `push_subscribe` com aparelho "… · iOS" e endpoint da Apple tira as outras de
-  iPhone/iPad da mesma pessoa (`push_no_iphone`); computador, Android e Safari do Mac não mudam (o navegador não
-  distingue dois computadores iguais). (3) `PushService.notify` lê as inscrições, **fecha a transação** e envia a
+  iPhone cancelar a inscrição); no Chrome o Chat aberto e em foco segue sem alerta. (2) **Todos os aparelhos da
+  conta recebem** (NPAC-93, Gabriel 01/12/2026: "deve funcionar em todos os celulares e PCs conectados na conta"; o
+  Igor tem 2 celulares; a 0098 desfez o "um iPhone por pessoa" da 0082). O acúmulo de inscrição morta de iPhone (a
+  Apple nem sempre devolve 404/410) sai por tempo: `push_subscriptions.visto_em` é marcado por `push_visto` no
+  `POST /api/push/subscriptions/check` (no máximo 1 vez por hora; a tela confere ao abrir Dashboard, Hoje, Chat, Fila
+  e "Avisos neste aparelho") e `push_limpar_parados` (dentro de `push_visto` e `push_subscribe`) apaga o iPhone/iPad
+  (`push_no_iphone`) da mesma pessoa parado há mais de 30 dias; computador e Android saem pelo 404/410 de sempre.
+  Um aparelho continua de uma conta só (a última que ativou nele). (3) `PushService.notify` lê as inscrições, **fecha a transação** e envia a
   todos os aparelhos ao mesmo tempo, com `PUSH_TIMEOUT_MS` (10 s) no web-push; erro num aparelho fica só nele.
   (4) Log de acesso sem a checagem de saúde (`semLogDeAcesso`) e resposta só com o status (o Cubeship guarda
   poucas linhas: com os cabeçalhos sobravam ~25 min e as linhas de push sumiam). Testes: `db/test/reminders.test.ts`,
