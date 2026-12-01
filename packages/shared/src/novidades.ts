@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-91-no-show',
+    data: '2026-12-01',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'calendar',
+    titulo: 'No-show pede o próximo passo',
+    texto:
+      'Ao marcar “No-show”, escolha o que vem agora: “Novo follow-up” (com a data), “Remarcar reunião” ou “Lead perdido”, e o lead vai para a etapa certa. A coluna No-show saiu do Pipeline: quem estava nela foi para Em follow-up, e o card mostra “No-show” com o dia. Depois de “Realizada”, o “Mover para” já abre.',
+    onde: 'Ficha do lead → Reuniões e Hoje',
+  },
+  {
     id: 'npac-92-abrir-no-crm',
     data: '2026-12-01',
     para: ['todos'],

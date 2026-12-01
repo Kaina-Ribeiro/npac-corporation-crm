@@ -135,10 +135,16 @@ describe('Atrasados: reuniões e tarefas vencidas', () => {
     const pending = await addMeeting(daysAgo(3));
     const res = await h.post(
       `/api/meetings/${pending}/outcome`,
-      { version: 1, outcome: 'NO_SHOW' },
+      // NPAC-91: o SDR escolhe o próximo passo do No-show.
+      {
+        version: 1,
+        outcome: 'NO_SHOW',
+        next: 'FOLLOW_UP',
+        at: new Date(Date.now() + 86_400_000).toISOString(),
+      },
       ale,
     );
-    expect(res.status).toBe(200);
+    expect(res.status, res.text).toBe(200);
     expect(meetingIds(await h.post('/api/today/search', {}, ale))).toEqual([]);
   });
 

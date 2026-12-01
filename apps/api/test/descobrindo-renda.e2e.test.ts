@@ -57,9 +57,6 @@ describe('Descobrindo renda fica só em Criando Relacionamento', () => {
     incomeRequired(
       await h.post('/api/leads', lead({ stageKey: 'AGENDADO_DIRETO', meeting: meeting() }), ale),
     );
-    incomeRequired(
-      await h.post('/api/leads', lead({ stageKey: 'NO_SHOW', nextContactAt: inDays(1) }), ale),
-    );
     expect(await owner`select id from leads`).toHaveLength(0);
     const id = await create(lead({ stageKey: 'SONDAGEM' }));
     expect(await get(id)).toMatchObject({ stageKey: 'SONDAGEM', tier: 'DESCOBRINDO' });
@@ -80,13 +77,6 @@ describe('Descobrindo renda fica só em Criando Relacionamento', () => {
     );
     expect(follow.status).toBe(200);
     expect(await get(id)).toMatchObject({ stageKey: 'EM_FOLLOW', tier: 'DESCOBRINDO' });
-    incomeRequired(
-      await h.patch(
-        `/api/leads/${id}`,
-        { version: 2, stageKey: 'NO_SHOW', nextContactAt: inDays(2) },
-        ale,
-      ),
-    );
     incomeRequired(
       await h.patch(
         `/api/leads/${id}`,
@@ -131,11 +121,11 @@ describe('Descobrindo renda fica só em Criando Relacionamento', () => {
     const id = await create(lead({ stageKey: 'SONDAGEM' }));
     const ok = await h.patch(
       `/api/leads/${id}`,
-      { version: 1, incomeBand: 'R8_15K', stageKey: 'NO_SHOW', nextContactAt: inDays(1) },
+      { version: 1, incomeBand: 'R8_15K', stageKey: 'AGENDADO_DIRETO', meeting: meeting() },
       ale,
     );
-    expect(ok.status).toBe(200);
-    expect(await get(id)).toMatchObject({ stageKey: 'NO_SHOW', tier: 'P1' });
+    expect(ok.status, ok.text).toBe(200);
+    expect(await get(id)).toMatchObject({ stageKey: 'AGENDADO_DIRETO', tier: 'P1' });
   });
 
   it('voltar a faixa para Descobrindo renda: em Em follow-up passa; fora das três → 409', async () => {

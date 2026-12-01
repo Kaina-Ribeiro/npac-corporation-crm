@@ -126,5 +126,5 @@ test('Head marca a Ligações; "Ligar para a pessoa" leva o lead para ela', asyn
   await page.goto(`/leads/${srId}`);
   const mover = page.getByLabel('Mover para', { exact: true });
   await expect(mover.locator(`option[value="${KEY}"]`)).toBeEnabled();
-  await expect(mover.locator('option[value="NO_SHOW"]')).toBeDisabled();
+  await expect(mover.locator('option[value="AGENDOU_PAGAMENTO"]')).toBeDisabled();
 });

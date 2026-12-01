@@ -213,8 +213,16 @@ it('a liderança corrige o resultado sem mudar o dia do ganho; o mesmo resultado
   const same = await h.post(`/api/meetings/${id}/outcome`, { version: 2, outcome: 'DONE' }, head);
   expect(same.status).toBe(409);
   expect(same.body.message).toBe('A reunião já está com esse resultado');
+  // NPAC-91 (3A): a correção para No-show também escolhe o próximo passo.
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
   expect(
-    (await h.post(`/api/meetings/${id}/outcome`, { version: 2, outcome: 'NO_SHOW' }, head)).status,
+    (
+      await h.post(
+        `/api/meetings/${id}/outcome`,
+        { version: 2, outcome: 'NO_SHOW', next: 'FOLLOW_UP', at: tomorrow },
+        head,
+      )
+    ).status,
   ).toBe(200);
   const [m] = await owner<
     { outcome: string; at: Date }[]

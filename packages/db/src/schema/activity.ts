@@ -70,7 +70,7 @@ export const leadTimeline = pgTable(
     index('lead_timeline_at_idx').on(t.at.desc().nullsFirst(), t.id),
     check(
       'timeline_kind_allowed',
-      sql`${t.kind} in ('lead.created','lead.updated','lead.moved','lead.reassigned','lead.deleted','lead.called','lead.contact_rescheduled','note.created','note.updated','task.created','task.updated','meeting.scheduled','meeting.rescheduled','meeting.canceled','meeting.outcome','meeting.confirmed','sale.registered','sale.pending','sale.reversed','payment.pending','payment.received','form.received')`,
+      sql`${t.kind} in ('lead.created','lead.updated','lead.moved','lead.reassigned','lead.deleted','lead.called','lead.contact_rescheduled','note.created','note.updated','task.created','task.updated','meeting.scheduled','meeting.rescheduled','meeting.canceled','meeting.outcome','meeting.no_show','meeting.confirmed','sale.registered','sale.pending','sale.reversed','payment.pending','payment.received','form.received')`,
     ),
     check(
       'timeline_fields_allowed',
