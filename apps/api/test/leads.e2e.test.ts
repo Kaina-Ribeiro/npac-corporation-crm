@@ -51,7 +51,8 @@ describe('leads', () => {
     await create(lead({ name: 'Pipeline alheio' }), murilo);
     const res = await h.get('/api/leads/pipeline', ale);
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(8);
+    // Sete etapas: a No-show saiu (NPAC-91).
+    expect(res.body).toHaveLength(7);
     expect(res.body.flatMap((c: { items: { id: string }[] }) => c.items.map((l) => l.id))).toEqual([
       id,
     ]);

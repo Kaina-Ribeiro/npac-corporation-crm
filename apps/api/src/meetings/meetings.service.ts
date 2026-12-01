@@ -21,6 +21,7 @@ import { DB } from '../common/db/db.module.js';
 import { exigirSdrDoLead } from '../common/sdr-filtro.js';
 import { recordActivity } from '../leads/activity.js';
 import { lockLead } from '../leads/lead-mutations.service.js';
+import { applyNoShowNext, checkNoShowNext, type NoShowNext } from '../leads/next-step.js';
 import { recordLoggedMeetingSaleMark } from '../leads/sale-mark.js';
 import { assertIncomeKnown } from '../leads/stage-fields.js';
 import { ReminderScheduler } from '../push/reminders.js';
@@ -41,6 +42,8 @@ type MeetingChange = {
   closerId?: string;
   outcome?: MeetingOutcome;
   cancel?: true;
+  /** NPAC-91: o próximo passo do No-show (SDR do lead e liderança). */
+  next?: NoShowNext;
 };
 
 /**
@@ -231,7 +234,7 @@ export class MeetingsService {
     const result = await withUser(this.db, u.id, async (tx) => {
       const [initial] = await tx.select().from(meetings).where(eq(meetings.id, id));
       if (!initial) throw new NotFoundException();
-      await lockLead(tx, initial.leadId);
+      const lead = await lockLead(tx, initial.leadId);
       const [old] = await tx.select().from(meetings).where(eq(meetings.id, id)).for('update');
       if (!old) throw new NotFoundException();
       if (old.version !== input.version) throw new ConflictException({ code: 'VERSION_CONFLICT' });
@@ -245,6 +248,10 @@ export class MeetingsService {
       // O mesmo resultado de novo mudaria só o dia do ganho (NPAC-82).
       if (old.outcome && input.outcome === old.outcome)
         throw new ConflictException('A reunião já está com esse resultado');
+      if (input.next && input.outcome !== 'NO_SHOW')
+        throw new BadRequestException('O próximo passo vale só para o No-show.');
+      // NPAC-91: no-show é resultado da reunião, não etapa; o lead segue pelo próximo passo.
+      if (input.outcome === 'NO_SHOW') checkNoShowNext(u, lead, input.next);
       if (input.scheduledAt) await assertNoMeetingAt(tx, old.leadId, input.scheduledAt, id);
       if (input.closerId) {
         if (!isLeader(u.role)) throw new ForbiddenException();
@@ -268,9 +275,11 @@ export class MeetingsService {
       if (input.cancel) patch.canceledAt = new Date();
       const kind = input.cancel
         ? 'meeting.canceled'
-        : input.outcome
-          ? 'meeting.outcome'
-          : 'meeting.rescheduled';
+        : input.outcome === 'NO_SHOW'
+          ? 'meeting.no_show'
+          : input.outcome
+            ? 'meeting.outcome'
+            : 'meeting.rescheduled';
       // Registra antes da alteração que pode revogar o próprio acesso ao lead.
       await recordActivity(
         tx,
@@ -282,6 +291,10 @@ export class MeetingsService {
       );
       if (input.cancel) await cancelMeeting(tx, id, old.version);
       else await tx.update(meetings).set(patch).where(eq(meetings.id, id));
+      if (input.outcome === 'NO_SHOW')
+        await applyNoShowNext(tx, u, lead, input.next, ({ at, closerId }) =>
+          scheduleMeeting(tx, u, { leadId: lead.id, closerId, scheduledAt: at, origin: 'FOLLOW' }),
+        );
       return { id, version: old.version + 1 };
     });
     // Depois do commit: remarcar recomeça as etapas; cancelar ou resultado desarma.

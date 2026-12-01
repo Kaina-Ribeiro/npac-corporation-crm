@@ -14,8 +14,9 @@ import type {
   MeetingDTO,
   Role,
 } from '@npac/shared';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { activityFields } from '@/lib/activity-text';
 import { confirmLeaveSale } from '@/lib/leave-sale';
 import { useReminderClock } from '@/lib/alerts';
@@ -37,12 +38,25 @@ import { StageFields } from './stage-fields';
 import { FinancePanel } from './finance-panel';
 import { TaskCompleteButton } from './task-complete-button';
 import { useCrmRefresh } from './shell/live-updates';
+import type { NoShowMeeting } from './no-show-dialog';
+
+/** NPAC-91: o próximo passo do No-show, baixado só quando abre. */
+const NoShowDialog = dynamic(() => import('./no-show-dialog').then((m) => m.NoShowDialog), {
+  ssr: false,
+});
 
 const date = (s: string) =>
   new Date(s).toLocaleString('pt-BR', {
     timeZone: 'America/Sao_Paulo',
     dateStyle: 'short',
     timeStyle: 'short',
+  });
+/** "01/12": dia da reunião realizada (NPAC-91). */
+const dayMonth = (s: string) =>
+  new Date(s).toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit',
+    month: '2-digit',
   });
 /** A reunião já começou: dá para registrar se aconteceu ou foi no-show. */
 const started = (at: string) => new Date(at).getTime() <= Date.now();
@@ -61,6 +75,7 @@ const EVENT_LABEL: Record<string, string> = {
   'meeting.rescheduled': 'Reunião remarcada',
   'meeting.canceled': 'Reunião cancelada',
   'meeting.outcome': 'Resultado da reunião registrado',
+  'meeting.no_show': 'No-show registrado',
   'meeting.confirmed': 'Confirmação enviada ao lead',
   'sale.registered': 'Venda registrada',
   'sale.pending': 'Venda a registrar (aviso ao closer)',
@@ -179,6 +194,31 @@ export function LeadDetail({
   const stage = catalog.stages.find((s) => s.key === lead.stageKey)?.label;
   // "Mover para" uma etapa que pede dados (NPAC-38) mostra os campos antes de salvar.
   const [moveTo, setMoveTo] = useState('');
+  // NPAC-91 (Igor, 01/12/2026, "1A"): No-show pede o próximo passo (o closer marca direto).
+  const [noShow, setNoShow] = useState<NoShowMeeting | null>(null);
+  // NPAC-91, "2B/2A": depois da Realizada, o "Mover para" abre; pode fechar e o lead fica no Agendado.
+  const [afterDone, setAfterDone] = useState(false);
+  const moveRef = useRef<HTMLSelectElement>(null);
+  function openMove() {
+    setAfterDone(true);
+    const select = moveRef.current;
+    if (!select) return;
+    select.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    select.focus({ preventScroll: true });
+    try {
+      select.showPicker();
+    } catch {
+      // Sem o gesto da pessoa (ou navegador sem `showPicker`), fica o foco e o aviso.
+    }
+  }
+  // Vindo da Realizada do Hoje (`?mover=1`): abre o "Mover para" e limpa o endereço.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('mover') !== '1') return;
+    url.searchParams.delete('mover');
+    window.history.replaceState(window.history.state, '', url);
+    openMove();
+  }, []);
   // Reunião que já aconteceu (NPAC-62, Igor 23/11/2026, "1A"): o SDR dono do lead ou a liderança
   // lança com o horário passado e ela entra realizada.
   const [alreadyDone, setAlreadyDone] = useState(false);
@@ -358,16 +398,37 @@ export function LeadDetail({
         </details>
       )}
       {/* O "Marcar venda" de Agendou Pagamento (NPAC-68) fica ao lado do formulário, no mesmo cartão. */}
-      <div className="glass-card flex flex-wrap items-end gap-3 p-4">
+      <div
+        className={`glass-card flex flex-wrap items-end gap-3 p-4 ${afterDone ? 'shadow-[0_0_0_1.5px_var(--gold-deep)]' : ''}`}
+      >
+        {(afterDone || lead.reuniaoRealizada) && (
+          // NPAC-91 (Igor, "2A"): depois da Realizada a pessoa escolhe a próxima etapa ou deixa no Agendado.
+          <div className="flex w-full flex-wrap items-center justify-between gap-2" role="status">
+            <p className="text-sm">
+              <span className="font-semibold">
+                Reunião realizada
+                {lead.reuniaoRealizada && ` em ${dayMonth(lead.reuniaoRealizada)}`}.
+              </span>{' '}
+              <span className="text-ink2">Para onde vai o lead agora?</span>
+            </p>
+            {afterDone && (
+              <button type="button" className={quietButton} onClick={() => setAfterDone(false)}>
+                Agora não
+              </button>
+            )}
+          </div>
+        )}
         <form onSubmit={move} className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
           <Field label="Mover para">
             <select
               id="move-stage"
+              ref={moveRef}
               className={control}
               value={moveTo || lead.stageKey}
               onChange={(e) => {
                 const target = e.target.value;
                 setError('');
+                setAfterDone(false);
                 // Sair da Venda a registrar cancela a venda feita do SDR: pede confirmação (NPAC-51).
                 if (!confirmLeaveSale(lead, target)) return;
                 if (target === lead.stageKey) setMoveTo('');
@@ -643,12 +704,26 @@ export function LeadDetail({
                             key={outcome}
                             className={quietButton}
                             disabled={busy}
-                            onClick={() =>
+                            onClick={() => {
+                              // NPAC-91: o SDR e a liderança escolhem o próximo passo do No-show.
+                              if (outcome === 'NO_SHOW' && papel !== 'CLOSER') {
+                                setNoShow({
+                                  id: m.id,
+                                  version: m.version,
+                                  leadId: lead.id,
+                                  leadName: lead.name,
+                                  scheduledAt: m.scheduledAt,
+                                  closerId: m.closerId,
+                                });
+                                return;
+                              }
                               void mutate(`/api/meetings/${m.id}/outcome`, 'POST', {
                                 version: m.version,
                                 outcome,
-                              })
-                            }
+                              }).then((ok) => {
+                                if (ok && outcome === 'DONE') openMove();
+                              });
+                            }}
                           >
                             {label}
                           </button>
@@ -867,6 +942,14 @@ export function LeadDetail({
             Confirmar exclusão
           </button>
         </details>
+      )}
+      {noShow && (
+        <NoShowDialog
+          meeting={noShow}
+          team={catalog.team}
+          onSaved={afterMove}
+          onClose={() => setNoShow(null)}
+        />
       )}
     </div>
   );

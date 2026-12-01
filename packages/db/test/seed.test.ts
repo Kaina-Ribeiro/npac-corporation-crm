@@ -59,19 +59,18 @@ describe('seed', () => {
   it('etapas na ordem da spec, posições 1..8', async () => {
     const rows = await owner<{ key: string; label: string; position: number }[]>`
       select key, label, position from pipeline_stages order by position`;
-    expect(rows.map((r) => r.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(rows.map((r) => r.position)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(rows.map((r) => r.key)).toEqual([
       'SONDAGEM',
       'AGENDADO_DIRETO',
       'EM_FOLLOW',
       'AGENDADO_FOLLOW',
       'AGENDOU_PAGAMENTO',
-      'NO_SHOW',
       'VENDA',
       'PERDIDO',
     ]);
     expect(rows[0]?.label).toBe('Criando Relacionamento');
-    expect(rows[6]?.label).toBe('Venda Fechada 🏆');
+    expect(rows[5]?.label).toBe('Venda Fechada 🏆');
   });
 
   it('papéis e flags pelo dado, não pelo nome', async () => {

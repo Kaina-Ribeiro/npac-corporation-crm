@@ -20,20 +20,13 @@ import { can, MEETING_ORIGIN_BY_STAGE, papelNoLead, type AuthUser } from '@npac/
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { DB } from '../common/db/db.module.js';
 import { exigirSdrDoLead } from '../common/sdr-filtro.js';
-import { cancelMeeting } from '../meetings/cancel.js';
 import { scheduleMeeting } from '../meetings/meetings.service.js';
 import { ReminderScheduler } from '../push/reminders.js';
 import { recordActivity } from './activity.js';
-import { lockLead, sameValue } from './lead-mutations.service.js';
+import { lockLead } from './lead-mutations.service.js';
 import type { RequestMeta } from './leads.service.js';
-import {
-  assertIncomeStage,
-  hasOpenMeeting,
-  resolveStageFields,
-  timelineField,
-  type StageFieldsInput,
-  type StageState,
-} from './stage-fields.js';
+import { callTargetKey, cancelOpenMeetings, FICA_NA_ETAPA, stagePatch } from './next-step.js';
+import { assertIncomeStage, hasOpenMeeting } from './stage-fields.js';
 
 /**
  * Próximo passo ao concluir a tarefa (NPAC-67, Igor 23/11/2026): Agendou reunião, Novo follow-up
@@ -74,19 +67,10 @@ export type TaskCompletion = TaskCompletionBase &
       }
   );
 
-/**
- * "Novo follow-up" leva o lead para Em follow-up (NPAC-86, Igor 30/11/2026, "9A") e "Ligar para a pessoa"
- * para a etapa que a liderança marcou (NPAC-87, a "Ligações"; "13A"). Ficam onde estão: quem tem pagamento
- * combinado ou venda (sair apagaria um ou outro; só a data muda) e quem tem reunião marcada ("a ligação é
- * antes de agendar", Igor). Sem etapa marcada, "Ligar para a pessoa" só muda a data, como antes.
- */
-const FICA_NA_ETAPA = new Set(['AGENDOU_PAGAMENTO', 'VENDA']);
-
 /** "Agendou reunião" leva o lead para o Agendado, como o Pipeline; nas outras etapas ele fica. */
 const AGENDADO_DE: Partial<Record<string, string>> = {
   SONDAGEM: 'AGENDADO_DIRETO',
   EM_FOLLOW: 'AGENDADO_FOLLOW',
-  NO_SHOW: 'AGENDADO_FOLLOW',
 };
 
 /**
@@ -273,75 +257,4 @@ export class TaskCompleteService {
         message: 'O lead já tem reunião marcada nesse horário. Escolha a reunião marcada.',
       });
   }
-}
-
-/**
- * Troca de etapa do Concluir tarefa com as regras do "Mover para": renda, dados da etapa (os de fora
- * dela são apagados, como o motivo do Sem Perfil e o pagamento combinado) e o produto da venda a
- * registrar. Devolve o que gravar no lead e os campos para a timeline (só nomes).
- */
-async function stagePatch(
-  tx: Tx,
-  u: AuthUser,
-  lead: typeof leads.$inferSelect,
-  from: string,
-  target: string,
-  input: StageFieldsInput,
-  reasonOptional = false,
-) {
-  await assertIncomeStage(tx, lead.incomeBand, target);
-  const [to] = await tx
-    .select({ id: pipelineStages.id })
-    .from(pipelineStages)
-    .where(eq(pipelineStages.key, target));
-  const stage = await resolveStageFields(tx, {
-    leadId: lead.id,
-    target,
-    changed: true,
-    input,
-    old: lead as StageState,
-    papel: papelNoLead(u, lead),
-    closerId: lead.closerId,
-    leavingPayment: from === 'AGENDOU_PAGAMENTO',
-    reasonOptional,
-  });
-  const patch: Partial<typeof leads.$inferInsert> = { stageId: to!.id };
-  const fields = ['stageKey'];
-  for (const [key, value] of Object.entries(stage.values) as [keyof StageState, unknown][]) {
-    if (sameValue(value, lead[key])) continue;
-    Object.assign(patch, { [key]: value });
-    if (!fields.includes(timelineField(key))) fields.push(timelineField(key));
-  }
-  if (lead.soldProductId) patch.soldProductId = null;
-  return { patch, fields };
-}
-
-/** Cancela as reuniões futuras e sem resultado do lead, como o "Cancelar reunião" (NPAC-85, "7A"). */
-async function cancelOpenMeetings(tx: Tx, u: AuthUser, leadId: string, meta: RequestMeta) {
-  const open = await tx
-    .select({ id: meetings.id, version: meetings.version })
-    .from(meetings)
-    .where(
-      and(
-        eq(meetings.leadId, leadId),
-        isNull(meetings.canceledAt),
-        isNull(meetings.outcome),
-        gt(meetings.scheduledAt, new Date()),
-      ),
-    )
-    .for('update');
-  for (const m of open) {
-    await recordActivity(tx, u, leadId, 'meeting.canceled', ['canceledAt'], m.id, meta);
-    await cancelMeeting(tx, m.id, m.version);
-  }
-  return open.length;
-}
-
-/** A etapa que a liderança marcou para o "Ligar para a pessoa" (NPAC-87), se houver. */
-async function callTargetKey(tx: Tx) {
-  const [s] = await tx
-    .select({ key: pipelineStages.key })
-    .from(pipelineStages)
-    .where(eq(pipelineStages.callTarget, true));
-  return s?.key ?? null;
 }

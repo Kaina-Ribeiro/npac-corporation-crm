@@ -19,6 +19,7 @@ const VERB: Record<string, string> = {
   'meeting.rescheduled': 'remarcou a reunião de',
   'meeting.canceled': 'cancelou a reunião de',
   'meeting.outcome': 'registrou o resultado da reunião de',
+  'meeting.no_show': 'marcou no-show na reunião de',
   'meeting.confirmed': 'mandou a confirmação da reunião de',
   'sale.registered': 'registrou a venda de',
   'sale.pending': 'pediu o registro da venda de',

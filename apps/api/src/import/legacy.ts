@@ -100,7 +100,8 @@ const STAGES: [RegExp, StageKey][] = [
   [/^agendado follow|^follow agendado/, 'AGENDADO_FOLLOW'],
   [/^(em )?follow( up)?$/, 'EM_FOLLOW'],
   [/pagamento/, 'AGENDOU_PAGAMENTO'],
-  [/no ?show|faltou/, 'NO_SHOW'],
+  // NPAC-91: no-show é resultado da reunião; o lead que faltou fica em follow-up.
+  [/no ?show|faltou/, 'EM_FOLLOW'],
   [/^(venda|vendido|fechado|ganho)/, 'VENDA'],
   [/^(perdido|perda|descartado)/, 'PERDIDO'],
   [/^sondagem|^novo|^prospec/, 'SONDAGEM'],
