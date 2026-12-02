@@ -605,6 +605,7 @@
   gap: 14px;
 }
 .pc-closer {
+  container: pc-closer / inline-size;
   padding: 20px;
   border-radius: 18px;
   background: var(--pc-tile);
@@ -657,7 +658,8 @@
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.pc-nums span {
+/* Só o rótulo: o zero também é um <span> e fica do tamanho dos outros números. */
+.pc-nums div > span:last-child {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -665,11 +667,18 @@
   font-weight: 500;
   color: var(--ink2);
   letter-spacing: 0;
+  white-space: nowrap;
 }
 .pc-nums .pc-ponto {
   width: 8px;
   height: 8px;
   border-radius: 2.5px;
+}
+/* Com três ou mais closers lado a lado, seis colunas não cabem no cartão. */
+@container pc-closer (max-width: 479px) {
+  .pc-nums {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .pc-taxas2 {
   display: grid;

@@ -35,6 +35,12 @@ test.beforeAll(async () => {
   await owner`
     insert into meetings (lead_id, closer_id, scheduled_at, origin, outcome, outcome_at, created_by)
     select ${l!.id}, u.id, ${quando}, 'DIRETO', 'DONE', ${quando}, u.id from "user" u where u.username = 'sonia'`;
+  // Mais dois closers: com três cartões lado a lado (1440) cada um fica estreito.
+  await owner`
+    insert into meetings (lead_id, closer_id, scheduled_at, origin, outcome, outcome_at, created_by)
+    select ${l!.id}, u.id, ${quando}::timestamptz + case u.username when 'ana' then interval '1 hour' else interval '2 hours' end,
+      'DIRETO', 'NO_SHOW', ${quando}, u.id
+    from "user" u where u.username in ('ana', 'ronaldo')`;
 });
 test.afterAll(async () => {
   await owner`delete from meetings where lead_id in (select id from leads where name = ${`Lead ${tag}`})`;
@@ -85,6 +91,20 @@ async function conferirPainel(page: Page, largura: number, altura: number) {
       .map((s) => s.className),
   );
   expect(fora).toEqual([]);
+  // Por closer: nenhum rótulo invade a coluna do lado, e o zero tem o tamanho dos outros números
+  // (senão os rótulos da mesma linha ficam em alturas diferentes).
+  const closers = page.locator('.pc-closer');
+  expect(await closers.count()).toBeGreaterThanOrEqual(3);
+  const nums = await page.locator('.pc-nums > div').evaluateAll((els) =>
+    els.map((el) => ({
+      rotulo: el.lastElementChild!.textContent,
+      sobra: el.scrollWidth - el.clientWidth,
+      zeroMenor:
+        el.childElementCount > 1 &&
+        getComputedStyle(el.firstElementChild!).fontSize !== getComputedStyle(el).fontSize,
+    })),
+  );
+  expect(nums.filter((n) => n.sobra > 0 || n.zeroMenor)).toEqual([]);
   // A tabela Por SDR (12 colunas) cabe no cartão dela, sem rolar por dentro; quando as linhas viram
   // cartões, cada um ocupa a largura toda (sem sobrar espaço à esquerda).
   const sdrs = page.locator('.pc-sdrs');
