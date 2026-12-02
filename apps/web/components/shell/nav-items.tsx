@@ -3,7 +3,10 @@ export type NavItem = {
   label: string;
   ready: boolean;
   icon: React.ReactNode;
-  /** Prefixo que deixa o item ativo, quando difere do href (ex.: todas as telas do módulo). */
+  /**
+   * Prefixo que deixa o item ativo, quando difere do href (ex.: todas as telas do módulo). Com `$` no
+   * fim, só o próprio endereço (Relatórios para a liderança, que tem o Painel comercial embaixo).
+   */
   match?: string;
   /** Título de grupo mostrado na sidebar antes do primeiro item da seção. */
   section?: 'Em breve' | 'Admin';

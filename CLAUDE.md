@@ -123,7 +123,11 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   e 2 (tela) prontas**): as contas da planilha "CONTROLE COMERCIAL" do gestor, calculadas das reuniões do CRM.
   **Tela** (Parte 2, 02/12/2026, opção D do protótipo `docs/prototipos/npac-97/prototipo.html?v=D`, Gabriel "mistura da
   A com a B"): `/relatorios/painel` (`app/(app)/(comercial)/relatorios/painel/page.tsx`, servidor; fora da liderança
-  `notFound()`), link "Painel comercial" no topo de Relatórios e no Ctrl+K (`paletteItems`) só com `head`. Seletor de mês
+  `notFound()`), **item próprio da sidebar** "Painel comercial" logo abaixo de Relatórios (Gabriel 02/12/2026; o botão
+  no topo de Relatórios saiu), só com `head`: `PAINEL_ITEM`/`comPainel` em `shell/nav-menu.tsx` (só servidor), que também
+  dá a Relatórios `match: '/relatorios$'` (o `NavLink` testa `^<match>(/|$)`: com `$` no fim, aceso só em `/relatorios`,
+  não em `/relatorios/painel`; sem campo novo porque o JS de `/leads` está no teto); o Ctrl+K vem do
+  `navItems`; no celular fica na tela Mais (`mais/page.tsx`), a barra de baixo não muda. Seletor de mês
   `components/painel-mes.tsx` (único cliente: `router.push('?mes=AAAA-MM')`; a lista vai do mês atual até o `first` de
   `GET /reports/months`; `?mes=` fora dela abre o mês atual). Blocos em `components/painel-comercial.tsx` (servidor):
   Resumo do mês num painel escuro nos dois temas (anéis de % Conversão e % No Show, marcadas e feitas grandes, barra das

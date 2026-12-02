@@ -58,6 +58,25 @@ const CONFIGURACOES = item(
   'Admin',
 );
 
+/**
+ * Painel comercial (NPAC-97): item próprio da liderança, logo abaixo de Relatórios (Gabriel, 02/12/2026).
+ * O endereço fica embaixo de /relatorios; por isso Relatórios ganha `match: '/relatorios$'` (acende só
+ * em /relatorios) quando o Painel aparece. Sem campo novo no NavLink: o JS de /leads está no teto.
+ */
+export const PAINEL_ITEM: NavItem = {
+  href: '/relatorios/painel',
+  label: 'Painel comercial',
+  ready: true,
+  icon: icone('M3 15a9 9 0 0 1 18 0M12 15l4.5-4.5M7 19h10'),
+};
+
+/** Relatórios (só o próprio endereço) seguido do Painel comercial, para a liderança. */
+export function comPainel(itens: NavItem[]): NavItem[] {
+  return itens.flatMap((i) =>
+    i.href === '/relatorios' ? [{ ...i, match: '/relatorios$' }, PAINEL_ITEM] : [i],
+  );
+}
+
 type Opcoes = {
   head: boolean;
   mentoria: boolean;
@@ -90,7 +109,7 @@ export function navItems(opts: Opcoes): NavItem[] {
       ];
   if (opts.commercial === false) return opts.mentoria ? abas : [];
   return [
-    ...SIDEBAR_ITEMS,
+    ...(opts.head ? comPainel(SIDEBAR_ITEMS) : SIDEBAR_ITEMS),
     ...(opts.mentoria ? [{ ...ACOMPANHAMENTO_ITEM, children: abas }] : []),
     ...(opts.head ? [ADMIN_ITEM] : []),
   ];
@@ -116,16 +135,6 @@ export function paletteItems(opts: Opcoes): PaletteItem[] {
           ? [modulo(n)]
           : [{ href: n.href, label: n.label, icon: n.icon }],
     ),
-    // Painel comercial (NPAC-97): dentro de Relatórios, só a liderança (Head e Diretoria).
-    ...(opts.head && opts.commercial !== false
-      ? [
-          {
-            href: '/relatorios/painel',
-            label: 'Painel comercial',
-            icon: SIDEBAR_ITEMS.find((n) => n.href === '/relatorios')?.icon,
-          },
-        ]
-      : []),
     // Meu perfil (NPAC-53): para todos os cargos, fora do menu (fica no rodapé da sidebar).
     { href: '/conta/perfil', label: 'Meu perfil', icon: PERFIL_ICON },
   ];
