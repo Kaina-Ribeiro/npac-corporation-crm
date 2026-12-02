@@ -158,8 +158,8 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   (`SdrMes`: as contagens, Feitas P0/P1/P2 pelo perfil atual, `aPagarCents`, `rendaExtraCents`); entra quem teve reunião
   ou renda extra no mês ou no anterior. **Não há conta paralela de pagamento**: o "A pagar" vem de `valorReunioesPorSdr`
   (`reports.service.ts`: os mesmos `baseCtes`/`calls` e a expressão `valorReunioes` do `metricsSql`, que o Dashboard, os
-  Relatórios e o Excel do NPAC-95 usam) e a renda extra de `sdrSaleBonus(…).bySdr` (sem boleto). Mudou quem recebe
-  (NPAC-98: o closer dono do próprio lead deixa de receber), mude em `calls`/`valorReunioes` e o painel segue; o teste de
+  Relatórios e o Excel do NPAC-95 usam) e a renda extra de `sdrSaleBonus(…).bySdr` (sem boleto nem venda do
+  próprio lead, NPAC-98). Mudou quem recebe ou quanto, mude em `meetingValue`/`calls` e o painel segue; o teste de
   consistência compara com `/reports/search` por SDR. 2A: nenhuma origem sai do pagamento. Contas puras em `sh/painel.ts`:
   `somarSdrs` (linha Total), `custoPorVenda` = (a pagar + renda extra) ÷ ganhos (7B; `null` sem ganho), `participacao` =
   ganhos ÷ ganhos de todos os SDRs, `brl` ("-" para `null`). Tela: os rótulos da planilha, o mês anterior embaixo de cada
@@ -507,7 +507,9 @@ faturamento por closer só para a liderança; desconto = `catalog_price_cents �
 dos leads recebidos no período até hoje. Excel (cores, R$, %, A4) em `api/finance/sdr-report-xlsx.ts` (`exceljs`). Na
 tela, "Exportar relatório do SDR/da equipe/meu relatório (Excel)" (`components/reports.tsx`); o só SDR não tem mais o CSV
 do período. Testes `api/test/relatorio-sdr.e2e.test.ts` (confere com `/reports/search` e a soma da conferência).
-Na conferência, a venda no boleto sai como "Venda no boleto: não gera renda extra", sem contar (NPAC-96).
+Na conferência, a venda no boleto sai como "Venda no boleto: não gera renda extra", sem contar (NPAC-96); a reunião e a
+venda em que o SDR foi o closer, como "O SDR foi o closer do próprio lead: não recebe" (NPAC-98; em "Ganhos do período" a
+quantidade é só a das que pagam).
 
 Next 16 tem APIs incompatíveis: em dúvida, `web/node_modules/next/dist/docs/`. Valor exportado de
 módulo `'use client'` não é legível em server component: constantes compartilhadas ficam em arquivo
@@ -628,11 +630,15 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   (`common/sdr-filtro.ts`, 403 "Neste lead você é o closer…") na ação rápida, marcar venda, concluir tarefa com o
   próximo passo, `POST /meetings` e `/meetings/done`; `resolveStageFields` recebe `papel`. Hoje e Pipeline marcam
   `comoCloser` nos itens dos outros SDRs (só para quem faz as duas). Dashboard e Relatórios: a tela do closer + a
-  renda extra dele e `asSdr` (reuniões realizadas e valor só dos leads de que é dono; 2A: ganha mesmo sendo ele o
-  closer). **Renda extra da venda** (Igor 01/12/2026, "A": ganha sempre que vende um lead dele): a venda registrada
-  (`POST /finance/deals`) com o closer = dono do lead que faz as duas (`sdrECloser`; liderança e só Closer não) grava a
-  marcação sem "Marcar venda" (`recordOwnLeadSaleMark` em `api/leads/sale-mark.ts`: produto da venda, reunião
-  realizada mais recente ou nula, data do registro; com marcação ativa, nada). Ficha: `papel` decide cada botão. A
+  renda extra dele e `asSdr` (reuniões realizadas e valor só dos leads de que é dono). **Do próprio lead não ganha**
+  (NPAC-98, Igor 02/12/2026, "1B", "1C, 2B"; muda o "2A" de 30/11 e o "A" de 01/12; vale para qualquer dono, sem data de
+  corte): reunião realizada com `meetings.closer_id = leads.sdr_id` conta como feita e vale R$ 0 (`proprioLead` dentro do
+  `meetingValue` de `reports.service.ts`, a conta única do Dashboard, Relatórios, Excel e Painel); venda em que o SDR é o
+  closer não dá renda extra (0103: `sdr_sale_marks.closer_id` = o closer da venda registrada ou, a registrar, o do lead,
+  sem ele o da reunião; só os gatilhos gravam; igual a `sdr_id`, `bonus_cents` = 0 e fora do `sdrSaleBonus`). A marcação
+  segue ativa (a venda conta) e o valor do catálogo fica em `catalog_bonus_cents`; registrada por outro closer, a renda
+  volta. A venda registrada direto não cria mais marcação (saiu o `recordOwnLeadSaleMark`). Testes:
+  `db/test/closer-proprio-lead.test.ts` e os blocos NPAC-98 de `sdr-e-closer`, `relatorio-sdr` e `painel`. Ficha: `papel` decide cada botão. A
   novidade abre `/admin?aba=usuarios` (`abaDaUrl` em `lib/admin-tabs.ts`: a aba do link vence a lembrada e vira a
   lembrada). Testes: `shared/test/permissions.test.ts`, `cargos.test.ts`,
   `db/test/sdr-e-closer.test.ts`, `api/test/sdr-e-closer.e2e.test.ts`, `e2e/sdr-e-closer.spec.ts`.
@@ -936,7 +942,7 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   SDR (Vendas), mas a renda extra vale R$ 0; Pix, Cartão e Parcial ganham normal (2A); o boleto pago depois segue sem renda
   (3A). Registrada a venda, vale a forma do closer (1C). Tudo no banco (0102): `sdr_sale_marks.catalog_bonus_cents` = valor
   do catálogo do dia, `method` = forma, e `bonus_cents` = a renda que vale, gravada pelo gatilho `sdr_sale_marks_bonus`
-  (com venda ativa do lead, a forma dela; boleto = 0); `deals_sdr_sale_marks_method` passa a forma do registro às marcações
+  (com venda ativa do lead, a forma dela; boleto = 0; a 0103 acrescentou o closer do próprio lead = 0, NPAC-98); `deals_sdr_sale_marks_method` passa a forma do registro às marcações
   ativas. Quem lê a renda soma `bonus_cents`; o balão "Valor a receber por venda feita" (`sdrSaleBonus`) deixa o boleto de
   fora (valor, contagem e produtos). A 0102 deu às marcações ativas a forma da venda já registrada: as do boleto ficaram
   com R$ 0 (4A). Testes: `db/test/boleto-sem-renda-extra.test.ts`, bloco NPAC-96 de `api/test/venda-do-sdr.e2e.test.ts`,

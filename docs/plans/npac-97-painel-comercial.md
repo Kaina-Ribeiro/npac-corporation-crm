@@ -210,8 +210,8 @@ Linhas por `leads.sdr_id` com as mesmas contas, mais: Feitas P0/P1/P2 (perfil **
   nome. Cada SDR traz `atual` e `anterior` (`SdrMes`); a linha Total e as contas saem de `sh/painel.ts` (`somarSdrs`,
   `custoPorVenda`, `participacao`, `brl`).
 - **A pagar** = `valorReunioesPorSdr` (`reports.service.ts`), que agrupa pelo SDR os mesmos `baseCtes`/`calls` e a mesma
-  expressão `valorReunioes` do `metricsSql` (Dashboard, Relatórios e Excel do NPAC-95). Quando o NPAC-98 mudar quem
-  recebe (em `calls` ou em `valorReunioes`), o painel muda junto; o teste de consistência avisa se divergir.
+  expressão `valorReunioes` do `metricsSql` (Dashboard, Relatórios e Excel do NPAC-95). O NPAC-98 mudou quem
+  recebe (`meetingValue`: o closer dono do próprio lead recebe R$ 0) e o painel mudou junto; o teste de consistência avisa se divergir.
   **Renda extra** = `sdrSaleBonus(..., team: true).bySdr` (sem o boleto, NPAC-96), pela data da marcação.
 - A renda extra inclui a da venda direta (NPAC-65), que não tem reunião: entra no custo por venda do SDR, mas o ganho dela
   não entra no divisor (venda direta fica fora do painel, decisão (d)).
