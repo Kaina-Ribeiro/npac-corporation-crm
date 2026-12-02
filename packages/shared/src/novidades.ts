@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-101-aviso-troca-de-etapa',
+    data: '2026-12-02',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'bell',
+    titulo: 'Aviso quando o closer muda a etapa do seu lead',
+    texto:
+      'Quando o closer muda a etapa de um lead seu, você recebe o aviso no sino, no celular e no Telegram, como já acontece com as notas e o resultado da reunião.',
+    onde: 'Sino de avisos',
+  },
+  {
     id: 'npac-98-no-show-dia-da-reuniao',
     data: '2026-12-02',
     para: ['comercial'],
