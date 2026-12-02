@@ -119,8 +119,20 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   da busca e do cookie em `lib/report-presets.ts` (`periodFilters`, `periodPrefs`). Mês escolhido: borda dourada, atalhos
   sem marca e os balões pretos sem o "Hoje" no fim da linha (`ateHoje`). Testes: `shared/test/dashboard-mes.test.ts`,
   `api/test/dashboard-mes.e2e.test.ts`, `e2e/dashboard-mes.spec.ts`, `e2e/mobile-layout-dashboard-mes.spec.ts`.
-- **Painel comercial** (NPAC-97, 01/12/2026; plano `docs/plans/npac-97-painel-comercial.md`, 5 partes; **Parte 1 pronta:
-  dados, ainda sem tela**): as contas da planilha "CONTROLE COMERCIAL" do gestor, calculadas das reuniões do CRM.
+- **Painel comercial** (NPAC-97, 01/12/2026; plano `docs/plans/npac-97-painel-comercial.md`, 5 partes; **Partes 1 (dados)
+  e 2 (tela) prontas**): as contas da planilha "CONTROLE COMERCIAL" do gestor, calculadas das reuniões do CRM.
+  **Tela** (Parte 2, 02/12/2026, opção D do protótipo `docs/prototipos/npac-97/prototipo.html?v=D`, Gabriel "mistura da
+  A com a B"): `/relatorios/painel` (`app/(app)/(comercial)/relatorios/painel/page.tsx`, servidor; fora da liderança
+  `notFound()`), link "Painel comercial" no topo de Relatórios e no Ctrl+K (`paletteItems`) só com `head`. Seletor de mês
+  `components/painel-mes.tsx` (único cliente: `router.push('?mes=AAAA-MM')`; a lista vai do mês atual até o `first` de
+  `GET /reports/months`; `?mes=` fora dela abre o mês atual). Blocos em `components/painel-comercial.tsx` (servidor):
+  Resumo do mês num painel escuro nos dois temas (anéis de % Conversão e % No Show, marcadas e feitas grandes, barra das
+  marcadas, as 5 células com "Mês anterior" e a variação), um cartão por closer, "Por SDR" e "Meta e ritmo do mês" como
+  lugar reservado "Em breve" (Partes 3 e 4), Por origem (barras marcadas/feitas/ganhos) com a Conferência ao lado,
+  Conversão por perfil em ladrilhos. CSS **só da rota** em `relatorios/painel/painel.css` (classes `.pc-*`, tokens
+  `--pc-*` em `.pc-pagina`), quebras por container query da página (899 px: uma coluna e linhas em cartão; 520 px:
+  celular). e2e `painel-comercial.spec.ts`, `mobile-layout-painel.spec.ts`; capturas
+  `CAPTURAS=<pasta> … e2e/capturas-painel.spec.ts`.
   `POST /reports/painel` `{ month?: 'AAAA-MM' }` (`@Can('report:all')`: só Head e Diretoria; SDR e closer 403; sem mês = o
   atual; mês futuro 400 "Escolha um mês que já passou"; auditoria `report.painel` sem dados) devolve o `PainelDTO`: `resumo`
   (`atual` × `anterior`), `porCloser`, `porOrigem`, `porPerfil` (P0, P1, P2, DESCOBRINDO, sempre as quatro) e `conferencia`.
