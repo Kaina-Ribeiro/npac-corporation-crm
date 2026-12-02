@@ -48,7 +48,7 @@ export class NotificationsService {
         order by m.scheduled_at limit 20`);
       const [chat] = await tx.execute<{ n: number }>(sql`
         select count(*)::int as n from chat_messages m
-        where m.author_id <> ${u.id} and m.id > coalesce((select r.last_read_id from chat_reads r
+        where m.author_id <> ${u.id} and m.deleted_at is null and m.id > coalesce((select r.last_read_id from chat_reads r
           where r.channel_id = m.channel_id and r.user_id = ${u.id}), 0)`);
       return {
         chatUnread: chat!.n,

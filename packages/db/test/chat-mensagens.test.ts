@@ -35,9 +35,10 @@ async function mensagem(canal: string, autor: string, horas = 0, body = 'oi', le
   return m!.id;
 }
 const editar = (quem: string, id: string, corpo: string, leadId: string | null = null) =>
-  como<{ rev: string }>(quem, sql`select chat_editar(${id}, ${corpo}, ${leadId}::uuid) as rev`).then(
-    (r) => Number(r[0]!.rev),
-  );
+  como<{ rev: string }>(
+    quem,
+    sql`select chat_editar(${id}, ${corpo}, ${leadId}::uuid) as rev`,
+  ).then((r) => Number(r[0]!.rev));
 const apagar = (quem: string, id: string) =>
   como<{ rev: string }>(quem, sql`select chat_apagar(${id}) as rev`).then((r) => Number(r[0]!.rev));
 const linha = async (id: string) => {
@@ -143,9 +144,9 @@ describe('editar', () => {
 
   it('lead que não existe ou foi excluído é recusado; o que já estava na mensagem continua valendo', async () => {
     const id = await mensagem(geral, 'u-ale', 0, 'oi', lead);
-    expect(
-      await erro(editar('u-ale', id, 'oi', '00000000-0000-4000-8000-000000000000')),
-    ).toMatch(/^22023 /);
+    expect(await erro(editar('u-ale', id, 'oi', '00000000-0000-4000-8000-000000000000'))).toMatch(
+      /^22023 /,
+    );
     await owner`update leads set deleted_at = now() where id = ${lead}`;
     try {
       await editar('u-ale', id, 'texto novo', lead);
@@ -195,8 +196,7 @@ describe('apagar', () => {
 
   it('o resto da equipe não apaga a mensagem dos outros', async () => {
     const id = await mensagem(geral, 'u-ale');
-    for (const u of ['u-murilo', 'u-old'])
-      expect(await erro(apagar(u, id)), u).toMatch(NAO_ACHOU);
+    for (const u of ['u-murilo', 'u-old']) expect(await erro(apagar(u, id)), u).toMatch(NAO_ACHOU);
   });
 
   it('na conversa privada só quem escreveu: nem a outra pessoa, nem a liderança', async () => {
@@ -286,7 +286,10 @@ describe('LGPD', () => {
     await editar('u-ale', editada, 'ligar amanhã para a Maria', lead);
     await apagar('u-ale', apagada);
     await owner`update leads set deleted_at = now() where id = ${lead}`;
-    const [r] = await como<{ ok: boolean }>('u-ana', sql`select lgpd_anonymize_lead(${lead}::uuid) as ok`);
+    const [r] = await como<{ ok: boolean }>(
+      'u-ana',
+      sql`select lgpd_anonymize_lead(${lead}::uuid) as ok`,
+    );
     expect(r!.ok).toBe(true);
     for (const id of [viva, editada])
       expect((await linha(id)).body).toBe('[mensagem removida a pedido do titular]');
