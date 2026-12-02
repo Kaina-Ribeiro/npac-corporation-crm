@@ -49,7 +49,8 @@ pnpm 12 + Turborepo, Node ≥22, Postgres 16 no Docker. Prefixos: `api/` = `apps
 sourceOther? }`; refaz a leitura na transação com os locks do cadastro, pula quem já existe, grava em Criando
   Relacionamento com o próximo contato às 23:59 de hoje para cair no Hoje, auditoria `lead.import` só com contagens),
   `POST /leads/import/planilha` (.xlsx em base64 → texto, `lead-import-planilha.ts`) e `GET /leads/import/modelo`
-  (modelo com a renda em lista); corpo até 6 MB (`app.setup.ts`). O histórico grava `lead.imported` (0101), que **não
+  ("Baixar planilha de exemplo": aba "Leads" para preencher, com a renda em lista, e aba "Exemplo" com três pessoas
+  inventadas; a importação só lê a 1ª aba); corpo até 6 MB (`app.setup.ts`). O histórico grava `lead.imported` (0101), que **não
   gera aviso** (o `notify_from_timeline` só avisa os tipos da lista dele): importar 500 leads não vira 500 pushes
 - **Resto da API:** reuniões `api/meetings/*` (`cancel.ts` = SQL restrito) · vendas/parcelas/estorno
   `api/finance/finance.service.ts` · relatórios/dashboard/CSV/feed `api/finance/reports.service.ts` ·
