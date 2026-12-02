@@ -257,6 +257,8 @@ atual 1,4, projeção 41, "Atrasado".
 **Como ficou:**
 - O bloco fica no lugar reservado do desenho aprovado (ao lado de Conversão por perfil): o arco dourado com a "% da meta",
   o campo da meta, os outros números na ordem da planilha e a Situação embaixo, vermelha só em "Atrasado".
+- O bloco da meta é mais alto que os ladrilhos de perfil numa linha só; por isso, no computador (página ≥ 900 px), a
+  Conversão por perfil passou a 2 por linha. Números e rótulos dela não mudaram.
 - A `version` 0 no `PUT` quer dizer "ainda sem meta". No 409 a tela mantém o número da outra pessoa e avisa com a frase que
   o Acompanhamento já usa ("Outra pessoa mudou este campo; o valor dela foi mantido.").
 - Meta de mês fechado pode ser digitada e corrigida; de mês futuro não, porque o seletor não oferece (400, como a leitura).

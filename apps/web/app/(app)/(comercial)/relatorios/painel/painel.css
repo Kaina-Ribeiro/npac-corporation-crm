@@ -896,13 +896,7 @@
 }
 
 /* ── Conversão por perfil: um ladrilho por perfil ── */
-/* Os ladrilhos vão até o fim do cartão, que tem a altura do vizinho (Meta e ritmo do mês). */
-.pc-cartao-perfil {
-  display: flex;
-  flex-direction: column;
-}
 .pc-perfis {
-  flex: 1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
@@ -939,7 +933,7 @@
   gap: 3px 8px;
   font-size: 13px;
   padding-top: 8px;
-  margin-top: auto;
+  margin-top: 4px;
   border-top: 1px solid var(--line);
 }
 .pc-perfil dt {
@@ -963,6 +957,45 @@
   width: var(--w, 0%);
   background: var(--pc-perdas);
   border-radius: 3px;
+}
+
+/* Ao lado da Meta e ritmo do mês (mais alta), os perfis ficam dois a dois, com as contas à direita. */
+@container pc (min-width: 900px) {
+  .pc-cartao-perfil {
+    display: flex;
+    flex-direction: column;
+  }
+  .pc-perfis {
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pc-perfil {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    gap: 2px 16px;
+  }
+  .pc-perfil .tier {
+    justify-self: start;
+  }
+  .pc-perfil-v {
+    font-size: 36px;
+    margin-top: 14px;
+  }
+  .pc-perfil dl {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-content: center;
+    gap: 6px 8px;
+    margin: 0;
+    padding: 0 0 0 16px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .pc-parte {
+    grid-column: 1 / -1;
+    margin-top: 12px;
+  }
 }
 
 /* ── Página até 899 px: tudo em uma coluna, linhas viram cartões ── */

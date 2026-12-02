@@ -133,7 +133,7 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   Resumo do mês num painel escuro nos dois temas (anéis de % Conversão e % No Show, marcadas e feitas grandes, barra das
   marcadas, as 5 células com "Mês anterior" e a variação), um cartão por closer, a tabela **Por SDR** (Parte 3, abaixo),
   **Meta e ritmo do mês** (Parte 4, abaixo), Por origem (barras marcadas/feitas/ganhos) com a Conferência ao lado,
-  Conversão por perfil em ladrilhos. CSS **só da rota** em `relatorios/painel/painel.css` (classes `.pc-*`, tokens
+  Conversão por perfil em ladrilhos (2 por linha com a página ≥ 900 px, para acompanhar a altura da Meta). CSS **só da rota** em `relatorios/painel/painel.css` (classes `.pc-*`, tokens
   `--pc-*` em `.pc-pagina`), quebras por container query da página (899 px: uma coluna e linhas em cartão; 520 px:
   celular). e2e `painel-comercial.spec.ts`, `mobile-layout-painel.spec.ts`; capturas
   `CAPTURAS=<pasta> … e2e/capturas-painel.spec.ts`.
