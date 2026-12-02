@@ -57,6 +57,13 @@ import {
   type LeadSearch,
 } from './leads.repository.js';
 
+/** NPAC-96: Venda Fechada sem a venda agora pede a forma de pagamento. */
+const methodRequired = () =>
+  new ConflictException({
+    code: 'METHOD_REQUIRED',
+    message: 'Para cadastrar em Venda Fechada, escolha a forma de pagamento.',
+  });
+
 export interface RequestMeta {
   ip?: string;
   userAgent?: string;
@@ -431,12 +438,13 @@ export class LeadsService {
     if (input.directSale) {
       if (input.meeting)
         throw new BadRequestException('Escolha se teve reunião ou se foi venda direta.');
-      if (input.sale?.method === 'PARTIAL') throw directSalePartial();
+      if ((input.sale?.method ?? input.soldMethod) === 'PARTIAL') throw directSalePartial();
       if (!input.sale && !input.soldProductId)
         throw new ConflictException({
           code: 'PRODUCT_REQUIRED',
           message: 'Para cadastrar em Venda Fechada, escolha o produto vendido.',
         });
+      if (!input.sale && !input.soldMethod) throw methodRequired();
       return { closerId: input.directSale.closerId };
     }
     if (!input.meeting)
@@ -452,6 +460,8 @@ export class LeadsService {
         code: 'PRODUCT_REQUIRED',
         message: 'Para cadastrar em Venda Fechada, escolha o produto vendido.',
       });
+    // NPAC-96 ("1C"): sem a venda agora, a forma de pagamento decide a renda extra (boleto = R$ 0).
+    if (!input.sale && !input.soldMethod) throw methodRequired();
     return input.meeting;
   }
 
@@ -502,8 +512,9 @@ export class LeadsService {
             ? 'Produto inválido para o closer da reunião'
             : 'Produto inválido para o closer escolhido',
         );
-      // Cadastrar em Venda Fechada é o SDR marcando a venda (NPAC-48): conta a renda extra.
-      await recordSaleMark(tx, u, { ...mark, productId: p.id });
+      // Cadastrar em Venda Fechada é o SDR marcando a venda (NPAC-48): conta a renda extra, menos no
+      // boleto (NPAC-96).
+      await recordSaleMark(tx, u, { ...mark, productId: p.id, method: input.soldMethod });
       await recordActivity(tx, u, lead.id, 'sale.pending', [], m?.id);
       return false;
     }
@@ -521,7 +532,7 @@ export class LeadsService {
       closedAt,
       this.inscricao,
     );
-    await recordSaleMark(tx, u, { ...mark, productId: sale.productId });
+    await recordSaleMark(tx, u, { ...mark, productId: sale.productId, method: sale.method });
     await recordActivity(tx, u, lead.id, 'sale.registered', [], d.id);
     return d.inscricaoId !== null;
   }

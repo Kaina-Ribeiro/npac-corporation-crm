@@ -81,8 +81,12 @@ async function leadWithMeeting(
 }
 const version = async (id: string, cookie: Cookie = ale) =>
   (await h.get(`/api/leads/${id}`, cookie)).body.version as number;
-const mark = async (id: string, productId = padrao, cookie: Cookie = ale) =>
-  h.post(`/api/leads/${id}/sale-mark`, { version: await version(id, cookie), productId }, cookie);
+const mark = async (id: string, productId = padrao, cookie: Cookie = ale, method = 'PIX') =>
+  h.post(
+    `/api/leads/${id}/sale-mark`,
+    { version: await version(id, cookie), productId, method },
+    cookie,
+  );
 const dashboard = (cookie: Cookie = ale) =>
   h.post('/api/reports/search', { period: 'RANGE', from: today(), to: today() }, cookie);
 const marks = (id: string) =>
@@ -175,14 +179,14 @@ describe('SDR marca a venda depois da reunião realizada', () => {
     await h.patch(`/api/leads/${id}`, { version: v, summary: 'mudou' }, ale);
     const stale = await h.post(
       `/api/leads/${id}/sale-mark`,
-      { version: v, productId: padrao },
+      { version: v, productId: padrao, method: 'PIX' },
       ale,
     );
     expect(stale.status).toBe(409);
     expect(stale.body.code).toBe('VERSION_CONFLICT');
     const other = await h.post(
       `/api/leads/${id}/sale-mark`,
-      { version: v + 1, productId: padrao },
+      { version: v + 1, productId: padrao, method: 'PIX' },
       murilo,
     );
     expect(other.status).toBe(404);
@@ -392,6 +396,7 @@ describe('cadastro em Venda Fechada também é o SDR marcando a venda', () => {
         source: 'BIO',
         stageKey: 'VENDA',
         soldProductId: padrao,
+        soldMethod: 'PIX',
         meeting: { scheduledAt: new Date(Date.now() - DAY).toISOString(), closerId: ids.sonia },
       },
       ale,
@@ -866,10 +871,16 @@ describe('venda direta do SDR (NPAC-65)', () => {
     expect(res.status, res.text).toBe(201);
     return res.body.id as string;
   };
-  const direct = async (id: string, productId = padrao, closerId = ids.sonia, cookie = ale) =>
+  const direct = async (
+    id: string,
+    productId = padrao,
+    closerId = ids.sonia,
+    cookie = ale,
+    method = 'PIX',
+  ) =>
     h.post(
       `/api/leads/${id}/sale-mark`,
-      { version: await version(id, cookie), productId, directSale: { closerId } },
+      { version: await version(id, cookie), productId, method, directSale: { closerId } },
       cookie,
     );
   const markMeetings = (id: string) =>
@@ -951,6 +962,7 @@ describe('venda direta do SDR (NPAC-65)', () => {
       source: 'BIO',
       stageKey: 'VENDA',
       soldProductId: padrao,
+      soldMethod: 'PIX',
     };
     const res = await h.post(
       '/api/leads',
@@ -1099,5 +1111,151 @@ describe('reunião já realizada lançada depois (NPAC-62, "1A, 2A")', () => {
       ale,
     );
     expect(res.status, res.text).toBe(200);
+  });
+});
+
+describe('venda no boleto não dá renda extra ao SDR (NPAC-96, "1C, 2A, 3A, 4A")', () => {
+  const amanha = () => new Date(Date.now() + 2 * DAY).toISOString();
+  /** O closer registra a venda de Nação Padrão (R$ 3.000) na forma `method`. */
+  const registrarCom = async (id: string, method: 'PIX' | 'BANK_SLIP' | 'PARTIAL') =>
+    h.post(
+      '/api/finance/deals',
+      {
+        leadId: id,
+        productId: padrao,
+        closerId: ids.sonia,
+        version: await version(id, sonia),
+        totalCents: 300_000,
+        method,
+        entryCents: method === 'PARTIAL' ? 100_000 : 0,
+        installments:
+          method === 'PIX'
+            ? []
+            : [{ amountCents: method === 'PARTIAL' ? 200_000 : 300_000, dueAt: amanha() }],
+        requestKey: randomUUID(),
+      },
+      sonia,
+    );
+  const vazio = { cents: 0, count: 0, byProduct: [], daily: [] };
+
+  it('"Marcar venda" pede a forma; no boleto a venda conta para o SDR, sem renda extra', async () => {
+    const id = await leadWithMeeting();
+    const sem = await h.post(
+      `/api/leads/${id}/sale-mark`,
+      { version: await version(id), productId: padrao },
+      ale,
+    );
+    expect(sem.status).toBe(400);
+    expect(await marks(id)).toHaveLength(0);
+
+    const res = await mark(id, padrao, ale, 'BANK_SLIP');
+    expect(res.status, res.text).toBe(201);
+    expect((await h.get(`/api/leads/${id}`, ale)).body).toMatchObject({
+      stageKey: 'VENDA',
+      saleToRegister: true,
+    });
+    expect(await marks(id)).toMatchObject([{ bonus_cents: 0, canceled_at: null }]);
+    const painel = (await dashboard()).body;
+    expect(painel.saleBonus).toEqual(vazio);
+    expect(painel.metrics.sales).toBe(1);
+  });
+
+  it('Pix, Cartão e Parcial seguem com a renda extra (2A)', async () => {
+    for (const method of ['PIX', 'CARD', 'PARTIAL']) {
+      const id = await leadWithMeeting();
+      expect((await mark(id, padrao, ale, method)).status, method).toBe(201);
+      expect(await marks(id), method).toMatchObject([{ bonus_cents: 1000 }]);
+    }
+    expect((await dashboard()).body.saleBonus).toMatchObject({ cents: 3000, count: 3 });
+  });
+
+  it('registrada a venda, vale a forma do closer (1C): boleto zera, Parcial devolve', async () => {
+    const pix = await leadWithMeeting();
+    await mark(pix, padrao, ale, 'PIX');
+    expect((await registrarCom(pix, 'BANK_SLIP')).status).toBe(201);
+    expect(await marks(pix)).toMatchObject([{ bonus_cents: 0, canceled_at: null }]);
+
+    const boleto = await leadWithMeeting();
+    await mark(boleto, padrao, ale, 'BANK_SLIP');
+    expect((await registrarCom(boleto, 'PARTIAL')).status).toBe(201);
+    expect(await marks(boleto)).toMatchObject([{ bonus_cents: 1000, canceled_at: null }]);
+
+    expect((await dashboard()).body.saleBonus).toMatchObject({
+      cents: 1000,
+      count: 1,
+      byProduct: [{ id: padrao, count: 1, cents: 1000 }],
+    });
+  });
+
+  it('venda direta: no boleto sem renda; Parcial não existe (400)', async () => {
+    const lead = async () => {
+      const res = await h.post(
+        '/api/leads',
+        {
+          name: `Direta boleto ${++seq}`,
+          instagram: `@direta.boleto.${seq}`,
+          incomeBand: 'R8_15K',
+          source: 'BIO',
+          stageKey: 'EM_FOLLOW',
+        },
+        ale,
+      );
+      return res.body.id as string;
+    };
+    const parcial = await lead();
+    const recusa = await h.post(
+      `/api/leads/${parcial}/sale-mark`,
+      {
+        version: await version(parcial),
+        productId: padrao,
+        method: 'PARTIAL',
+        directSale: { closerId: ids.sonia },
+      },
+      ale,
+    );
+    expect(recusa.status).toBe(400);
+    expect(recusa.body.message).toBe(
+      'Venda direta é à vista, no cartão ou no boleto, sem entrada.',
+    );
+
+    const boleto = await lead();
+    const res = await h.post(
+      `/api/leads/${boleto}/sale-mark`,
+      {
+        version: await version(boleto),
+        productId: padrao,
+        method: 'BANK_SLIP',
+        directSale: { closerId: ids.sonia },
+      },
+      ale,
+    );
+    expect(res.status, res.text).toBe(201);
+    expect(await marks(boleto)).toMatchObject([{ bonus_cents: 0 }]);
+  });
+
+  it('cadastro em Venda Fechada pede a forma (409 METHOD_REQUIRED); no boleto, sem renda', async () => {
+    const base = {
+      incomeBand: 'R8_15K',
+      source: 'BIO',
+      stageKey: 'VENDA',
+      soldProductId: padrao,
+      meeting: { scheduledAt: new Date(Date.now() - DAY).toISOString(), closerId: ids.sonia },
+    };
+    const sem = await h.post(
+      '/api/leads',
+      { ...base, name: 'Sem forma', instagram: '@sem.forma' },
+      ale,
+    );
+    expect(sem.status).toBe(409);
+    expect(sem.body.code).toBe('METHOD_REQUIRED');
+
+    const res = await h.post(
+      '/api/leads',
+      { ...base, name: 'No boleto', instagram: '@no.boleto', soldMethod: 'BANK_SLIP' },
+      ale,
+    );
+    expect(res.status, res.text).toBe(201);
+    expect(await marks(res.body.id)).toMatchObject([{ bonus_cents: 0 }]);
+    expect((await dashboard()).body.saleBonus).toEqual(vazio);
   });
 });

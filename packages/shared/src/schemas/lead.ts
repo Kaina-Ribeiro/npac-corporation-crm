@@ -156,6 +156,8 @@ export const leadCreateSchema = z
     sale: leadSaleSchema.optional(),
     // Sem a venda agora: o produto vendido (obrigatório; do closer da reunião). NPAC-41.
     soldProductId: z.uuid().optional(),
+    // Sem a venda agora: a forma de pagamento (obrigatória; no boleto, sem renda extra). NPAC-96.
+    soldMethod: z.enum(['CARD', 'PIX', 'BANK_SLIP', 'PARTIAL']).optional(),
   })
   // Agendados: no cadastro a reunião pode já ter começado, de qualquer dia (NPAC-84, Igor 30/11/2026,
   // "1B, 2A, 4C"); entra agendada, sem resultado. Mover para Agendado (PATCH) segue só futuro.

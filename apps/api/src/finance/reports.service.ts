@@ -288,8 +288,10 @@ async function ganhosComoSdr(tx: Tx, q: ReportQuery, w: ReturnType<typeof window
 }
 
 async function sdrSaleBonus(tx: Tx, sdrId: string | null, start: Date, end: Date, team: boolean) {
+  // Venda no boleto não dá renda extra (NPAC-96): fica fora do balão (valor, contagem e produtos); a
+  // venda continua contando em Vendas.
   const where = sql`k.canceled_at is null and k.marked_at>=${start.toISOString()} and k.marked_at<${end.toISOString()}
-      and (${sdrId}::text is null or k.sdr_id=${sdrId})`;
+      and (${sdrId}::text is null or k.sdr_id=${sdrId}) and k.method is distinct from 'BANK_SLIP'`;
   const byProduct = (
     await tx.execute<Record<string, unknown>>(
       sql`select p.id,p.name,count(*) as count,sum(k.bonus_cents) as cents from sdr_sale_marks k join products p on p.id=k.product_id

@@ -154,7 +154,7 @@ describe('a Sônia, Closer que atua como SDR', () => {
     const [p] = await owner<{ id: string }[]>`select id from products where code = 'NACAO_PROMO'`;
     const marca = await h.post(
       `/api/leads/${lead}/sale-mark`,
-      { version, productId: p!.id },
+      { version, productId: p!.id, method: 'PIX' },
       sonia,
     );
     expect(marca.status).toBe(403);

@@ -708,6 +708,13 @@
       "when": 1796158200000,
       "tag": "0100_lembrete_abre_lead",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796171289731,
+      "tag": "0101_boleto_sem_renda_extra",
+      "breakpoints": true
     }
   ]
 }

@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-96-boleto-sem-renda',
+    data: '2026-12-01',
+    para: ['sdr', 'closer'],
+    tipo: 'melhorou',
+    icone: 'cash',
+    titulo: 'Venda no boleto não dá renda extra',
+    texto:
+      'Ao marcar a venda, escolha a “Forma de pagamento”. No boleto, a venda conta, mas sem a renda extra do SDR (fica o valor da reunião realizada); quando o closer registra a venda, vale a forma que ele escolher. As vendas no boleto já registradas saíram do “Valor a receber por venda feita”.',
+    onde: 'Ficha do lead → “Marcar venda”',
+  },
+  {
     id: 'npac-92-lembrete-abre-lead',
     data: '2026-12-01',
     para: ['comercial'],
