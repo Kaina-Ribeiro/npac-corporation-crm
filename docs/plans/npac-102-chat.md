@@ -7,9 +7,9 @@ vídeo, etc, parecido com telegram". Detalhe em `docs/pedidos/caixa.md` (NPAC-10
 
 | Parte | O quê | Status |
 |---|---|---|
-| Desenho | Telas em 375, 768, 1024 e 1440, claro e escuro (`docs/prototipos/npac-102/`) | ⏳ pronto, espera o ok do Gabriel |
-| 1 | Editar e apagar a própria mensagem | ⏳ não começou (só depois do ok) |
-| 2 | Foto, vídeo, PDF e print colado | ⏳ não começou (sessão própria, depois da 1) |
+| Desenho | Telas em 375, 768, 1024 e 1440, claro e escuro (`docs/prototipos/npac-102/`) | ✅ aprovado pelo Gabriel em 02/12/2026 |
+| 1 | Editar e apagar a própria mensagem | 🚧 em andamento desde 02/12/2026 |
+| 2 | Foto, PDF, print colado e link de vídeo do Drive | ⏳ não começou (sessão própria, depois da 1) |
 | 3 | Responder uma mensagem e reagir | ⏳ não começou (sessão própria, depois da 2) |
 
 **Objetivo:** quem usa o Chat conserta uma mensagem errada, manda um print com Ctrl+V e responde a uma mensagem certa, sem
@@ -21,7 +21,7 @@ fica útil sozinha. Teste que falha antes do código.
 
 ## Decidido e sugerido
 
-O Igor não deu números. O que está como **sugestão** é nosso e muda com a resposta do Gabriel (dúvidas no fim).
+O Igor não deu números; o Gabriel respondeu em 02/12/2026 ("as outras perguntas pode seguir suas recomendações").
 
 | Regra | Situação |
 |---|---|
@@ -30,11 +30,12 @@ O Igor não deu números. O que está como **sugestão** é nosso e muda com a r
 | Push e Telegram nunca levam o texto da mensagem | Decidido |
 | Texto, nome de arquivo e nome de lead nunca em URL, log ou auditoria | Decidido |
 | O aviso ao vivo não recarrega a conversa à toa (NPAC-72) | Decidido |
-| 48 horas para editar e apagar | Sugestão (dúvida 1) |
-| A mensagem apagada some sem deixar aviso | Sugestão (dúvida 2) |
-| Head e Diretoria apagam mensagem dos outros no Geral, nunca nas privadas | Sugestão (dúvida 3) |
-| Foto e PDF até 20 MB; vídeo até 50 MB | Sugestão (dúvida 4) |
-| Parte 3 inteira; seis reações fixas | Sugestão (dúvida 5) |
+| 48 horas para editar e apagar | Decidido (1A) |
+| A mensagem apagada some sem deixar aviso | Decidido (2A) |
+| Head e Diretoria apagam qualquer mensagem do Geral, sem prazo; nunca nas privadas | Decidido (3B) |
+| **Vídeo não sobe para o Chat: vai por link do Google Drive** | Decidido (Gabriel, 02/12/2026) |
+| Foto e PDF até 20 MB | Sugestão nossa |
+| Parte 3 com as seis reações fixas | Decidido (5A) |
 
 ## Desenho
 
@@ -57,7 +58,7 @@ novo; vira a base do CSS de cada parte), `fotografar.mjs`, `pranchas.mjs` e `LEI
 
 ### Regras
 
-1. Só quem escreveu edita. Só quem escreveu apaga (mais a liderança no Geral, se a dúvida 3 for B).
+1. Só quem escreveu edita. Só quem escreveu apaga (mais Head e Diretoria no Geral, 3B).
 2. Prazo contado do envio, no relógio do banco: até 48 h. Editar não renova o prazo. A liderança no Geral apaga sem prazo.
 3. O menu da própria mensagem diz até quando ("Dá para editar e apagar até 04/12 às 09:24."). Passado o prazo, só "Copiar
    texto" e "Passou de 48 horas: não dá mais para editar nem apagar."
@@ -142,71 +143,78 @@ linha "mensagens append-only", que vira "só mudam por `chat_editar` e `chat_apa
 
 ---
 
-## Parte 2 — Foto, vídeo e PDF
+## Parte 2 — Foto, print, PDF e link de vídeo do Drive
 
 ### Regras
 
-1. Aceita foto (JPEG, PNG, WebP), vídeo (MP4, MOV) e PDF, conferidos **pelos bytes** (`farejar`), nunca pelo nome. A foto
-   HEIC do iPhone chega como JPEG quando o campo pede JPEG (conferir no aparelho); HEIC solto no computador é recusado.
-   Outro tipo: "Esse arquivo não dá para enviar. Mande foto, vídeo ou PDF."
-2. Foto e PDF até 20 MB; vídeo até 50 MB. A tela recusa antes de subir e diz o tamanho; a API confere de novo.
-3. Formas de anexar: clipe, Ctrl+V (print) e arrastar para a conversa. No celular o clipe abre direto o menu do aparelho.
-4. Até 5 arquivos por vez. **Cada arquivo vira uma mensagem**, na ordem; o texto vai junto do primeiro. Sem texto também vale.
-5. Antes de enviar aparece a prévia na cápsula, com X em cada um.
-6. Enviando: porcentagem e X para cancelar. Deu erro: "Não enviada", "Tentar de novo" e "Descartar" (o mesmo passa a valer
+1. Anexo é foto (JPEG, PNG, WebP) ou PDF, até 20 MB, conferido **pelos bytes** (`farejar`), nunca pelo nome. A foto HEIC do
+   iPhone chega como JPEG quando o campo pede JPEG (conferir no aparelho); HEIC solto no computador é recusado.
+2. **Vídeo não sobe.** Quem tenta anexar um lê "Vídeo vai pelo link do Google Drive. Cole o link na mensagem." Outro tipo:
+   "Esse arquivo não dá para enviar. Mande foto ou PDF."
+3. **Link de arquivo do Drive vira cartão** ("Google Drive", "Abrir aqui") no lugar do endereço comprido; o resto do texto
+   continua na bolha. Tocar abre a prévia do Drive em tela cheia dentro do CRM, com "Abrir no Drive" e a frase que já existe
+   nas reuniões: "Quem for assistir precisa ter acesso ao arquivo no Drive." O cartão não diz "vídeo" porque o link não conta
+   o que é o arquivo. Um cartão por mensagem (o primeiro link); link de pasta do Drive fica como link comum.
+4. Os outros links `https` da mensagem passam a abrir em outra aba (hoje são texto puro, nem dá para clicar).
+5. Formas de anexar: clipe, Ctrl+V (print) e arrastar para a conversa. No celular o clipe abre direto o menu do aparelho.
+6. Até 5 arquivos por vez. **Cada arquivo vira uma mensagem**, na ordem; o texto vai junto do primeiro. Sem texto também vale.
+7. Antes de enviar aparece a prévia na cápsula, com X em cada um.
+8. Enviando: porcentagem e X para cancelar. Deu erro: "Não enviada", "Tentar de novo" e "Descartar" (o mesmo passa a valer
    para o texto que falha). Trocar de conversa não perde o envio; fechar a aba, sim.
-7. Foto sai sem localização (`semMetadados`) e é reduzida no navegador para até 2560 px, com uma miniatura de 640 px: a
+9. Foto sai sem localização (`semMetadados`) e é reduzida no navegador para até 2560 px, com uma miniatura de 640 px: a
    conversa carrega só a miniatura, a foto inteira só em tela cheia. É o que mantém o iPhone leve.
-8. Vídeo toca dentro da conversa, só depois do toque, e não baixa sozinho. Vídeo que o navegador não toca (alguns do iPhone
-   no Windows) mostra "Baixar".
-9. Editar muda só o texto, nunca o arquivo. Apagar apaga o arquivo de verdade.
-10. Prévia na lista: ícone + o texto ou "Foto", "Vídeo", "PDF". Push continua "Nova mensagem no Chat".
+10. Editar muda só o texto, nunca o arquivo. Apagar apaga o arquivo de verdade (o do Drive não é nosso: some só o link).
+11. Prévia na lista: ícone + o texto ou "Foto", "PDF", "Google Drive". Push continua "Nova mensagem no Chat".
 
 ### Banco
 
-- `chat_anexos`: `message_id` (PK e FK), `tipo` (`FOTO`, `VIDEO`, `PDF`), `mime`, `bytes`, `nome` (até 200; só para baixar),
-  `largura`, `altura`, `duracao_ms`, `chave`, `chave_mini`, `created_at`. CHECK de tipo × mime e tamanho.
+- `chat_anexos`: `message_id` (PK e FK), `tipo` (`FOTO`, `PDF`), `mime`, `bytes`, `nome` (até 200; só para baixar),
+  `largura`, `altura`, `chave`, `chave_mini`, `created_at`. CHECK de tipo × mime e tamanho.
 - RLS de leitura no formato das políticas sem função por linha (`rls-por-consulta`), pela conversa da mensagem. `npac_app` sem
   UPDATE e sem DELETE; INSERT só na própria mensagem, na mesma transação.
 - Corpo vazio passa a valer quando há anexo (CHECK refeito com a coluna `tem_anexo`, gravada no INSERT).
 - `request_key` único por autor: "Tentar de novo" nunca duplica a mensagem.
 - `chat_apagar` e `lgpd_anonymize` põem as chaves numa fila (`chat_midia_apagar`), que o `media-worker` já existente esvazia.
+- O link do Drive **não tem coluna**: mora no texto da mensagem e o cartão é montado na tela.
 
 ### API
 
 | Rota | O quê |
 |---|---|
-| `POST /chat/channels/:id/anexos` (multipart: `arquivo`, `mini`, `body`, `leadId`, `requestKey`, medidas) | Cria a mensagem com o anexo. 413 com o tamanho, 415 com o tipo. Grava em disco **por fluxo** (o `toBuffer()` da mídia do Acompanhamento poria 50 MB na memória por envio) |
-| `GET /chat/anexos/:messageId` e `/mini` | Só quem lê a conversa (RLS); os demais 404. `Range` com 206 (o Safari exige para vídeo), `nosniff`, `private, max-age`, PDF como download. O nome vai no cabeçalho, nunca na URL |
+| `POST /chat/channels/:id/anexos` (multipart: `arquivo`, `mini`, `body`, `leadId`, `requestKey`, medidas) | Cria a mensagem com o anexo. 413 com o tamanho, 415 com o tipo. O multipart de hoje aceita 1 arquivo por envio; esta rota aceita 2 (arquivo e miniatura) |
+| `GET /chat/anexos/:messageId` e `/mini` | Só quem lê a conversa (RLS); os demais 404. `nosniff`, `private, max-age`, PDF como download. O nome vai no cabeçalho, nunca na URL |
 
-- `MediaStore` ganha `putStream` e `get(chave, { start, end })`. Sair de `api/mentoria` para `api/common/media`, sem mudar o
-  comportamento do Acompanhamento.
-- A limpeza do vídeo (`mp4Limpo`) hoje recebe o arquivo inteiro na memória: passa a zerar os trechos direto no arquivo em
-  disco, antes de a mensagem existir. Falhou no meio: arquivo apagado e nenhuma mensagem.
+- `MediaStore` e `farejar` saem de `api/mentoria` para `api/common/media`, sem mudar o comportamento do Acompanhamento.
 - Auditoria de envio e exclusão (id, tipo, tamanho). Abrir a foto **não** audita: seria uma linha por pessoa por foto.
 - Limite por pessoa: 60 arquivos por hora.
 
 ### Tela
 
-- `chat-anexos.tsx` (escolher, colar, arrastar, prévia) e `chat-visor.tsx` (tela cheia, setas, Esc, baixar), por
-  `next/dynamic`. Envio por `XMLHttpRequest`, o único com porcentagem de subida.
-- `proxy.ts`: a CSP ganha `media-src 'self' blob:` e `blob:` em `img-src` só para a prévia local.
-- Toda mídia tem `width`/`height` gravados: a conversa não pula quando a imagem chega.
+- `chat-anexos.tsx` (escolher, colar, arrastar, prévia) e `chat-visor.tsx` (tela cheia da foto e do Drive, setas, Esc,
+  baixar), por `next/dynamic`. Envio por `XMLHttpRequest`, o único com porcentagem de subida.
+- Link do Drive: `idDoDrive` e `previewDoDrive` (hoje em `sh/mentoria/reunioes.ts`, NPAC-78) vão para `sh/drive.ts`
+  (`@npac/shared/drive`), usados pelos dois; separar o texto do link é função pura com teste (`lib/chat-mensagem.ts`).
+- A CSP **não muda**: a prévia local usa `data:` (como a foto do Meu perfil) e o `frame-src` do Drive já existe. O `<iframe>`
+  só é criado no toque: uma conversa com dez links não carrega nada do Google.
+- Toda foto tem `width`/`height` gravados: a conversa não pula quando a imagem chega.
 
 ### Conferir antes de codar
 
-- **Espaço:** 100 vídeos de 50 MB = 5 GB, e o backup guarda 14 cópias da pasta inteira (`infra/backup/backup.sh`): até ~70 GB.
-  Ver o disco da produção (só leitura) e, se apertar, o backup da mídia do Chat passa a ser incremental na mesma parte.
-- **Rede:** o envio passa pelo Next (`rewrites`), que corta a conexão parada por 30 s. Medir 50 MB numa rede lenta no ITODEV.
-- **iPhone real:** vídeo da câmera (HEVC) do Igor abrindo no Chrome do Windows.
+- **Espaço:** fotos já vêm reduzidas (~1 MB); PDF até 20 MB. O backup guarda 14 cópias da pasta inteira
+  (`infra/backup/backup.sh`). Ver o disco da produção, só leitura.
+- **iPhone real:** vídeo do Drive tocando no `<iframe>` do Safari e do app da Tela de Início; sem acesso ao arquivo, o que o
+  Google mostra.
 
 ### Testes
 
 - Banco: RLS do anexo (Geral, privada, Diretoria fora da privada), CHECKs, fila ao apagar e na LGPD, `request_key`.
-- API: tipo falso (PDF com nome `.jpg`), 20 MB e 50 MB no limite e um byte acima, `Range` (206, 416), 404 para quem não lê,
-  foto com GPS sai sem GPS, nome com aspas e acento, memória estável com 3 vídeos ao mesmo tempo.
-- e2e: clipe, Ctrl+V, arrastar, cancelar, falhar e tentar de novo sem duplicar, tela cheia, vídeo no WebKit, apagar some para
-  a outra pessoa e o endereço do arquivo vira 404; capturas nas 4 larguras; peso da conversa com 30 fotos no iPhone.
+- API: tipo falso (PDF com nome `.jpg`), vídeo recusado com a frase, 20 MB no limite e um byte acima, 404 para quem não lê,
+  foto com GPS sai sem GPS, nome com aspas e acento.
+- Shared e tela: link do Drive no começo, no meio e sozinho, dois links, link de pasta, `drive.google.com.outro.com` e
+  `javascript:` (nunca viram cartão nem link).
+- e2e: clipe, Ctrl+V, arrastar, cancelar, falhar e tentar de novo sem duplicar, tela cheia, cartão do Drive abrindo o visor
+  (com o Google simulado) e nenhum pedido ao Google antes do toque, apagar some para a outra pessoa e o endereço do arquivo
+  vira 404; capturas nas 4 larguras; peso da conversa com 30 fotos no iPhone.
 
 ---
 
@@ -248,14 +256,14 @@ linha "mensagens append-only", que vira "só mudam por `chat_editar` e `chat_apa
 
 ## Fora do escopo (só se pedirem)
 
-Áudio gravado, figurinha, encaminhar, fixar mensagem, buscar no Chat, "digitando…", visto por quem, planilha e Word, grupos
+Subir vídeo para o servidor (vai pelo Drive), áudio gravado, figurinha, encaminhar, fixar mensagem, buscar no Chat, "digitando…", visto por quem, planilha e Word, grupos
 novos, e enviar do Chat direto para a ficha do lead.
 
-## Dúvidas para o Gabriel (recomendação em negrito)
+## Perguntas respondidas (Gabriel, 02/12/2026)
 
-1. **Prazo.** **A) 48 h para editar e para apagar.** B) 48 h para editar; apagar a qualquer momento.
-2. **Mensagem apagada.** **A) Some sem deixar nada, como no Telegram.** B) Fica "Mensagem apagada" no lugar.
-3. **Apagar mensagem dos outros no Geral.** A) Ninguém, só quem escreveu. **B) Head e Diretoria também, a qualquer momento**
-   (print com dado de cliente postado por engano não fica para sempre). Nas privadas, nunca.
-4. **Tamanho do vídeo.** A) 20 MB, uns 20 segundos de iPhone. **B) 50 MB, perto de 50 segundos.** Foto e PDF: 20 MB nas duas.
-5. **Reações.** **A) As seis do desenho.** B) Qualquer emoji. C) Sem reação, só responder.
+1. **Prazo:** A, 48 h para editar e para apagar.
+2. **Mensagem apagada:** A, some sem deixar nada, como no Telegram.
+3. **Apagar mensagem dos outros no Geral:** B, Head e Diretoria, a qualquer momento (print com dado de cliente postado por
+   engano não fica para sempre). Nas privadas, nunca.
+4. **Vídeo:** não sobe; vai por link do Google Drive.
+5. **Reações:** A, as seis do desenho.

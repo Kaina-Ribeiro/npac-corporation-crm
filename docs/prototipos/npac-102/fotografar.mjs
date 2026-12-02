@@ -26,7 +26,7 @@ await new Promise((ok) => servidor.once('listening', ok));
 const base = `http://localhost:${servidor.address().port}/docs/prototipos/npac-102/prototipo.html`;
 
 const TAM = { 375: [375, 812], 768: [768, 1024], 1024: [1024, 768], 1440: [1440, 900] };
-const TELAS = ['menu', 'menu-antigo', 'editando', 'editada', 'apagar', 'anexar', 'previa', 'colar', 'soltar', 'enviando', 'erro', 'midia', 'video', 'cheia', 'reagir', 'respondendo', 'respostas'];
+const TELAS = ['menu', 'menu-antigo', 'editando', 'editada', 'apagar', 'anexar', 'previa', 'colar', 'soltar', 'enviando', 'erro', 'midia', 'drive', 'assistir', 'cheia', 'reagir', 'respondendo', 'respostas'];
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const browser = await chromium.launch();
 let problemas = 0;

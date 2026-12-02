@@ -401,28 +401,6 @@
   width: 11px;
   height: 11px;
 }
-.ch-dur {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  z-index: 1;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 10px;
-  background: rgba(20, 20, 22, 0.72);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 20px;
-  color: #fff;
-}
-.ch-previa .ch-dur {
-  left: 5px;
-  bottom: 5px;
-  height: 18px;
-  padding: 0 6px;
-  font-size: 11px;
-  line-height: 18px;
-}
 
 /* Arrastar um arquivo sobre a conversa (computador). */
 .ch-soltar {
@@ -455,7 +433,7 @@
   color: var(--ink2);
 }
 
-/* Foto e vídeo na conversa: sem moldura; com legenda, a bolha fecha embaixo. */
+/* Foto na conversa: sem moldura; com legenda, a bolha fecha embaixo. */
 .ch-b.ch-midia {
   padding: 0;
 }
@@ -520,7 +498,7 @@
   width: 24px;
   height: 24px;
 }
-/* PDF: o mesmo cartão da menção, com o ícone de documento. */
+/* PDF e link do Drive: o mesmo cartão da menção, com o ícone de documento. */
 .ch-cartao.doc {
   min-width: min(260px, 100%);
 }
@@ -672,6 +650,32 @@
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+.ch-visor .bt.txt-bt {
+  width: auto;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+/* O quadro é a prévia do Google Drive (<iframe>), a mesma da gravação das reuniões. */
+.ch-visor .ch-player {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+.ch-visor .ch-player img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ch-visor footer small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #a1a1a6;
 }
 .ch-visor :is(.ant, .prox) {
   position: absolute;
@@ -867,6 +871,10 @@
   }
   .ch-visor footer {
     padding: 16px 20px 26px;
+  }
+  .ch-visor .ch-player {
+    width: min(1080px, calc(100% - 40px));
+    border-radius: 20px;
   }
 }
 @media (min-width: 75rem) {

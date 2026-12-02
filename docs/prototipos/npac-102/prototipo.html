@@ -138,12 +138,9 @@ const canal = (miolo = '#') => `<span class="ch-canal">${miolo}</span>`;
 /* ---------- Peças da mensagem ---------- */
 const cartaoLead = (n) => `<a class="ch-cartao">${canal()}<span class="ch-tx"><b>${n}</b><span>Abrir ficha</span></span>${I.seta}</a>`;
 const cartaoPdf = (p) => `<a class="ch-cartao doc">${canal(I.doc)}<span class="ch-tx"><b>${p.nome}</b><span>PDF, ${p.tam}</span></span>${I.baixar}</a>`;
+const cartaoDrive = () => `<a class="ch-cartao doc drive">${canal(I.tocar)}<span class="ch-tx"><b>Google Drive</b><span>Abrir aqui</span></span>${I.seta}</a>`;
 const anel = (pct) => { const c = 2 * Math.PI * 22; return `<span class="ch-anel"><span><svg class="volta" viewBox="0 0 50 50" fill="none" stroke-width="3"><circle cx="25" cy="25" r="22" stroke="rgba(255,255,255,.22)"/><circle cx="25" cy="25" r="22" stroke="#e2bb66" stroke-linecap="round" stroke-dasharray="${c * pct} ${c}"/></svg>${I.x.replace('<svg', '<svg class="x"')}</span></span>`; };
-const quadro = (m) => {
-  const v = m.video;
-  return `<span class="ch-quadro ${v ? 'em-pe' : ''}" ${m.envio ? 'data-envio' : ''}><img src="midia/${m.foto || m.video}" ${v ? 'style="aspect-ratio:9/15;object-fit:cover;object-position:50% 22%"' : ''} alt="">${
-    m.envio && m.envio < 1 ? anel(m.envio) : ''}${v && !m.envio ? `<span class="ch-tocar"><i>${I.tocar}</i></span><span class="ch-dur">${m.dur}</span>` : ''}</span>`;
-};
+const quadro = (m) => `<span class="ch-quadro" ${m.envio ? 'data-envio' : ''}><img src="midia/${m.foto}" alt="">${m.envio && m.envio < 1 ? anel(m.envio) : ''}</span>`;
 const cita = (r) => `<a class="ch-cita"><span class="ch-tx"><b>${r.autor}</b><span>${r.t}</span></span>${r.img ? `<img src="midia/${r.img}" alt="">` : ''}</a>`;
 const EMOJIS = ['👍', '❤️', '😂', '🔥', '👏', '🎉'];
 const emojis = (solta, meu) => `<div class="ch-emojis ${solta ? 'solta' : ''}">${EMOJIS.map((e) => `<button type="button" aria-pressed="${e === meu}">${e}</button>`).join('')}</div>`;
@@ -162,11 +159,11 @@ function menu(m) {
 const atalhos = (p3) => `<span class="ch-atalhos">${p3 ? `<button>${I.sorriso}</button><button>${I.responder}</button>` : ''}<button aria-expanded="true">${I.pontos}</button></span>`;
 
 function bolha(m, ultima) {
-  const midia = m.foto || m.video;
+  const midia = m.foto;
   const cls = ['ch-b', ultima && !(midia && !m.t) ? 'cauda' : '', midia ? 'ch-midia' : '', midia && m.t ? 'legenda' : ''].join(' ');
   const ed = m.editada ? '<span class="ch-editada">editada</span>' : '';
   const attrs = [m.menu && !mouse ? 'data-alta' : '', m.editando ? 'data-editando' : '', m.reac ? 'data-reacoes' : ''].join(' ');
-  return `<li class="${cls}" ${attrs}>${m.resp ? cita(m.resp) : ''}${midia ? quadro(m) : ''}${midia && m.t ? `<span class="txt">${m.t}${ed}</span>` : (m.t || '') + (midia ? '' : ed)}${m.lead ? cartaoLead(m.lead) : ''}${m.pdf ? cartaoPdf(m.pdf) : ''}${
+  return `<li class="${cls}" ${attrs}>${m.resp ? cita(m.resp) : ''}${midia ? quadro(m) : ''}${midia && m.t ? `<span class="txt">${m.t}${ed}</span>` : (m.t || '') + (midia ? '' : ed)}${m.lead ? cartaoLead(m.lead) : ''}${m.pdf ? cartaoPdf(m.pdf) : ''}${m.drive ? cartaoDrive() : ''}${
     m.reac ? `<span class="ch-reacoes">${m.reac.map(([e, n, eu]) => `<button aria-pressed="${!!eu}">${e}<span>${n}</span></button>`).join('')}</span>` : ''}${
     m.menu ? (mouse ? atalhos(m.menu.p3) : '') + menu(m) : ''}</li>`;
 }
@@ -191,7 +188,7 @@ const ontem = { dia: 'Ontem', g: [{ a: 'Ronaldo', h: '18:32', l: [{ t: 'Semana f
 
 const pdf = { a: 'Ana', h: '10:08', l: [{ t: 'O material do RDV, já atualizado.', pdf: { nome: 'Material RDV.pdf', tam: '1,8 MB' } }] };
 const quadroMsg = (x = {}) => ({ eu: true, h: '10:21', l: [{ foto: 'quadro.jpg', t: 'O quadro da semana. Faltam duas.', ...x }] });
-const video = { a: 'Sonia', h: '10:34', l: [{ video: 'video.jpg', dur: '0:42', t: 'Gravei como concluir a tarefa já marcando a reunião.' }] };
+const drive = { a: 'Sonia', h: '10:34', l: [{ t: 'Gravei como concluir a tarefa já marcando a reunião.', drive: true }] };
 const print = (x = {}) => ({ eu: true, h: '10:40', l: [{ foto: 'print.jpg', ...x }] });
 
 const anaMes = (x = {}) => ({ a: 'Ana', h: '10:12', l: [{ t: 'Novembro fechou com 29 reuniões marcadas. Que mês, time!', ...x }] });
@@ -211,13 +208,14 @@ const TELAS = {
   apagar: { p: 1, apagar: 'A Marina pediu ligação às 19h.', d: () => hoje(anaBomDia, sonia, marina({ t: 'A Marina pediu ligação às 19h.', editada: true }), ...(largo ? [murilo] : []), anaPasta) },
   // Parte 2
   anexar: { p: 2, anexar: true, d: () => hoje(...(largo ? [anaBomDia, sonia] : []), murilo, pdf) },
-  previa: { p: 2, teclado: true, campo: 'Da reunião de hoje', previas: ['quadro', 'video', 'pdf'], d: () => hoje(...(largo ? [anaBomDia, sonia] : []), murilo, pdf) },
+  previa: { p: 2, teclado: true, campo: 'Da reunião de hoje', previas: ['quadro', 'print2', 'pdf'], d: () => hoje(...(largo ? [anaBomDia, sonia] : []), murilo, pdf) },
   colar: { p: 2, campo: 'Olha como ficou o meu mês', previas: ['print'], d: () => hoje(...(largo ? [anaBomDia, sonia] : []), murilo, pdf) },
   soltar: { p: 2, soltar: true, d: () => hoje(anaBomDia, sonia, murilo, pdf) },
   enviando: { p: 2, d: () => hoje(...(largo ? [murilo] : []), pdf, quadroMsg({ envio: 0.64 })) },
   erro: { p: 2, d: () => hoje(...(largo ? [murilo] : []), pdf, quadroMsg({ envio: 1, erro: true })) },
   midia: { p: 2, d: () => hoje(...(mouse ? [] : largo ? [] : []), pdf, quadroMsg()) },
-  video: { p: 2, d: () => hoje(video, print()) },
+  drive: { p: 2, d: () => hoje(...(largo ? [pdf] : []), drive, print()) },
+  assistir: { p: 2, player: true, d: () => hoje(...(largo ? [pdf] : []), drive, print()) },
   cheia: { p: 2, visor: true, d: () => hoje(pdf, quadroMsg()) },
   // Parte 3
   reagir: { p: 3, d: () => hoje(...(largo ? [anaBomDia] : []), anaMes({ menu: { p3: true, emoji: '🔥' } }), T3[1], ...(largo ? [T3[2]] : [])) },
@@ -231,7 +229,7 @@ const T = TELAS[TELA];
 const chegou = T.d().flatMap((d) => d.g).filter((g) => !g.l.some((m) => m.envio)).at(-1);
 const ult = chegou.l.at(-1);
 const icone = (ic) => ic.replace('<svg', '<svg style="width:15px;height:15px;display:inline-block;vertical-align:-2px;margin-right:4px"');
-const previa = `${chegou.eu ? 'Você' : chegou.a}: ${ult.foto ? icone(I.foto) : ult.video ? icone(I.video ?? I.foto) : ult.pdf ? icone(I.doc) : ''}${ult.t ?? 'Foto'}`;
+const previa = `${chegou.eu ? 'Você' : chegou.a}: ${ult.foto ? icone(I.foto) : ult.pdf ? icone(I.doc) : ''}${ult.t ?? 'Foto'}`;
 const CONVERSAS = [
   { geral: 1, n: 'Geral', p: previa, q: chegou.h },
   { n: 'Ana', p: 'Consegue ligar para a Marina Duarte hoje? Ela pediu retorno à tarde.', q: '09:41', nao: 1 },
@@ -243,7 +241,7 @@ const linha = (c, i) => `<button class="ch-linha" ${c.nao ? 'data-nova' : ''} ${
 
 const PREVIA = {
   quadro: '<span class="ch-previa"><img src="midia/quadro.jpg" alt=""><button class="tirar">X</button></span>',
-  video: '<span class="ch-previa"><img src="midia/video.jpg" alt="" style="object-position:50% 20%"><span class="ch-dur">0:42</span><button class="tirar">X</button></span>',
+  print2: '<span class="ch-previa"><img src="midia/print.jpg" alt="" style="object-position:0 100%"><button class="tirar">X</button></span>',
   pdf: `<span class="ch-previa doc">${canal(I.doc)}<b>Proposta Marina Duarte.pdf</b><button class="tirar">X</button></span>`,
   print: '<span class="ch-previa so"><img src="midia/print.jpg" alt=""><button class="tirar">X</button></span>',
 };
@@ -264,14 +262,14 @@ function caixa() {
     cheio ? `<button type="button" class="ch-enviar">${T.salvar ? I.check : I.subir}</button>` : ''}</div></div></form>`;
 }
 const menuClipe = () => mouse
-  ? `<div class="ch-acoes ch-anexar"><button type="button" data-foco>${I.foto}<span><b>Foto ou vídeo</b><small>Foto até 20 MB, vídeo até 50 MB</small></span></button><button type="button">${I.doc}<span><b>PDF</b><small>Até 20 MB</small></span></button><hr><p>Para um print, é só colar com <kbd>Ctrl V</kbd>. Também dá para arrastar o arquivo até aqui.</p></div>`
-  : `<div class="ios" ${largo ? 'style="bottom:84px;right:44px"' : ''}><p>${I.foto}Fototeca</p><p>${I.camera}Tirar Foto ou Vídeo</p><p>${I.pasta}Escolher Arquivos</p></div>`;
+  ? `<div class="ch-acoes ch-anexar"><button type="button" data-foco>${I.foto}<span><b>Foto</b><small>Até 20 MB</small></span></button><button type="button">${I.doc}<span><b>PDF</b><small>Até 20 MB</small></span></button><hr><p>Print: cole com <kbd>Ctrl V</kbd>. Vídeo: cole o link do Google Drive.</p></div>`
+  : `<div class="ios" ${largo ? 'style="bottom:84px;right:44px"' : ''}><p>${I.foto}Fototeca</p><p>${I.camera}Tirar Foto</p><p>${I.pasta}Escolher Arquivos</p></div>`;
 
 const conversa = () => `<section class="ch-conv" ${TELA.startsWith('menu') || TELA === 'reagir' ? 'data-menu' : ''}>
   <div class="ch-rola"><div class="ch-coluna">${dias(T.d())}</div></div>
   ${!mouse && (TELA.startsWith('menu') || TELA === 'reagir') ? '<div class="ch-veu"></div>' : ''}
   <div class="ch-borda topo"></div><div class="ch-borda base"></div>${cabecalho()}${caixa()}${T.anexar ? menuClipe() : ''}${
-  T.soltar ? `<div class="ch-soltar">${canal(I.clipe)}<div><b>Solte para anexar</b><p>Foto, vídeo ou PDF</p></div></div>` : ''}</section>`;
+  T.soltar ? `<div class="ch-soltar">${canal(I.clipe)}<div><b>Solte para anexar</b><p>Foto ou PDF</p></div></div>` : ''}</section>`;
 const lista = () => `<section class="ch-lista"><div class="ch-topo"><h1>Chat</h1><button class="ch-circ ch-vidro">${I.escrever}</button></div><div class="ch-rolalista"><nav class="ch-linhas">${CONVERSAS.map(linha).join('')}</nav></div></section>`;
 
 const sidebar = () => {
@@ -286,10 +284,12 @@ function teclado() {
 const apagar = () => `<div class="ch-fundo"></div><div class="ch-apagar" role="dialog"><h2>Apagar mensagem?</h2><p>Ela some para toda a equipe, sem deixar aviso. Não dá para desfazer.</p><blockquote>${T.apagar}</blockquote><div><button class="sim">Apagar</button><button class="nao">Cancelar</button></div></div>`;
 const visor = () => `<div class="ch-visor" role="dialog"><header>${av('Igor')}<span class="ch-tx"><b>Você</b><span>Hoje às 10:21</span></span><button class="bt">${I.baixar}</button><button class="bt">${I.x}</button></header><div class="ch-cena"><img src="midia/quadro.jpg" alt=""><button class="bt ant">${I.voltar}</button><button class="bt prox">${I.seta}</button></div><footer>O quadro da semana. Faltam duas.</footer></div>`;
 
+const player = () => `<div class="ch-visor" role="dialog"><header>${av('Sonia')}<span class="ch-tx"><b>Sonia</b><span>Hoje às 10:34</span></span><button class="bt txt-bt">Abrir no Drive</button><button class="bt">${I.x}</button></header><div class="ch-cena"><div class="ch-player"><img src="midia/video.jpg" alt=""><span class="ch-tocar"><i>${I.tocar}</i></span></div></div><footer>Gravei como concluir a tarefa já marcando a reunião.<small>Quem for assistir precisa ter acesso ao arquivo no Drive.</small></footer></div>`;
+
 const kb = !!T.teclado && !largo;
 const ch = `<div class="ch" data-conversa>${lista()}${conversa()}</div>`;
 document.body.classList.toggle('com-teclado', kb);
-document.getElementById('app').innerHTML = (largo ? `<div class="mesa">${sidebar()}<main class="palco">${ch}</main></div>` : ch + (kb ? teclado() : barra())) + (T.apagar ? apagar() : '') + (T.visor ? visor() : '');
+document.getElementById('app').innerHTML = (largo ? `<div class="mesa">${sidebar()}<main class="palco">${ch}</main></div>` : ch + (kb ? teclado() : barra())) + (T.apagar ? apagar() : '') + (T.visor ? visor() : '') + (T.player ? player() : '');
 
 /* Como no app: a altura da caixa vira variável e a conversa abre no fim. */
 const pane = document.querySelector('.ch-conv');
