@@ -76,6 +76,18 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-102-chat-editar-apagar',
+    data: '2026-12-02',
+    para: ['comercial'],
+    tipo: 'novo',
+    icone: 'chat',
+    titulo: 'Chat: edite e apague a sua mensagem',
+    texto:
+      'No celular, segure a mensagem; no computador, passe o mouse nela e clique em “…”. Dá para editar e apagar até 48 horas depois do envio. A editada mostra “editada” ao lado do texto, e a apagada some para todos, sem deixar aviso. No Geral, o Head e a Diretoria também podem apagar a mensagem de qualquer pessoa.',
+    onde: 'Chat → segure a mensagem (celular) ou clique em “…” (computador)',
+    href: '/chat',
+  },
+  {
     id: 'npac-103-agenda-do-dia-9h',
     data: '2026-12-02',
     para: ['closer'],
