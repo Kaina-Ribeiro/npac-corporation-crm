@@ -368,8 +368,9 @@ export async function sdrSaleBonus(
 ) {
   // Venda no boleto não dá renda extra (NPAC-96): fica fora do balão (valor, contagem e produtos); a
   // venda continua contando em Vendas. O mesmo quando o SDR é o closer da venda (NPAC-98).
-  const where = sql`k.canceled_at is null and k.marked_at>=${start.toISOString()} and k.marked_at<${end.toISOString()}
-      and (${sdrId}::text is null or k.sdr_id=${sdrId}) and k.method is distinct from 'BANK_SLIP' and k.closer_id is distinct from k.sdr_id`;
+  const marcadas = sql`k.canceled_at is null and k.marked_at>=${start.toISOString()} and k.marked_at<${end.toISOString()}
+      and (${sdrId}::text is null or k.sdr_id=${sdrId})`;
+  const where = sql`${marcadas} and k.method is distinct from 'BANK_SLIP' and k.closer_id is distinct from k.sdr_id`;
   const byProduct = (
     await tx.execute<Record<string, unknown>>(
       sql`select p.id,p.name,count(*) as count,sum(k.bonus_cents) as cents from sdr_sale_marks k join products p on p.id=k.product_id
@@ -391,12 +392,17 @@ export async function sdrSaleBonus(
       from sdr_sale_marks k where ${where} group by 1 order by 1`,
     )
   ).map(numeric) as { date: string; cents: number }[];
+  // Nenhuma paga, mas há venda marcada: "Vendas" de quem não é só SDR ainda não a conta (só a registrada).
+  const semValor =
+    !byProduct.length &&
+    (await tx.execute(sql`select 1 from sdr_sale_marks k where ${marcadas} limit 1`)).length > 0;
   return {
     cents: byProduct.reduce((a, r) => a + r.cents, 0),
     count: byProduct.reduce((a, r) => a + r.count, 0),
     byProduct,
     ...(bySdr ? { bySdr } : {}),
     daily,
+    ...(semValor ? { semValor } : {}),
   };
 }
 
