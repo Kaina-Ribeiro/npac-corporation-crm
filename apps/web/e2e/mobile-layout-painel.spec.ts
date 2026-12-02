@@ -53,11 +53,10 @@ async function conferirPainel(page: Page, largura: number, altura: number) {
       'aria-current',
     );
   }
-  for (const bloco of ['Resumo do mês', 'Por closer', 'Por origem', 'Conferência']) {
-    const h = page.getByRole('heading', { level: 2, name: bloco, exact: true });
-    await h.scrollIntoViewIfNeeded();
-    await expect(h).toBeVisible();
-  }
+  // Sem rolar até cada título: `scrollIntoViewIfNeeded` espera o elemento "parar" entre quadros, e
+  // no CI (WebKit sem placa de vídeo) isso passava de 30 s. `toBeVisible` não exige estar na tela.
+  for (const bloco of ['Resumo do mês', 'Por closer', 'Por origem', 'Conferência'])
+    await expect(page.getByRole('heading', { level: 2, name: bloco, exact: true })).toBeVisible();
   const [rola, tela] = await page.evaluate(() => [
     document.documentElement.scrollWidth,
     window.innerWidth,
