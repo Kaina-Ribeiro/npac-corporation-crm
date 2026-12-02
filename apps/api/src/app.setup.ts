@@ -12,13 +12,16 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
   // Upload de mídia do Acompanhamento: um arquivo por envio, até 20 MB (limite por rota).
   await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024, files: 1 } });
   app.setGlobalPrefix('api');
-  // Importação do Acompanhamento aceita até 25 MB (R10); as demais rotas, o padrão (1 MB).
+  // Importação do Acompanhamento aceita até 25 MB (R10); a lista de leads (NPAC-94), 6 MB (texto até 5 MB);
+  // as demais rotas, o padrão (1 MB).
   app
     .getHttpAdapter()
     .getInstance()
     .addHook('onRoute', (route) => {
       if (/^\/api\/mentoria\/[^/]+\/importar(\/previa)?$/.test(route.url))
         route.bodyLimit = 25 * 1024 * 1024;
+      else if (/^\/api\/leads\/import(\/preview|\/planilha)?$/.test(route.url))
+        route.bodyLimit = 6 * 1024 * 1024;
     });
   // Respostas podem carregar dado pessoal: nada vai para cache. A rota que define o próprio
   // Cache-Control fica com ele (foto do perfil, com a versão na URL: NPAC-53).

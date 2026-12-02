@@ -39,7 +39,18 @@ pnpm 12 + Turborepo, Node ≥22, Postgres 16 no Docker. Prefixos: `api/` = `apps
   env Zod `api/config/env.ts`
 - **Leads:** rotas/leitura/escrita `api/leads/leads.controller.ts`, `leads.service.ts`,
   `lead-mutations.service.ts` · filtros/SQL `leads.repository.ts` · timeline+audit
-  `activity.ts` (`recordActivity`) · notas/tarefas `lead-activity.*`
+  `activity.ts` (`recordActivity`) · notas/tarefas `lead-activity.*` · **importar em lote** (NPAC-94, Igor 01/12/2026
+  "1C, 2A, 3A, 4A, 5A, 6B", plano `docs/plans/npac-94-importar-leads.md`): tela `/leads/importar`
+  (`components/importar-leads.tsx`, 3 passos; botão "Importar" ao lado de "Novo lead") para a liderança (escolhe o SDR da
+  lista) e quem atua como SDR (para si); leitura `sh/leads-importacao.ts` (`@npac/shared/leads-importacao`, sem zod;
+  CSV com vírgula, ponto e vírgula ou tab pelo `sh/csv-ler.ts`; títulos reconhecidos; sem títulos A = Nome e B = Telefone;
+  renda por `lerRenda`: vazia = Descobrindo, abaixo de R$ 5 mil é erro; até 2.000 linhas); API `api/leads/lead-import.*`:
+  `POST /leads/import/preview` (novo, já no CRM sem dizer de quem, erro), `POST /leads/import` (`{ texto, sdrId?, source,
+sourceOther? }`; refaz a leitura na transação com os locks do cadastro, pula quem já existe, grava em Criando
+  Relacionamento com o próximo contato às 23:59 de hoje para cair no Hoje, auditoria `lead.import` só com contagens),
+  `POST /leads/import/planilha` (.xlsx em base64 → texto, `lead-import-planilha.ts`) e `GET /leads/import/modelo`
+  (modelo com a renda em lista); corpo até 6 MB (`app.setup.ts`). O histórico grava `lead.imported` (0101), que **não
+  gera aviso** (o `notify_from_timeline` só avisa os tipos da lista dele): importar 500 leads não vira 500 pushes
 - **Resto da API:** reuniões `api/meetings/*` (`cancel.ts` = SQL restrito) · vendas/parcelas/estorno
   `api/finance/finance.service.ts` · relatórios/dashboard/CSV/feed `api/finance/reports.service.ts` ·
   Hoje `api/today/*` · avisos/filtros salvos `api/notifications/notifications.ts`, `views.ts` ·

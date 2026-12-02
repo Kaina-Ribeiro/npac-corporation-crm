@@ -2,6 +2,7 @@
 // Lógica pura, sem zod: lê o CSV da aba e casa cada coluna (um mentorado) com as inscrições do sistema.
 // Nada aqui devolve o texto de uma célula marcada: o que não é mês vira só um motivo contado.
 
+import { lerCsv as lerCsvCom } from '../csv-ler.js';
 import { BLOCOS, normalizarItem, type Bloco } from './cronograma.js';
 import { nomeNormalizado } from './normalizar.js';
 
@@ -45,39 +46,9 @@ export type PlanilhaCronograma = {
 /** Coluna para quem lê: "Coluna 4" (a contagem da planilha, A = 1). */
 export const numeroDaColuna = (indice: number) => indice + 1;
 
-/** CSV (RFC 4180): aspas, vírgula e quebra de linha dentro da célula, BOM no começo. */
+/** CSV (RFC 4180) com vírgula: aspas, vírgula e quebra de linha dentro da célula, BOM no começo. */
 export function lerCsv(texto: string): string[][] {
-  const s = texto.charCodeAt(0) === 0xfeff ? texto.slice(1) : texto;
-  const linhas: string[][] = [];
-  let linha: string[] = [];
-  let cel = '';
-  let aspas = false;
-  for (let i = 0; i < s.length; i += 1) {
-    const c = s[i]!;
-    if (aspas) {
-      if (c === '"') {
-        if (s[i + 1] === '"') {
-          cel += '"';
-          i += 1;
-        } else aspas = false;
-      } else cel += c;
-    } else if (c === '"') aspas = true;
-    else if (c === ',') {
-      linha.push(cel);
-      cel = '';
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && s[i + 1] === '\n') i += 1;
-      linha.push(cel);
-      linhas.push(linha);
-      linha = [];
-      cel = '';
-    } else cel += c;
-  }
-  if (cel !== '' || linha.length) {
-    linha.push(cel);
-    linhas.push(linha);
-  }
-  return linhas;
+  return lerCsvCom(texto, ',');
 }
 
 const limpo = (t: string | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
