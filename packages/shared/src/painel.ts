@@ -47,7 +47,14 @@ export type PainelDTO = {
   porPerfil: { perfil: string; feitas: number; ganhos: number }[];
   /** Conferência: reuniões passadas sem resultado e realizadas repetidas do mesmo lead. */
   conferencia: { semResultado: number; repetidas: number };
+  /** Meta de ganhos do mês (Parte 4); sem meta, `ganhos` nulo e `version` 0. */
+  meta: MetaDoMes;
+  /** O dia de hoje em Brasília ('AAAA-MM-DD'), para os dias restantes e o ritmo. */
+  hoje: string;
 };
+
+/** A meta gravada (`comercial_metas`): uma por mês, da equipe (6A). `version` vai no próximo PUT. */
+export type MetaDoMes = { ganhos: number | null; version: number };
 
 /** Pontos-base (1640 = 16,4%); `null` quando o divisor é zero (a tela mostra "-"). */
 export function taxa(parte: number, todo: number): number | null {
@@ -112,3 +119,61 @@ export function brl(cents: number | null): string {
   if (cents === null) return '-';
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
 }
+
+export type Situacao = 'Defina a meta' | 'No caminho' | 'Atrasado';
+export type RitmoDoMes = {
+  meta: number | null;
+  ganhos: number;
+  faltam: number;
+  /** Pontos-base; `null` sem meta (a tela mostra "-"). */
+  pctMeta: number | null;
+  /** Hoje conta como restante; mês fechado = 0 (a tela mostra "-"). */
+  diasRestantes: number;
+  /** Ganhos por dia, sem arredondar: a tela mostra com `umaCasa`. */
+  ritmoNecessario: number;
+  ritmoAtual: number;
+  projecao: number;
+  situacao: Situacao;
+};
+
+const diasDoMes = (mes: string) =>
+  new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate();
+
+/**
+ * Meta e ritmo do mês (Parte 4): as fórmulas da planilha, lidas em 02/12/2026. `hoje` ('AAAA-MM-DD',
+ * Brasília) conta como dia restante, então no dia 1º o ritmo atual e a projeção são 0. A projeção usa o
+ * ritmo atual sem arredondar. Sem meta, as contas seguem com 0, como a célula vazia de lá.
+ */
+export function ritmoDoMes({
+  meta,
+  ganhos,
+  mes,
+  hoje,
+}: {
+  meta: number | null;
+  ganhos: number;
+  mes: string;
+  hoje: string;
+}): RitmoDoMes {
+  const dias = diasDoMes(mes);
+  const mesDeHoje = hoje.slice(0, 7);
+  const diasRestantes =
+    mesDeHoje > mes ? 0 : mesDeHoje < mes ? dias : dias - Number(hoje.slice(8, 10)) + 1;
+  const passados = dias - diasRestantes;
+  const faltam = Math.max(0, (meta ?? 0) - ganhos);
+  const projecao = passados > 0 ? Math.round((ganhos * dias) / passados) : 0;
+  return {
+    meta,
+    ganhos,
+    faltam,
+    pctMeta: taxa(ganhos, meta ?? 0),
+    diasRestantes,
+    ritmoNecessario: diasRestantes > 0 ? faltam / diasRestantes : 0,
+    ritmoAtual: passados > 0 ? ganhos / passados : 0,
+    projecao,
+    situacao: meta === null ? 'Defina a meta' : projecao >= meta ? 'No caminho' : 'Atrasado',
+  };
+}
+
+/** Ritmo com uma casa e vírgula: 1,3666… → "1,4". */
+export const umaCasa = (n: number) => (Math.round(n * 10) / 10).toFixed(1).replace('.', ',');
