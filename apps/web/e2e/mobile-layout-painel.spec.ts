@@ -33,7 +33,28 @@ for (const [largura, altura] of [
   }) => {
     await page.setViewportSize({ width: largura, height: altura });
     await login(page, 'diretor');
-    await page.goto('/relatorios/painel');
+    // Pelo menu (Gabriel, 02/12/2026): no celular pela tela Mais; a partir de 768 px pela sidebar
+    // (recolhida em trilho no tablet em pé), com só o Painel aceso, não Relatórios.
+    if (largura < 768) {
+      await page.goto('/mais');
+      await page
+        .getByRole('navigation', { name: 'Mais seções' })
+        .getByRole('link', { name: /Painel comercial/ })
+        .click();
+    } else {
+      await page.goto('/dashboard');
+      await page.locator('#app-sidebar a[href="/relatorios/painel"]').click();
+    }
+    await page.waitForURL(/\/relatorios\/painel$/);
+    if (largura >= 768) {
+      await expect(page.locator('#app-sidebar a[href="/relatorios/painel"]')).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await expect(page.locator('#app-sidebar a[href="/relatorios"]')).not.toHaveAttribute(
+        'aria-current',
+      );
+    }
     for (const bloco of ['Resumo do mês', 'Por closer', 'Por origem', 'Conferência']) {
       const h = page.getByRole('heading', { level: 2, name: bloco, exact: true });
       await h.scrollIntoViewIfNeeded();

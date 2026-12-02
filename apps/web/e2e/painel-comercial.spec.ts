@@ -52,13 +52,27 @@ test.afterAll(async () => {
 });
 
 for (const usuario of ['diretor', 'ana']) {
-  test(`${usuario} abre Relatórios → "Painel comercial" e vê os blocos com os rótulos da planilha`, async ({
+  test(`${usuario} abre "Painel comercial" pela sidebar e vê os blocos com os rótulos da planilha`, async ({
     page,
   }) => {
     await login(page, usuario);
     await page.goto('/relatorios');
-    await page.getByRole('link', { name: 'Painel comercial' }).click();
+    // Item próprio do menu, logo abaixo de Relatórios (Gabriel, 02/12/2026); o botão do topo saiu.
+    const lateral = page.getByRole('navigation', { name: 'Navegação lateral' });
+    const nomes = (await lateral.getByRole('link').allTextContents()).map((t) => t.trim());
+    expect(nomes.indexOf('Painel comercial')).toBe(nomes.indexOf('Relatórios') + 1);
+    await expect(
+      page.getByRole('main').getByRole('link', { name: 'Painel comercial' }),
+    ).toHaveCount(0);
+    await lateral.getByRole('link', { name: 'Painel comercial' }).click();
     await page.waitForURL(/\/relatorios\/painel/);
+    await expect(lateral.getByRole('link', { name: 'Painel comercial' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(lateral.getByRole('link', { name: 'Relatórios' })).not.toHaveAttribute(
+      'aria-current',
+    );
     await expect(page.getByRole('heading', { level: 1, name: 'Painel comercial' })).toBeVisible();
     for (const bloco of [
       'Resumo do mês',

@@ -84,8 +84,8 @@ export const NOVIDADES: readonly Novidade[] = [
     icone: 'chart',
     titulo: 'Painel comercial',
     texto:
-      'Em Relatórios, toque em “Painel comercial” para ver as contas da planilha de controle: reuniões marcadas e feitas, ganhos, perdas, no show e conversão do mês contra o mês anterior, por closer, por origem e por perfil. Escolha outro mês no campo “Mês”.',
-    onde: 'Relatórios → “Painel comercial”',
+      'No menu, logo abaixo de Relatórios, toque em “Painel comercial” para ver as contas da planilha de controle: reuniões marcadas e feitas, ganhos, perdas, no show e conversão do mês contra o mês anterior, por closer, por origem e por perfil. Escolha outro mês no campo “Mês”. No celular, ele fica em “Mais”.',
+    onde: 'Menu → “Painel comercial” (no celular, “Mais”)',
     href: '/relatorios/painel',
   },
   {

@@ -4,6 +4,7 @@ import { pendingAccessRequests } from '@/lib/access-requests';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ACOMPANHAMENTO_ITEM, ADMIN_ITEM, MORE_ITEMS } from '@/components/shell/nav-items';
+import { comPainel, PAINEL_ITEM } from '@/components/shell/nav-menu';
 import { AbasMobile } from '@/components/acompanhamento/abas-mobile';
 import { ChatBadge } from '@/components/inbox';
 import { InboxCard } from '@/components/inbox-card';
@@ -18,6 +19,7 @@ export const metadata = { title: 'Mais' };
 const HINT: Record<string, string> = {
   '/leads': 'Busca, filtros e CSV',
   '/relatorios': 'Filtros, CSV e resumo',
+  [PAINEL_ITEM.href]: 'Contas do mês por closer',
   '/chat': 'Geral e conversas',
   '/equipe': 'Pessoas e números',
   '/playbook': 'Scripts de objeção',
@@ -32,7 +34,8 @@ export default async function MorePage() {
   // Cargo Acompanhamento: só o módulo; o push da Fila do dia vale para ele também (D12).
   const commercial = hasCommercialAccess(me.role);
   const items = [
-    ...(commercial ? MORE_ITEMS : []),
+    // Painel comercial (NPAC-97) logo depois de Relatórios, só a liderança.
+    ...(commercial ? (isLeader(me.role) ? comPainel(MORE_ITEMS) : MORE_ITEMS) : []),
     ...(me.modules.mentoria ? [ACOMPANHAMENTO_ITEM] : []),
     ...(isLeader(me.role) ? [ADMIN_ITEM] : []),
   ];
