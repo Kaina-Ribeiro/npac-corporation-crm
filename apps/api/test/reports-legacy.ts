@@ -2,7 +2,8 @@
 // (docs/plans/desempenho.md, T3.2). Serve só de referência ao teste de equivalência em
 // reports.e2e.test.ts: a versão nova tem de responder byte a byte igual. Não alterar, salvo
 // número novo pedido pelo cliente, no mesmo PR (NPAC-48: `saleBonus` do SDR; NPAC-83: realizada só a
-// primeira do lead, no dia da reunião).
+// primeira do lead, no dia da reunião; NPAC-97 Parte 5: % No Show = no show ÷ marcadas pela data da reunião, `null`
+// sem marcada).
 import { BadRequestException } from '@nestjs/common';
 import { withUser, type Db } from '@npac/db';
 import { spDayRange, TIERS, type AuthUser } from '@npac/shared';
@@ -81,6 +82,7 @@ function numeric(row: Record<string, unknown>) {
   return Object.fromEntries(
     Object.entries(row).map(([k, v]) => {
       if (k === 'name' || k === 'id' || k === 'date') return [k, v];
+      if (v === null && k === 'noShowBps') return [k, null];
       const n = Number(v ?? 0);
       if (!Number.isSafeInteger(n)) throw new BadRequestException('Total fora do limite suportado');
       return [k, n];
@@ -116,7 +118,7 @@ export class LegacyReportsService {
     sales as(select d.* from deals d where d.lead_id in(select id from scope) and d.reversed_at is null and d.closed_at>=${start.toISOString()} and d.closed_at<${end.toISOString()}
       and (${q.sdrId ?? null}::text is null or d.sdr_id=${q.sdrId ?? null}) and (${q.closerId ?? null}::text is null or d.closer_id=${q.closerId ?? null}) and (${q.productId ?? null}::uuid is null or d.product_id=${q.productId ?? null}::uuid)),
     first_done as(select distinct on (m.lead_id) m.id from meetings m where m.lead_id in(select id from scope) and m.canceled_at is null and m.outcome='DONE' order by m.lead_id,m.scheduled_at,m.id),
-    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,m.canceled_at,
+    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,m.canceled_at,m.scheduled_at,
       case when m.outcome='DONE' and f.id is null then null else m.outcome end as outcome,
       case when m.outcome='DONE' then case when f.id is null then null else m.scheduled_at end else m.outcome_at end as outcome_at
       from meetings m left join first_done f on f.id=m.id where m.lead_id in(select id from scope) and m.canceled_at is null and (${q.closerId ?? null}::text is null or m.closer_id=${q.closerId ?? null})),
@@ -145,7 +147,7 @@ export class LegacyReportsService {
           sql`${base} select s.product_id as id, p.name as name,count(*) as sales,sum(s.total_cents) as "soldCents",round(avg(s.total_cents)) as "ticketCents" from sales s join products p on p.id=s.product_id group by s.product_id,p.name order by sum(s.total_cents) desc`,
         );
         const rates = await tx.execute<Record<string, unknown>>(
-          sql`${base}, outcomes as(select count(*) filter(where outcome='DONE') as done,count(*) filter(where outcome='NO_SHOW') as no_show from calls where outcome_at>=${start.toISOString()} and outcome_at<${end.toISOString()}) select coalesce(round(10000.0*no_show/nullif(done+no_show,0)),0) as "noShowBps",coalesce(round(10000.0*done/nullif(done+no_show,0)),0) as "attendanceBps" from outcomes`,
+          sql`${base}, outcomes as(select count(*) filter(where outcome='DONE') as done,count(*) filter(where outcome='NO_SHOW') as no_show from calls where outcome_at>=${start.toISOString()} and outcome_at<${end.toISOString()}) select round(10000.0*(select count(*) from calls where outcome='NO_SHOW' and scheduled_at>=${start.toISOString()} and scheduled_at<${end.toISOString()})/nullif((select count(*) from calls where scheduled_at>=${start.toISOString()} and scheduled_at<${end.toISOString()}),0)) as "noShowBps",coalesce(round(10000.0*done/nullif(done+no_show,0)),0) as "attendanceBps" from outcomes`,
         );
         const bySdr = await tx.execute<Record<string, unknown>>(
           sql`${base}, a as(select sdr_id as id,count(*) as leads,count(*) filter(where tier='P0') as p0,count(*) filter(where tier='P1') as p1,count(*) filter(where tier='P2') as p2,count(*) filter(where tier::text='DESCOBRINDO') as descobrindo from scope where created_at>=${start.toISOString()} and created_at<${end.toISOString()} group by sdr_id),
@@ -161,10 +163,12 @@ export class LegacyReportsService {
         const byCloser = await tx.execute<Record<string, unknown>>(
           sql`${base}, a as(select closer_id as id,count(*) filter(where created_at>=${start.toISOString()} and created_at<${end.toISOString()}) as meetings,
          count(*) filter(where outcome='DONE' and outcome_at>=${start.toISOString()} and outcome_at<${end.toISOString()}) as done,
-         count(*) filter(where outcome='NO_SHOW' and outcome_at>=${start.toISOString()} and outcome_at<${end.toISOString()}) as no_show from calls
-         where (created_at>=${start.toISOString()} and created_at<${end.toISOString()}) or (outcome_at>=${start.toISOString()} and outcome_at<${end.toISOString()}) group by closer_id),
+         count(*) filter(where outcome='NO_SHOW' and outcome_at>=${start.toISOString()} and outcome_at<${end.toISOString()}) as no_show,
+         count(*) filter(where scheduled_at>=${start.toISOString()} and scheduled_at<${end.toISOString()}) as booked,
+         count(*) filter(where outcome='NO_SHOW' and scheduled_at>=${start.toISOString()} and scheduled_at<${end.toISOString()}) as booked_no_show from calls
+         where (created_at>=${start.toISOString()} and created_at<${end.toISOString()}) or (outcome_at>=${start.toISOString()} and outcome_at<${end.toISOString()}) or (scheduled_at>=${start.toISOString()} and scheduled_at<${end.toISOString()}) group by closer_id),
         b as(select closer_id as id,count(*) as sales,sum(total_cents) as cents from sales group by closer_id),actors as(select id from a union select id from b)
-        select u.id,u.name,coalesce(a.meetings,0) as meetings,coalesce(a.done,0) as done,coalesce(a.no_show,0) as "noShow",coalesce(b.sales,0) as sales,coalesce(b.cents,0) as "soldCents",coalesce(round(10000.0*b.sales/nullif(a.done,0)),0) as "conversionBps",coalesce(round(10000.0*a.no_show/nullif(a.done+a.no_show,0)),0) as "noShowBps"
+        select u.id,u.name,coalesce(a.meetings,0) as meetings,coalesce(a.done,0) as done,coalesce(a.no_show,0) as "noShow",coalesce(b.sales,0) as sales,coalesce(b.cents,0) as "soldCents",coalesce(round(10000.0*b.sales/nullif(a.done,0)),0) as "conversionBps",round(10000.0*a.booked_no_show/nullif(a.booked,0)) as "noShowBps"
         from actors x join "user" u on u.id=x.id left join a on a.id=x.id left join b on b.id=x.id order by coalesce(b.cents,0) desc,u.name`,
         );
         // Um ponto por dia (Brasília) para os gráficos; dias sem movimento entram zerados.
