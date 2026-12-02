@@ -5,6 +5,7 @@
  */
 const VERB: Record<string, string> = {
   'lead.created': 'cadastrou',
+  'lead.imported': 'importou',
   'lead.updated': 'atualizou os dados de',
   'lead.moved': 'mudou a etapa de',
   'lead.reassigned': 'trocou o responsável de',

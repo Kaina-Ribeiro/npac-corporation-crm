@@ -76,6 +76,18 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-94-importar-leads',
+    data: '2026-12-01',
+    para: ['sdr'],
+    tipo: 'novo',
+    icone: 'list',
+    titulo: 'Importar leads de uma planilha',
+    texto:
+      'Em Leads, toque em “Importar” e escolha a planilha (Excel ou CSV): só Nome e Telefone são obrigatórios. Antes de entrar, o CRM mostra quantos são novos e quantos já estão no CRM. Os leads vão para Criando Relacionamento e aparecem no seu Hoje. “Baixar modelo” traz a planilha pronta.',
+    onde: 'Leads → “Importar”',
+    href: '/leads/importar',
+  },
+  {
     id: 'npac-95-relatorio-sdr',
     data: '2026-12-01',
     para: ['sdr'],

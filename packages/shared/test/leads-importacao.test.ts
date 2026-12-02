@@ -52,6 +52,7 @@ describe('lerListaDeLeads', () => {
       instagram: 'ana.souza',
       email: 'ana@exemplo.com',
       descricao: 'Quer sair das dívidas',
+      renda: 'DESCOBRINDO',
       erros: [],
     });
   });
@@ -70,9 +71,57 @@ describe('lerListaDeLeads', () => {
   });
 
   it('coluna que o CRM não usa fica de fora e aparece na lista de ignoradas', () => {
-    const r = ler('Nome,Telefone,Cidade,Renda\nAna Souza,11988887777,Recife,10 mil');
-    expect(r.colunasIgnoradas).toEqual(['Cidade', 'Renda']);
+    const r = ler('Nome,Telefone,Cidade,Bairro\nAna Souza,11988887777,Recife,Boa Viagem');
+    expect(r.colunasIgnoradas).toEqual(['Cidade', 'Bairro']);
     expect(r.linhas).toHaveLength(1);
+  });
+
+  // 6B (Igor, 01/12): a lista pode trazer a renda; vazia = Descobrindo renda (o SDR completa na ficha).
+  describe('renda', () => {
+    const renda = (valor: string) => {
+      const l = ler(`Nome;Telefone;Renda\nAna Souza;11988887777;${valor}`).linhas[0]!;
+      return l.erros.length ? l.erros : l.renda;
+    };
+
+    it('sem a coluna ou vazia, o lead entra com Descobrindo renda', () => {
+      expect(ler('Ana Souza;11988887777').linhas[0]!.renda).toBe('DESCOBRINDO');
+      expect(renda('')).toBe('DESCOBRINDO');
+      expect(renda('Descobrindo renda')).toBe('DESCOBRINDO');
+    });
+
+    it('reconhece a coluna com os títulos de sempre', () => {
+      expect(ler('Nome;Telefone;Faixa de renda\nAna Souza;11988887777;').colunas.renda).toBe(
+        'Faixa de renda',
+      );
+    });
+
+    it.each([
+      ['R$ 5–8 mil', 'R5_8K'],
+      ['5 a 8 mil', 'R5_8K'],
+      ['R$ 6.500', 'R5_8K'],
+      ['8-15 mil', 'R8_15K'],
+      ['10 mil', 'R8_15K'],
+      ['R$ 12.000,00', 'R8_15K'],
+      ['12k', 'R8_15K'],
+      ['15 a 50 mil', 'R15_50K'],
+      ['20000', 'R15_50K'],
+      ['R$ 50 mil+', 'R50K_PLUS'],
+      ['acima de 50 mil', 'R50K_PLUS'],
+      ['100 mil', 'R50K_PLUS'],
+    ])('"%s" vira a faixa %s', (valor, faixa) => {
+      expect(renda(valor)).toBe(faixa);
+    });
+
+    it('abaixo de R$ 5 mil o CRM não cadastra (como o formulário do Google)', () => {
+      expect(renda('3 mil')).toEqual(['Renda abaixo de R$ 5 mil (o CRM não cadastra)']);
+      expect(renda('R$ 2.500')).toEqual(['Renda abaixo de R$ 5 mil (o CRM não cadastra)']);
+    });
+
+    it('texto que não é renda vira erro com a dica', () => {
+      expect(renda('boa')).toEqual([
+        'Renda não reconhecida (use 5 a 8 mil, 8 a 15 mil, 15 a 50 mil, 50 mil+ ou deixe vazio)',
+      ]);
+    });
   });
 
   it('pula linha vazia sem contar como erro', () => {

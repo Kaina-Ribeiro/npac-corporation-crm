@@ -10,6 +10,7 @@ import {
 } from '@npac/shared/screen-prefs';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import Link from 'next/link';
 import { LeadsBrowser } from '@/components/leads-browser';
 import { ApiError, apiGet } from '@/lib/api';
 import { prefsCookie } from '@/lib/screen-prefs';
@@ -62,6 +63,16 @@ export default async function LeadsPage({
       key={active?.id ?? 'all'}
       initialData={data}
       canCreate={!!me && (isLeader(me.role) || me.canProspect)}
+      importar={
+        me && (isLeader(me.role) || me.canProspect) ? (
+          <Link
+            href="/leads/importar"
+            className="rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-black/10 dark:ring-white/15"
+          >
+            Importar
+          </Link>
+        ) : null
+      }
       catalog={catalog}
       // Quem é SDR e Closer (NPAC-90) usa a lista como SDR; nos leads dos outros SDRs a janelinha
       // de etapa vira a do closer (`comoCloser`).

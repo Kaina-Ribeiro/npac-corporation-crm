@@ -3,6 +3,7 @@
 // confere cada linha com as regras do cadastro (`leadCreateSchema`). Se o contato já está no CRM, quem diz é a API.
 
 import { lerCsv, separadorDoCsv } from './csv-ler.js';
+import type { IncomeBand } from './enums.js';
 import { normalizeEmail, normalizeInstagram, normalizePhoneBR } from './normalize.js';
 
 /** Linhas de dados por importação (suposição do NPAC-94: mais que isso, dividir o arquivo). */
@@ -16,7 +17,14 @@ const EMAIL_MAX = 254;
 const EMAIL =
   /^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
 
-export const CAMPOS_IMPORTACAO = ['nome', 'telefone', 'instagram', 'email', 'descricao'] as const;
+export const CAMPOS_IMPORTACAO = [
+  'nome',
+  'telefone',
+  'instagram',
+  'email',
+  'descricao',
+  'renda',
+] as const;
 export type CampoImportacao = (typeof CAMPOS_IMPORTACAO)[number];
 
 /** Títulos que a equipe escreve na planilha, já sem acento, minúsculos e com espaço no lugar de pontuação. */
@@ -52,6 +60,7 @@ const TITULOS: Record<CampoImportacao, readonly string[]> = {
     'nota',
     'notas',
   ],
+  renda: ['renda', 'renda mensal', 'faixa', 'faixa de renda', 'faixa renda'],
 };
 
 const chave = (t: string) =>
@@ -75,6 +84,8 @@ export type LinhaImportacao = {
   instagram: string | null;
   email: string | null;
   descricao: string | null;
+  /** Faixa do cadastro; sem a coluna ou vazia, "Descobrindo renda" (6B). */
+  renda: IncomeBand;
   /** Vazio = a linha pode entrar. */
   erros: string[];
   /** Linha anterior da lista com o mesmo telefone, Instagram ou e-mail. */
@@ -103,6 +114,18 @@ export type PreviaImportacao = Omit<ListaDeLeads, 'ok' | 'linhas'> & {
   jaNoCrm: number;
   comErro: number;
   linhas: LinhaDaPrevia[];
+};
+/** Resposta de `POST /leads/import`: só o que a tela precisa para o resumo (sem ecoar contato). */
+export type ResultadoImportacao = {
+  criados: number;
+  jaNoCrm: number;
+  comErro: number;
+  linhas: {
+    linha: number;
+    nome: string;
+    situacao: 'CRIADO' | 'JA_NO_CRM' | 'ERRO';
+    erros: string[];
+  }[];
 };
 /** A prévia mostra só o começo da descrição; a importação grava ela inteira. */
 export const PREVIA_DESCRICAO_MAX = 140;
@@ -180,6 +203,9 @@ export function lerListaDeLeads(texto: string): ResultadoLista {
     if (email !== null && (email.length > EMAIL_MAX || !EMAIL.test(email)))
       erros.push('E-mail inválido');
     const descricao = cel('descricao') || null;
+    const faixa = lerRenda(cel('renda'));
+    if (typeof faixa !== 'string') erros.push(faixa.erro);
+    const renda: IncomeBand = typeof faixa === 'string' ? faixa : 'DESCOBRINDO';
     if (descricao && descricao.length > DESCRICAO_MAX) {
       erros.push(`Descrição muito longa (até ${milhar(DESCRICAO_MAX)} letras)`);
     }
@@ -191,6 +217,7 @@ export function lerListaDeLeads(texto: string): ResultadoLista {
       instagram,
       email,
       descricao,
+      renda,
       erros,
     };
     if (erros.length) return resultado;
@@ -209,4 +236,35 @@ export function lerListaDeLeads(texto: string): ResultadoLista {
   });
 
   return { ok: true, semTitulos, colunas, colunasIgnoradas, linhas };
+}
+
+const RENDA_ERRO =
+  'Renda não reconhecida (use 5 a 8 mil, 8 a 15 mil, 15 a 50 mil, 50 mil+ ou deixe vazio)';
+
+/** Número escrito no Brasil: "12.000,50", "12.000", "12,5", "12000". */
+function numeroBr(t: string): number {
+  if (t.includes(',')) return Number(t.replace(/\./g, '').replace(',', '.'));
+  if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, ''));
+  return Number(t);
+}
+
+/**
+ * Renda da planilha → faixa do cadastro (6B). Vazia ou "Descobrindo renda" = DESCOBRINDO. Faixa ("5 a 8 mil",
+ * "R$ 5–8 mil", "50 mil+") vale pelo começo; valor ("10 mil", "R$ 12.000", "12k") cai na faixa dele. Abaixo de R$ 5 mil o
+ * CRM não cadastra (a mesma regra do formulário do Google, NPAC-42).
+ */
+export function lerRenda(texto: string): IncomeBand | { erro: string } {
+  const t = chave(texto);
+  if (!t || t.startsWith('descobrindo') || t === 'nao sei' || t === 'nao informou')
+    return 'DESCOBRINDO';
+  const numeros = [...texto.matchAll(/\d+(?:[.,]\d+)*/g)].map((m) => numeroBr(m[0]));
+  if (numeros.length === 0 || numeros.some((n) => !Number.isFinite(n))) return { erro: RENDA_ERRO };
+  const milhar = /\bmil\b|\d\s*k\b/.test(t) ? 1000 : 1;
+  const reais = numeros[0]! < 1000 ? numeros[0]! * milhar : numeros[0]!;
+  if (reais < 1000 && milhar === 1) return { erro: RENDA_ERRO };
+  if (reais < 5000) return { erro: 'Renda abaixo de R$ 5 mil (o CRM não cadastra)' };
+  if (reais < 8000) return 'R5_8K';
+  if (reais < 15000) return 'R8_15K';
+  if (reais < 50000) return 'R15_50K';
+  return 'R50K_PLUS';
 }

@@ -20,7 +20,7 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
     .addHook('onRoute', (route) => {
       if (/^\/api\/mentoria\/[^/]+\/importar(\/previa)?$/.test(route.url))
         route.bodyLimit = 25 * 1024 * 1024;
-      else if (/^\/api\/leads\/import(\/preview)?$/.test(route.url))
+      else if (/^\/api\/leads\/import(\/preview|\/planilha)?$/.test(route.url))
         route.bodyLimit = 6 * 1024 * 1024;
     });
   // Respostas podem carregar dado pessoal: nada vai para cache. A rota que define o próprio
