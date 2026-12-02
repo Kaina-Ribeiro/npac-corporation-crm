@@ -27,7 +27,7 @@ export type SaleMethodKey = (typeof SALE_METHOD_KEYS)[number];
  * registrada de um lead em Agendou Pagamento (NPAC-59). A saída (lead deixa a Venda, venda
  * estornada) é por gatilho no banco (0066).
  * Forma de pagamento (NPAC-96, Igor 01/12/2026, "1C"): no boleto, a renda vale R$ 0. Quem decide é o
- * gatilho `sdr_sale_marks_bonus` (0101): com a venda já registrada, vale a forma do registro; sem
+ * gatilho `sdr_sale_marks_bonus` (0102): com a venda já registrada, vale a forma do registro; sem
  * ela, a que o SDR escolheu (`method`), trocada pela do closer quando ele registrar.
  */
 export async function recordSaleMark(

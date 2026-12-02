@@ -1,0 +1,4 @@
+-- NPAC-94: lead importado em lote entra na timeline como 'lead.imported'. O gatilho notify_from_timeline só avisa os
+-- tipos da lista dele, então importar 500 leads para um SDR não gera 500 avisos nem 500 pushes.
+ALTER TABLE "lead_timeline" DROP CONSTRAINT "timeline_kind_allowed";--> statement-breakpoint
+ALTER TABLE "lead_timeline" ADD CONSTRAINT "timeline_kind_allowed" CHECK ("lead_timeline"."kind" in ('lead.created','lead.updated','lead.moved','lead.reassigned','lead.deleted','lead.called','lead.contact_rescheduled','note.created','note.updated','task.created','task.updated','meeting.scheduled','meeting.rescheduled','meeting.canceled','meeting.outcome','meeting.no_show','meeting.confirmed','sale.registered','sale.pending','sale.reversed','payment.pending','payment.received','form.received','lead.imported'));

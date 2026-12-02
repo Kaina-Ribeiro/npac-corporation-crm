@@ -81,6 +81,10 @@
     "./acessos": {
       "types": "./dist/acessos.d.ts",
       "default": "./dist/acessos.js"
+    },
+    "./leads-importacao": {
+      "types": "./dist/leads-importacao.d.ts",
+      "default": "./dist/leads-importacao.js"
     }
   },
   "scripts": {

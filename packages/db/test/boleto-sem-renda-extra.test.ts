@@ -11,7 +11,7 @@ import { closeTestConnections, createEmptyTestDb, ownerSql } from '../src/testin
 
 // NPAC-96 (Igor, 01/12/2026, "1C, 2A, 3A, 4A"): venda no boleto não dá a renda extra do SDR. O SDR
 // escolhe a forma ao marcar; registrada a venda, vale a do closer. Parcial ganha normal. As vendas no
-// boleto que já tinham somado perdem a renda (a 0101 corrige).
+// boleto que já tinham somado perdem a renda (a 0102 corrige).
 const BANCO = 'npac_test_boleto_sem_renda';
 const owner = ownerSql(BANCO);
 const MIGRATION = 'boleto_sem_renda_extra';
@@ -68,7 +68,7 @@ async function registrar(l: string, method: string, { estornada = false } = {}) 
       ${estornada ? 'u-ana' : null}) returning id`);
 }
 
-/** Marcação do SDR com o valor do catálogo (2000); `method` só depois da 0101. */
+/** Marcação do SDR com o valor do catálogo (2000); `method` só depois da 0102. */
 async function marcar(l: string, method?: string) {
   if (method === undefined)
     return id(owner`
@@ -110,7 +110,7 @@ beforeAll(async () => {
     insert into products (code, name, closer_id, price_cents, sdr_bonus_cents)
     values ('NACAO_COMPLETO', 'Nação Completo', 'u-sonia', 350000, 2000) returning id`);
 
-  // Antes da 0101: a venda de Nação no boleto (o caso do Igor), uma no Pix, uma Parcial, uma ainda a
+  // Antes da 0102: a venda de Nação no boleto (o caso do Igor), uma no Pix, uma Parcial, uma ainda a
   // registrar e uma no boleto com a marcação já cancelada.
   for (const nome of ['boleto', 'pix', 'parcial', 'a-registrar', 'cancelada']) {
     antes[nome] = await lead();
@@ -127,7 +127,7 @@ beforeAll(async () => {
 
 afterAll(closeTestConnections);
 
-describe('vendas de antes da 0101 (4A)', () => {
+describe('vendas de antes da 0102 (4A)', () => {
   it('a venda registrada no boleto perde a renda extra; o valor do catálogo fica guardado', async () => {
     expect(await marcacao(antes.boleto!)).toEqual({ cents: 0, catalogo: 2000, forma: 'BANK_SLIP' });
   });

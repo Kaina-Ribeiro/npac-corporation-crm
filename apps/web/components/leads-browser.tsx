@@ -1,7 +1,7 @@
 'use client';
 import type { LeadCatalog, LeadDTO, Page, Role, SavedViewDTO } from '@npac/shared';
 import { INCOME_BAND_LABELS, isLeader, TIER_LABELS } from '@npac/shared/enums';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { clientApi } from '@/lib/client-api';
 import { confirmLeaveSale } from '@/lib/leave-sale';
@@ -51,6 +51,7 @@ let aberturas = 0;
 export function LeadsBrowser({
   initialData,
   canCreate,
+  importar,
   catalog,
   role,
   views: initialViews = [],
@@ -62,6 +63,8 @@ export function LeadsBrowser({
 }: {
   initialData: Page<LeadDTO>;
   canCreate: boolean;
+  /** Botão "Importar" (NPAC-94), montado no servidor para não pesar no JS de /leads. */
+  importar?: ReactNode;
   catalog: LeadCatalog;
   role: Role;
   views?: SavedViewDTO[];
@@ -406,6 +409,7 @@ export function LeadsBrowser({
             ]}
           />
         )}
+        {importar}
         {canCreate && (
           <Link
             href="/leads/new"

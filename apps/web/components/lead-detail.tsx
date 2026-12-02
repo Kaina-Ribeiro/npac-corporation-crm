@@ -63,6 +63,7 @@ const dayMonth = (s: string) =>
 const started = (at: string) => new Date(at).getTime() <= Date.now();
 const EVENT_LABEL: Record<string, string> = {
   'lead.created': 'Lead cadastrado',
+  'lead.imported': 'Lead importado',
   'lead.updated': 'Dados atualizados',
   'lead.moved': 'Etapa alterada',
   'lead.reassigned': 'Responsável alterado',

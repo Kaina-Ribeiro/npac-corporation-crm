@@ -39,7 +39,18 @@ pnpm 12 + Turborepo, Node ≥22, Postgres 16 no Docker. Prefixos: `api/` = `apps
   env Zod `api/config/env.ts`
 - **Leads:** rotas/leitura/escrita `api/leads/leads.controller.ts`, `leads.service.ts`,
   `lead-mutations.service.ts` · filtros/SQL `leads.repository.ts` · timeline+audit
-  `activity.ts` (`recordActivity`) · notas/tarefas `lead-activity.*`
+  `activity.ts` (`recordActivity`) · notas/tarefas `lead-activity.*` · **importar em lote** (NPAC-94, Igor 01/12/2026
+  "1C, 2A, 3A, 4A, 5A, 6B", plano `docs/plans/npac-94-importar-leads.md`): tela `/leads/importar`
+  (`components/importar-leads.tsx`, 3 passos; botão "Importar" ao lado de "Novo lead") para a liderança (escolhe o SDR da
+  lista) e quem atua como SDR (para si); leitura `sh/leads-importacao.ts` (`@npac/shared/leads-importacao`, sem zod;
+  CSV com vírgula, ponto e vírgula ou tab pelo `sh/csv-ler.ts`; títulos reconhecidos; sem títulos A = Nome e B = Telefone;
+  renda por `lerRenda`: vazia = Descobrindo, abaixo de R$ 5 mil é erro; até 2.000 linhas); API `api/leads/lead-import.*`:
+  `POST /leads/import/preview` (novo, já no CRM sem dizer de quem, erro), `POST /leads/import` (`{ texto, sdrId?, source,
+sourceOther? }`; refaz a leitura na transação com os locks do cadastro, pula quem já existe, grava em Criando
+  Relacionamento com o próximo contato às 23:59 de hoje para cair no Hoje, auditoria `lead.import` só com contagens),
+  `POST /leads/import/planilha` (.xlsx em base64 → texto, `lead-import-planilha.ts`) e `GET /leads/import/modelo`
+  (modelo com a renda em lista); corpo até 6 MB (`app.setup.ts`). O histórico grava `lead.imported` (0101), que **não
+  gera aviso** (o `notify_from_timeline` só avisa os tipos da lista dele): importar 500 leads não vira 500 pushes
 - **Resto da API:** reuniões `api/meetings/*` (`cancel.ts` = SQL restrito) · vendas/parcelas/estorno
   `api/finance/finance.service.ts` · relatórios/dashboard/CSV/feed `api/finance/reports.service.ts` ·
   Hoje `api/today/*` · avisos/filtros salvos `api/notifications/notifications.ts`, `views.ts` ·
@@ -870,11 +881,11 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   em Venda Fechada pedem a "Forma de pagamento" (sem valor de início; `method` no `sale-mark`, `soldMethod` no `POST /leads`
   sem a venda; sem ela, 400 no `sale-mark` e 409 `METHOD_REQUIRED` no cadastro; venda direta sem Parcial). No boleto (`BANK_SLIP`) a venda conta para o
   SDR (Vendas), mas a renda extra vale R$ 0; Pix, Cartão e Parcial ganham normal (2A); o boleto pago depois segue sem renda
-  (3A). Registrada a venda, vale a forma do closer (1C). Tudo no banco (0101): `sdr_sale_marks.catalog_bonus_cents` = valor
+  (3A). Registrada a venda, vale a forma do closer (1C). Tudo no banco (0102): `sdr_sale_marks.catalog_bonus_cents` = valor
   do catálogo do dia, `method` = forma, e `bonus_cents` = a renda que vale, gravada pelo gatilho `sdr_sale_marks_bonus`
   (com venda ativa do lead, a forma dela; boleto = 0); `deals_sdr_sale_marks_method` passa a forma do registro às marcações
   ativas. Quem lê a renda soma `bonus_cents`; o balão "Valor a receber por venda feita" (`sdrSaleBonus`) deixa o boleto de
-  fora (valor, contagem e produtos). A 0101 deu às marcações ativas a forma da venda já registrada: as do boleto ficaram
+  fora (valor, contagem e produtos). A 0102 deu às marcações ativas a forma da venda já registrada: as do boleto ficaram
   com R$ 0 (4A). Testes: `db/test/boleto-sem-renda-extra.test.ts`, bloco NPAC-96 de `api/test/venda-do-sdr.e2e.test.ts`,
   `e2e/boleto-sem-renda.spec.ts`.
 - **Campos por etapa** (NPAC-38, 05/11/2026, "1A 2A 3A"): Agendados pedem `meeting` (criada na

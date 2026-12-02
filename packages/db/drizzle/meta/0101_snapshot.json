@@ -1,5 +1,5 @@
 {
-  "id": "298de9c0-cf32-488c-a001-ba21ab62895c",
+  "id": "5b59c7a7-f51a-4147-ab65-5538c5615ca6",
   "prevId": "6b0891f8-41ea-476f-b514-81a77abdc7d0",
   "version": "7",
   "dialect": "postgresql",
@@ -1860,7 +1860,7 @@
       "checkConstraints": {
         "timeline_kind_allowed": {
           "name": "timeline_kind_allowed",
-          "value": "\"lead_timeline\".\"kind\" in ('lead.created','lead.updated','lead.moved','lead.reassigned','lead.deleted','lead.called','lead.contact_rescheduled','note.created','note.updated','task.created','task.updated','meeting.scheduled','meeting.rescheduled','meeting.canceled','meeting.outcome','meeting.no_show','meeting.confirmed','sale.registered','sale.pending','sale.reversed','payment.pending','payment.received','form.received')"
+          "value": "\"lead_timeline\".\"kind\" in ('lead.created','lead.updated','lead.moved','lead.reassigned','lead.deleted','lead.called','lead.contact_rescheduled','note.created','note.updated','task.created','task.updated','meeting.scheduled','meeting.rescheduled','meeting.canceled','meeting.outcome','meeting.no_show','meeting.confirmed','sale.registered','sale.pending','sale.reversed','payment.pending','payment.received','form.received','lead.imported')"
         },
         "timeline_fields_allowed": {
           "name": "timeline_fields_allowed",
@@ -2614,18 +2614,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "catalog_bonus_cents": {
-          "name": "catalog_bonus_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "method": {
-          "name": "method",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "marked_by": {
           "name": "marked_by",
           "type": "text",
@@ -2759,14 +2747,6 @@
         "sdr_sale_mark_bonus": {
           "name": "sdr_sale_mark_bonus",
           "value": "\"sdr_sale_marks\".\"bonus_cents\" >= 0"
-        },
-        "sdr_sale_mark_catalog_bonus": {
-          "name": "sdr_sale_mark_catalog_bonus",
-          "value": "\"sdr_sale_marks\".\"catalog_bonus_cents\" >= 0"
-        },
-        "sdr_sale_mark_method": {
-          "name": "sdr_sale_mark_method",
-          "value": "\"sdr_sale_marks\".\"method\" in ('CARD','PIX','BANK_SLIP','PARTIAL')"
         }
       },
       "isRLSEnabled": false
