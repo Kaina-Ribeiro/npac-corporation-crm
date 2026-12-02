@@ -316,5 +316,22 @@ describe('planilha do Excel', () => {
     ]);
     expect(ws.getCell('E2').dataValidation?.type).toBe('list');
     expect((await h.get('/api/leads/import/modelo', sonia)).status).toBe(403);
+
+    // Igor, 02/12: "colocar a planilha de exemplo". O exemplo fica em aba própria: a importação só lê a "Leads".
+    const exemplo = wb.getWorksheet('Exemplo')!;
+    const linhas = [1, 2, 3, 4].map((n) =>
+      [1, 2, 3, 4, 5, 6].map((c) => exemplo.getRow(n).getCell(c).text),
+    );
+    expect(linhas[0]).toEqual((ws.getRow(1).values as unknown[]).slice(1));
+    const previa = await h.post(PREVIA, { texto: linhas.map((l) => l.join('\t')).join('\n') }, ale);
+    expect(previa.body).toEqual(expect.objectContaining({ novos: 3, jaNoCrm: 0, comErro: 0 }));
+    const lido = await h.post(
+      '/api/leads/import/planilha',
+      { arquivo: (res.body as Buffer).toString('base64') },
+      ale,
+    );
+    expect(lido.status).toBe(200);
+    expect(lido.body.texto).toContain('Nome');
+    expect(lido.body.texto).not.toContain(linhas[1]![0]);
   });
 });

@@ -49,7 +49,8 @@ pnpm 12 + Turborepo, Node ≥22, Postgres 16 no Docker. Prefixos: `api/` = `apps
 sourceOther? }`; refaz a leitura na transação com os locks do cadastro, pula quem já existe, grava em Criando
   Relacionamento com o próximo contato às 23:59 de hoje para cair no Hoje, auditoria `lead.import` só com contagens),
   `POST /leads/import/planilha` (.xlsx em base64 → texto, `lead-import-planilha.ts`) e `GET /leads/import/modelo`
-  (modelo com a renda em lista); corpo até 6 MB (`app.setup.ts`). O histórico grava `lead.imported` (0101), que **não
+  ("Baixar planilha de exemplo": aba "Leads" para preencher, com a renda em lista, e aba "Exemplo" com três pessoas
+  inventadas; a importação só lê a 1ª aba); corpo até 6 MB (`app.setup.ts`). O histórico grava `lead.imported` (0101), que **não
   gera aviso** (o `notify_from_timeline` só avisa os tipos da lista dele): importar 500 leads não vira 500 pushes
 - **Resto da API:** reuniões `api/meetings/*` (`cancel.ts` = SQL restrito) · vendas/parcelas/estorno
   `api/finance/finance.service.ts` · relatórios/dashboard/CSV/feed `api/finance/reports.service.ts` ·
@@ -1249,8 +1250,9 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   que a reunião já tinha quando foi marcada (NPAC-89, Igor "16A"): `GET /meetings` traz `scheduledSetAt` (criação ou a
   última remarcação de horário, pela timeline `meeting.rescheduled` com `scheduledAt`) e `ConfirmationSteps`
   (`lead-detail.tsx`) esconde o lembrete cujo horário já tinha passado nessa hora.
-  O **closer da reunião** (`meetings.closer_id`, NPAC-48, 17/11/2026) recebe só o push de `M15` e `M1`
-  ("Reunião com X às HH:MM", `closerReminderPayload`), sem o pedido de confirmação; se for o próprio dono, um só.
+  O **closer da reunião** (`meetings.closer_id`, NPAC-48, 17/11/2026) recebe o push de `H1` (NPAC-100, Igor 02/12/2026,
+  "2A"), `M15` e `M1` ("Reunião com X às HH:MM", `closerReminderPayload`), sem o pedido de confirmação; se for o próprio
+  dono, um só.
   **Tocar no lembrete abre a ficha do lead** (NPAC-92, Gabriel 01/12/2026, "Sim, faz a ficha"): push e "Abrir no CRM" do
   Telegram levam a `/leads/<id>` (o `meeting_reminder_claim` devolve `lead_id` desde a 0100), e a ficha mostra ao dono do
   lead o mesmo cartão de Avisos e do Hoje (`MeetingReminder`, abaixo do WhatsApp), na janela do lembrete. Avisos e Hoje
