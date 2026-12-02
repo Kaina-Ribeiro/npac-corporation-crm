@@ -53,6 +53,7 @@ sourceOther? }`; refaz a leitura na transação com os locks do cadastro, pula q
   gera aviso** (o `notify_from_timeline` só avisa os tipos da lista dele): importar 500 leads não vira 500 pushes
 - **Resto da API:** reuniões `api/meetings/*` (`cancel.ts` = SQL restrito) · vendas/parcelas/estorno
   `api/finance/finance.service.ts` · relatórios/dashboard/CSV/feed `api/finance/reports.service.ts` ·
+  painel comercial `api/finance/painel.ts` (NPAC-97) ·
   Hoje `api/today/*` · avisos/filtros salvos `api/notifications/notifications.ts`, `views.ts` ·
   chat/handoff/equipe/playbook `api/collab/*` · admin `api/admin/users.ts`, `catalog.ts`, `lgpd.ts`,
   `access-requests.ts` · SSE `api/events/events.controller.ts` + contador `revision.service.ts` · import Firebase `api/import/*` ·
@@ -118,6 +119,25 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   da busca e do cookie em `lib/report-presets.ts` (`periodFilters`, `periodPrefs`). Mês escolhido: borda dourada, atalhos
   sem marca e os balões pretos sem o "Hoje" no fim da linha (`ateHoje`). Testes: `shared/test/dashboard-mes.test.ts`,
   `api/test/dashboard-mes.e2e.test.ts`, `e2e/dashboard-mes.spec.ts`, `e2e/mobile-layout-dashboard-mes.spec.ts`.
+- **Painel comercial** (NPAC-97, 01/12/2026; plano `docs/plans/npac-97-painel-comercial.md`, 5 partes; **Parte 1 pronta:
+  dados, ainda sem tela**): as contas da planilha "CONTROLE COMERCIAL" do gestor, calculadas das reuniões do CRM.
+  `POST /reports/painel` `{ month?: 'AAAA-MM' }` (`@Can('report:all')`: só Head e Diretoria; SDR e closer 403; sem mês = o
+  atual; mês futuro 400 "Escolha um mês que já passou"; auditoria `report.painel` sem dados) devolve o `PainelDTO`: `resumo`
+  (`atual` × `anterior`), `porCloser`, `porOrigem`, `porPerfil` (P0, P1, P2, DESCOBRINDO, sempre as quatro) e `conferencia`.
+  Só contagens e nomes da equipe, nada do lead. **Consulta própria** em `api/finance/painel.ts` (`painelDados(tx, mes,
+agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Relatórios (`reports.service.ts` e
+  `test/reports-legacy.ts` não mudam). Regras: uma linha por reunião **não cancelada** de lead não apagado, pela **data
+  da reunião** (`scheduled_at`), no mês inteiro de Brasília contra o mês anterior inteiro (o Dashboard conta pelo dia do
+  resultado e compara os mesmos dias). **Feita** = `DONE` e a primeira realizada do lead (horário, id, em qualquer mês,
+  NPAC-83); as outras realizadas são **repetidas** (só em Marcadas e na Conferência). A feita se divide pela **etapa
+  atual** do lead: Ganho = `VENDA` (também a venda a registrar), Agendou = `AGENDOU_PAGAMENTO`, Perda = o resto; sempre
+  Feitas = Ganhos + Perdas + Agendou, e o número de um mês passado muda quando o lead anda (estorno vira perda).
+  Marcadas = todas do mês, também as futuras; "sem resultado" = sem resultado e horário já passado. Contas puras em
+  `sh/painel.ts` (`@npac/shared/painel`, sem zod nem importação, fora do barril): `taxa` em pontos-base, **`null` com
+  divisor zero** (a tela mostra "-", nunca 0%), `noShow` = no show ÷ marcadas (4A), `conversao` = ganhos ÷ feitas,
+  `feitasPorMarcadas`, `ganhosPorMarcadas`, `conversaoFechada` = ganhos ÷ (ganhos + perdas), `variacao` ("+12", "-15",
+  "+6,8 pp"). Testes: `shared/test/painel.test.ts`, `api/test/painel.e2e.test.ts` (o cenário chama `painelDados` com um
+  "agora" fixo; a rota usa o relógio de verdade).
 - **Cores e contraste** (achados de design de 17/11/2026, plano `docs/plans/achados-design-17-11.md`): todo texto
   passa de 4,5:1 (WCAG AA) no claro e no escuro. Cada cor tem um significado: **dourado = marca, progresso e
   seleção** (barras da jornada, do PME e das metas; `--gold-deep` em barra/borda, `--gold-text` em texto dourado);
