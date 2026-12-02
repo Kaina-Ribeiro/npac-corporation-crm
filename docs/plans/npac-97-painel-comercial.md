@@ -3,8 +3,8 @@
 Pedido encaminhado pelo Gabriel em 01/12/2026: a planilha "CONTROLE COMERCIAL" (Google Sheets) é o controle geral do
 Ronaldo (Head). "É exatamente o que usamos e precisamos hoje." Respostas e detalhe em `docs/pedidos/caixa.md` (NPAC-97).
 
-**Status:** Partes 1 (contas e dados), 2 (tela, opção D), 3 (Por SDR) e 5 (% no show das marcadas) ✅ prontas em
-02/12/2026. A 4 espera a leitura das fórmulas da planilha.
+**Status:** as 5 partes ✅ prontas em 02/12/2026: 1 (contas e dados), 2 (tela, opção D), 3 (Por SDR), 4 (Meta e ritmo) e
+5 (% no show das marcadas). A 4 está na branch `feat/NPAC-97-meta-e-ritmo`, sem PR: entra na release depois da v0.33.
 
 **Objetivo:** a liderança abre Relatórios → "Painel comercial", escolhe o mês e vê os 7 blocos do Painel da planilha e
 os 4 do Resumo Geral, com as contas e os rótulos de lá, calculados das reuniões do CRM, sem ninguém digitar de novo.
@@ -84,7 +84,7 @@ Divisor zero mostra `-` (como a planilha), nunca `0%`. Conferido contra novembro
 | 1 | Contas e dados: blocos 1, 2, 4, 5 e 6 (shared + API) | nada | ✅ 02/12 |
 | 2 | Tela "Painel comercial" (liderança) com esses blocos | Parte 1 | ✅ 02/12 |
 | 3 | Por SDR com A pagar, custo por venda e participação (bloco 3) | Parte 1 + perguntas 1 e 2 (Igor, 02/12: "1B, 2A") | ✅ 02/12 |
-| 4 | Meta e ritmo (bloco 7) | Parte 2 + pergunta 3 | ⏳ |
+| 4 | Meta e ritmo (bloco 7) | Parte 2 + fórmulas da planilha (lidas em 02/12) | ✅ 02/12 (branch, sem PR) |
 | 5 | % No Show = no show ÷ marcadas no Dashboard, Relatórios e exportações | nada (Gabriel, 02/12: "Sim, em tudo") | ✅ 02/12 |
 
 ### Parte 1 — Contas e dados
@@ -228,16 +228,41 @@ updated_at timestamptz)`; RLS: lê e grava só a liderança (`(select app_role()
 `npac_app` sem DELETE. `PUT /reports/painel/meta { month, ganhos, version }` (409 `VERSION_CONFLICT`), auditoria
 `report.meta.set` só com o mês. Na tela, o campo salva ao sair (padrão do módulo) com o "Salvo".
 
-Contas lidas dos valores da planilha (novembro fechado: meta 70, ganhos 41, faltam 29, 58,6%, dias restantes "-",
-ritmo necessário 0,0, ritmo atual 1,4 = 41 ÷ 30 dias corridos, projeção 41, "Atrasado"):
-`faltam = max(0, meta − ganhos)` · `% da meta = ganhos ÷ meta` · `ritmo atual = ganhos ÷ dias corridos passados` ·
-`ritmo necessário = faltam ÷ dias restantes` · `projeção = ritmo atual × dias do mês`.
+**Fórmulas lidas na planilha em 02/12/2026** (trocam as contas deduzidas dos valores):
 
-- [ ] **Primeiro passo, sem ele não começa:** abrir a planilha em modo de edição e copiar as fórmulas das 9 células do
-      bloco 7 (em especial "Dias restantes", "Projeção" e os textos de "Situação"). Eu só li os valores.
-- [ ] Teste do shared com os números de novembro acima e um mês em andamento (dia 10 de 30).
-- [ ] Migration + teste de RLS (`db/test`): SDR e closer não leem nem gravam; caso no `rls-por-consulta`.
-- [ ] API, tela, e2e (Head digita 70 → recarrega → continua 70; SDR não vê), novidade, `CLAUDE.md`, ITODEV.
+| Célula | Fórmula |
+|---|---|
+| Meta de ganhos do mês | digitada |
+| Ganhos até agora | os Ganhos do Resumo do mês |
+| Faltam | `MÁXIMO(0; meta − ganhos)` |
+| % da meta | `SEERRO(ganhos ÷ meta; "-")` |
+| Dias restantes | `SE(HOJE() >= início do mês seguinte; 0; SE(HOJE() < início do mês; dias do mês; início do mês seguinte − HOJE()))`. Hoje conta como restante; zero aparece como "-" |
+| Ritmo necessário (ganhos/dia) | `SEERRO(faltam ÷ dias restantes; 0)`, uma casa |
+| Ritmo atual (ganhos/dia) | `SEERRO(ganhos ÷ (dias do mês − dias restantes); 0)`, uma casa; no dia 1º dá 0 |
+| Projeção do mês (ganhos) | `ARRED(ritmo atual × dias do mês; 0)`, com o ritmo sem arredondar |
+| Situação | sem meta "Defina a meta"; projeção ≥ meta "No caminho"; senão "Atrasado" (fundo vermelho claro) |
+
+Conferência, novembro/2026 fechado: meta 70, ganhos 41, faltam 29, 58,6%, dias restantes "-", ritmo necessário 0,0, ritmo
+atual 1,4, projeção 41, "Atrasado".
+
+- [x] Fórmulas das 9 células copiadas da planilha (02/12).
+- [x] Teste do shared: novembro, dia 1, dia 10 e último dia de um mês de 30, mês futuro, meta vazia, meta batida.
+- [x] Migration 0105 + teste de RLS (`db/test/comercial-metas.test.ts`): SDR, closer e Acompanhamento não leem nem gravam;
+      o teste-guarda do `rls-por-consulta` varre as políticas novas.
+- [x] API, tela, e2e (Head digita 70 → recarrega → continua 70; 409 com duas pessoas; SDR e closer não veem), novidade
+      `npac-97-meta-e-ritmo`, `CLAUDE.md`.
+- [ ] PR na release depois da v0.33 (a sessão do NPAC-99 também cria uma 0105: quem entrar por último renumera e refaz o
+      `when`) e conferência no ITODEV.
+
+**Como ficou:**
+- O bloco fica no lugar reservado do desenho aprovado (ao lado de Conversão por perfil): o arco dourado com a "% da meta",
+  o campo da meta, os outros números na ordem da planilha e a Situação embaixo, vermelha só em "Atrasado".
+- A `version` 0 no `PUT` quer dizer "ainda sem meta". No 409 a tela mantém o número da outra pessoa e avisa com a frase que
+  o Acompanhamento já usa ("Outra pessoa mudou este campo; o valor dela foi mantido.").
+- Meta de mês fechado pode ser digitada e corrigida; de mês futuro não, porque o seletor não oferece (400, como a leitura).
+- Pela regra da tabela (1 a 9999, sem DELETE), a meta gravada se troca, mas não se apaga: campo vazio avisa "Digite um
+  número inteiro de 1 a 9999.".
+- Igual à planilha: no dia 1º a Situação é sempre "Atrasado", porque o ritmo ainda é 0.
 
 **Pronto quando:** com a meta 70 e os dados de teste de novembro, a tela mostra os 9 valores da planilha.
 
@@ -268,8 +293,7 @@ muda, então Comparecimento + No-show deixa de somar 100%: conferir as telas ond
 2. Lead de Evento ou Sala Secreta que subir para o CRM fica com um SDR dono (o importar pede um). Esse SDR recebe pela
    reunião feita, ou Evento e Sala Secreta não pagam SDR, como na planilha ("Leads que não vieram de SDR")? Se não
    pagam, é regra nova de pagamento (mexe no Dashboard e no Excel do NPAC-95) e vira pedido próprio.
-3. Meta e ritmo: os textos da "Situação" quando não está "Atrasado" e se os dias são corridos (o valor de novembro
-   indica que sim). Sai da fórmula da planilha (Parte 4, primeiro passo), sem precisar perguntar.
+3. ✅ Meta e ritmo: respondido pelas fórmulas da planilha em 02/12 (Parte 4).
 
 ## Decisões nossas (a conferir com o Gabriel)
 

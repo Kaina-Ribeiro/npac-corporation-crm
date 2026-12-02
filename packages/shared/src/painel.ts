@@ -61,6 +61,10 @@ export function taxa(parte: number, todo: number): number | null {
   return todo > 0 ? Math.round((10000 * parte) / todo) : null;
 }
 
+/** Pontos-base → "31,5%"; divisor zero (`null`) → "-", nunca "0%". */
+export const pct = (bps: number | null) =>
+  bps === null ? '-' : `${(bps / 100).toFixed(1).replace('.', ',')}%`;
+
 /** % No Show (no show ÷ marcadas), resposta 4A. */
 export const noShow = (c: Contagem) => taxa(c.noShow, c.marcadas);
 /** % Conversão (ganhos ÷ feitas). */

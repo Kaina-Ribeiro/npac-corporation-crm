@@ -76,6 +76,19 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-97-meta-e-ritmo',
+    data: '2026-12-02',
+    para: ['comercial'],
+    cargos: ['HEAD'],
+    tipo: 'novo',
+    icone: 'growth',
+    titulo: 'Painel comercial: meta e ritmo do mês',
+    texto:
+      'Digite a “Meta de ganhos do mês” no Painel comercial: ela salva quando você sai do campo. O bloco “Meta e ritmo do mês” mostra quantos ganhos faltam, a porcentagem da meta, os dias restantes, o ritmo necessário e o atual, a projeção do mês e a situação, com as mesmas contas da planilha de controle. Cada mês tem a sua meta, e ela vale para toda a equipe.',
+    onde: 'Menu → “Painel comercial” → “Meta e ritmo do mês”',
+    href: '/relatorios/painel',
+  },
+  {
     id: 'npac-98-no-show-dia-da-reuniao',
     data: '2026-12-02',
     para: ['comercial'],
