@@ -3,8 +3,8 @@
 Pedido encaminhado pelo Gabriel em 01/12/2026: a planilha "CONTROLE COMERCIAL" (Google Sheets) é o controle geral do
 Ronaldo (Head). "É exatamente o que usamos e precisamos hoje." Respostas e detalhe em `docs/pedidos/caixa.md` (NPAC-97).
 
-**Status:** Parte 1 ✅ pronta em 02/12/2026 (contas e dados, sem tela). Partes 2 e 5 não dependem de resposta; a 3 espera
-2 respostas; a 4 espera a leitura das fórmulas da planilha.
+**Status:** Partes 1 (contas e dados) e 2 (tela, opção D) ✅ prontas em 02/12/2026. A 5 não depende de resposta; a 3
+espera 2 respostas; a 4 espera a leitura das fórmulas da planilha.
 
 **Objetivo:** a liderança abre Relatórios → "Painel comercial", escolhe o mês e vê os 7 blocos do Painel da planilha e
 os 4 do Resumo Geral, com as contas e os rótulos de lá, calculados das reuniões do CRM, sem ninguém digitar de novo.
@@ -82,7 +82,7 @@ Divisor zero mostra `-` (como a planilha), nunca `0%`. Conferido contra novembro
 | # | Parte | Depende de | Status |
 |---|---|---|---|
 | 1 | Contas e dados: blocos 1, 2, 4, 5 e 6 (shared + API) | nada | ✅ 02/12 |
-| 2 | Tela "Painel comercial" (liderança) com esses blocos | Parte 1 | ⏳ |
+| 2 | Tela "Painel comercial" (liderança) com esses blocos | Parte 1 | ✅ 02/12 |
 | 3 | Por SDR com A pagar, custo por venda e participação (bloco 3) | Parte 1 + perguntas 1 e 2 | ⏳ |
 | 4 | Meta e ritmo (bloco 7) | Parte 2 + pergunta 3 | ⏳ |
 | 5 | % No Show = no show ÷ marcadas no Dashboard, Relatórios e exportações | nada (Gabriel, 02/12: "Sim, em tudo") | ⏳ |
@@ -163,19 +163,24 @@ seletor de mês com `startNavProgress` + `router.push('?mes=AAAA-MM')`), CSS `.p
 `components/reports.tsx` (link "Painel comercial" no topo, só `head`), `shell/nav-menu.tsx` (Ctrl+K, só liderança),
 `sh/novidades.ts`, `CLAUDE.md`.
 
-- [ ] **Antes do código:** protótipo estático em `docs/prototipos/npac-97/` (dados de novembro da planilha), capturas
+- [x] **Antes do código:** protótipo estático em `docs/prototipos/npac-97/` (dados de novembro da planilha), capturas
       em 1440 e 375 px, claro e escuro, para o Gabriel aprovar. Régua: Linear e Attio; tabela pura já foi reprovada em
-      Renovações ("meio sem graça").
-- [ ] e2e (falha primeiro): Diretoria e Head abrem Relatórios → "Painel comercial" e veem os títulos dos blocos 1, 2,
+      Renovações ("meio sem graça"). Opções A, B, C e D; o Gabriel escolheu a **D** ("mistura da A com a B", 02/12).
+- [x] e2e (falha primeiro): Diretoria e Head abrem Relatórios → "Painel comercial" e veem os títulos dos blocos 1, 2,
       4, 5 e 6 com os rótulos exatos acima; trocar o mês muda os números; SDR e closer não veem o link e a rota dá a
       tela de 404; divisor zero mostra "-".
-- [ ] Implementar a página (lista de meses de `GET /reports/months`; `?mes=` inválido cai no mês atual) e os blocos.
-      Abaixo de 1024 px cada linha de tabela vira cartão; nada rola de lado em 375, 768, 1024 e 1440.
-- [ ] Cores do `CLAUDE.md`: dourado só em progresso e seleção, vermelho só em atraso e erro, variação negativa em
+- [x] Implementar a página (lista de meses de `GET /reports/months`; `?mes=` inválido cai no mês atual) e os blocos.
+      Abaixo de 900 px de página as linhas viram cartão; nada rola de lado em 375, 768, 1024 e 1440.
+- [x] Cores do `CLAUDE.md`: dourado só em progresso e seleção, vermelho só em atraso e erro, variação negativa em
       texto neutro com o sinal (não é erro). Contraste 4,5:1 nos dois temas.
-- [ ] Medir o JS de `/leads` (< 150 KB; hoje 149,93): o link no menu é servidor, não pode somar.
-- [ ] Novidade em `NOVIDADES` (`para: 'comercial'`, `cargos` Head; Diretoria vê tudo), `CLAUDE.md`, capturas nas 4
+- [x] Medir o JS de `/leads` (< 150 KB; hoje 149,93): o link no menu é servidor, não pode somar.
+- [x] Novidade em `NOVIDADES` (`para: 'comercial'`, `cargos` Head; Diretoria vê tudo), `CLAUDE.md`, capturas nas 4
       larguras, PR, ITODEV com `diretor` e `ana`.
+
+**Como ficou (02/12):** opção D (painel escuro do Resumo, cartões por closer, Por origem com barras, perfis em
+ladrilhos, "Por SDR" e "Meta e ritmo do mês" como lugar reservado "Em breve"). O CSS ficou só da rota
+(`relatorios/painel/painel.css`, como o `chat/chat.css`), não em `globals.css`: nada pesa nas outras telas. Quebras por
+container query da página (899 e 520 px). `?mes=` só aceita os meses da lista (do atual até o primeiro com dado).
 
 **Pronto quando:** `pnpm --filter @npac/web e2e e2e/painel-comercial.spec.ts e2e/mobile-layout-painel.spec.ts` verde e as
 capturas do ITODEV batem com o protótipo aprovado.

@@ -16,15 +16,16 @@ export function NavLink({
   children: React.ReactNode;
 }) {
   const path = usePathname();
-  const base = item.match ?? item.href;
-  const active = path === base || path.startsWith(`${base}/`);
+  // O endereço e as telas abaixo dele; `match` terminado em `$` acende só no próprio endereço.
+  const active = path.match(`^${item.match ?? item.href}(/|$)`);
   // Item que cobre várias telas (`match`, o pai do grupo): quem marca a página é o filho ativo.
   return (
     <Link
       href={item.href}
       // Padrão do Next: rota dinâmica (todas aqui) não pré-carrega a página, só a árvore da rota;
       // o dado vem no clique, com o esqueleto na hora. `semPrefetch` não pré-carrega nada.
-      prefetch={item.semPrefetch ? false : undefined}
+      // `undefined && false` = undefined (padrão); `true && false` = false.
+      prefetch={item.semPrefetch && false}
       aria-current={active ? (item.match ? 'true' : 'page') : undefined}
       className={`${className} ${active ? activeClassName : ''}`}
     >

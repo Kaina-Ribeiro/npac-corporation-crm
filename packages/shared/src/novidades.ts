@@ -76,6 +76,19 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-97-painel-comercial',
+    data: '2026-12-02',
+    para: ['comercial'],
+    cargos: ['HEAD'],
+    tipo: 'novo',
+    icone: 'chart',
+    titulo: 'Painel comercial',
+    texto:
+      'No menu, logo abaixo de Relatórios, toque em “Painel comercial” para ver as contas da planilha de controle: reuniões marcadas e feitas, ganhos, perdas, no show e conversão do mês contra o mês anterior, por closer, por origem e por perfil. Escolha outro mês no campo “Mês”. No celular, ele fica em “Mais”.',
+    onde: 'Menu → “Painel comercial” (no celular, “Mais”)',
+    href: '/relatorios/painel',
+  },
+  {
     id: 'npac-96-boleto-sem-renda',
     data: '2026-12-02',
     para: ['sdr', 'closer'],
