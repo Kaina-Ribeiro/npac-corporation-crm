@@ -15,7 +15,7 @@ vídeo, etc, parecido com telegram". Detalhe em `docs/pedidos/caixa.md` (NPAC-10
 **Objetivo:** quem usa o Chat conserta uma mensagem errada, manda um print com Ctrl+V e responde a uma mensagem certa, sem
 sair do CRM e sem deixar o Chat pesado no iPhone (NPAC-72).
 
-**Como trabalhar:** uma sessão nova por parte, um PR por parte contra a `release/vX.Y` aberta na hora
+**Como trabalhar:** uma sessão nova por parte, um PR por parte contra a `release/v0.33` (o merge é da sessão dos PRs)
 (`feat/NPAC-102-chat-telegram`, `feat/NPAC-102-chat-anexos`, `feat/NPAC-102-chat-respostas`). Cada parte sobe sozinha e
 fica útil sozinha. Teste que falha antes do código.
 
@@ -74,8 +74,8 @@ novo; vira a base do CSS de cada parte), `fotografar.mjs`, `pranchas.mjs` e `LEI
 
 ### Banco (migration com o próximo número livre e `when` maior que o da última da release)
 
-A última na release em 02/12/2026 é a `0104`; o PR da NPAC-101 leva a `0105`, e a NPAC-99 e a Parte 4 da NPAC-97 também
-renumeram. Conferir `_journal.json` **na hora**.
+As `0105`, `0106` e `0107` já têm dono (02/12/2026). A migration do Chat é criada por último, e o número é pedido à sessão
+que cuida dos PRs e releases **antes** de abrir o PR. Conferir `_journal.json` na hora.
 
 - `chat_messages`: `edited_at timestamptz`, `deleted_at timestamptz`, `rev bigint not null default 0`.
 - `chat_channels`: `rev bigint not null default 0`: sobe 1 a cada edição ou exclusão na conversa. Mensagem nova não mexe.
