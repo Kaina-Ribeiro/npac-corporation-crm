@@ -656,7 +656,7 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   segue ativa (a venda conta) e o valor do catálogo fica em `catalog_bonus_cents`; registrada por outro closer, a renda
   volta. Com a venda a registrar, trocar o closer do lead refaz a renda (0104, gatilho `leads_sdr_sale_marks_closer`);
   registrada, vale o closer dela e o do lead não muda nada. A venda registrada direto não cria mais marcação (saiu o `recordOwnLeadSaleMark`). No
-  Dashboard, quem tem venda no período e nenhuma que paga (próprio lead ou boleto) lê "Nenhuma venda com valor a receber
+  Dashboard, quem tem venda no período, registrada ou só marcada (`saleBonus.semValor`), e nenhuma que paga (próprio lead ou boleto) lê "Nenhuma venda com valor a receber
   no período", e o balão das reuniões acrescenta ", sem valor a receber" quando há realizadas e o total é zero
   (`reports.tsx`, e2e `venda-sem-valor.spec.ts`). No CSV do período de quem faz as duas funções, "Valor por reuniões
   realizadas" é o `asSdr.meetingValueCents` da tela; as contagens são as da tela do closer. Testes:
