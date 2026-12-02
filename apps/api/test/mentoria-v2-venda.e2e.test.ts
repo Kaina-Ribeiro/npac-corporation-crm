@@ -192,6 +192,7 @@ describe('venda vira mentorado', () => {
         stageKey: 'VENDA',
         sdrId: ids.ale,
         soldProductId: rdvRonaldo,
+        soldMethod: 'PIX',
         meeting: {
           scheduledAt: new Date(Date.now() - 3 * DAY).toISOString(),
           closerId: ids.ronaldo,

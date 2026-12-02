@@ -19,6 +19,8 @@ const tryCents = (v: string) => {
  * produto vendido (NPAC-41; para o SDR, só o nome) e, no fim, "Registrar a venda agora" para quem
  * registra venda. Sem a venda, o lead entra como
  * "venda a registrar" e o closer da reunião é avisado. Fica na grade do `LeadForm`.
+ * A forma de pagamento (NPAC-96) vale para todos: com a venda agora, é a do registro; sem ela, decide a
+ * renda extra do SDR (boleto = sem renda) até o closer registrar.
  */
 export function SoldFields({
   team,
@@ -37,7 +39,8 @@ export function SoldFields({
   const [register, setRegister] = useState(false);
   const [productId, setProductId] = useState('');
   const [total, setTotal] = useState('');
-  const [method, setMethod] = useState<string>('PIX');
+  // Forma de pagamento (NPAC-96, "1C"): de todos, sem valor de início; no boleto, sem renda extra do SDR.
+  const [method, setMethod] = useState<string>('');
   const [entry, setEntry] = useState('');
   const [parts, setParts] = useState([{ amount: '', due: '' }]);
   // Closer da venda = closer da reunião: só os produtos dele.
@@ -73,7 +76,7 @@ export function SoldFields({
             aria-pressed={direct}
             onClick={() => {
               setDirect(true);
-              if (method === 'PARTIAL') setMethod('PIX');
+              if (method === 'PARTIAL') setMethod('');
             }}
           >
             Venda direta
@@ -146,10 +149,32 @@ export function SoldFields({
           ))}
         </select>
       </Field>
+      <Field label="Forma de pagamento">
+        <select
+          name={SOLD.method}
+          className={control}
+          required
+          value={method}
+          onChange={(e) => setMethod(e.target.value)}
+        >
+          <option value="" disabled>
+            Escolha a forma de pagamento
+          </option>
+          {/* Venda direta (NPAC-65): à vista, no cartão ou no boleto, sem entrada. */}
+          {SALE_METHODS.filter(([value]) => !direct || value !== 'PARTIAL').map(
+            ([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ),
+          )}
+        </select>
+      </Field>
       <p className="col-span-full -mt-1 text-xs text-ink2">
         {direct
           ? 'Venda sem reunião, à vista, no cartão ou no boleto.'
           : 'A reunião entra como realizada e conta para o SDR no dia dela.'}
+        {method === 'BANK_SLIP' && ' No boleto, a venda conta, mas sem a renda extra do SDR.'}
         {canRegister
           ? ''
           : direct
@@ -203,23 +228,6 @@ export function SoldFields({
                   value={total}
                   onChange={(e) => setTotal(e.target.value)}
                 />
-              </Field>
-              <Field label="Forma de pagamento">
-                <select
-                  name={SOLD.method}
-                  className={control}
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value)}
-                >
-                  {/* Venda direta (NPAC-65): à vista, no cartão ou no boleto, sem entrada. */}
-                  {SALE_METHODS.filter(([value]) => !direct || value !== 'PARTIAL').map(
-                    ([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ),
-                  )}
-                </select>
               </Field>
               {method === 'PARTIAL' && (
                 <Field label="Já pago (R$)">

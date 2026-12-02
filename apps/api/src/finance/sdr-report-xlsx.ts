@@ -374,7 +374,7 @@ function abaDoSdr(wb: ExcelJS.Workbook, nome: string, d: SdrData, meta: MetaRela
   f.nota('Conta só a primeira reunião realizada de cada lead, no dia da reunião.');
   f.nota('Renda extra: o valor do produto no dia em que o SDR marcou a venda (Admin → Produtos).');
   f.nota(
-    'Venda estornada ou que saiu da Venda Fechada não conta. A aba "Conferência dos ganhos" mostra linha a linha.',
+    'Venda no boleto, estornada ou que saiu da Venda Fechada não conta. A aba "Conferência dos ganhos" mostra linha a linha.',
   );
 }
 

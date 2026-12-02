@@ -330,7 +330,7 @@ async function conferenciaDoSdr(
   // Marcações pela data da marcação, como a renda extra (`sdrSaleBonus`); o lead pode estar fora do acesso de quem pede.
   const marcas = (
     await tx.execute<Record<string, unknown>>(
-      sql`select k.marked_at as at,l.name as lead,p.name as product,uc.name as closer,k.bonus_cents,k.canceled_at,
+      sql`select k.marked_at as at,l.name as lead,p.name as product,uc.name as closer,k.bonus_cents,k.canceled_at,k.method,
         exists(select 1 from deals d where d.lead_id=k.lead_id and d.reversed_at is null) as registered
         from sdr_sale_marks k join products p on p.id=k.product_id left join leads l on l.id=k.lead_id
         left join meetings m on m.id=k.meeting_id left join "user" uc on uc.id=coalesce(m.closer_id,l.closer_id)
@@ -338,6 +338,8 @@ async function conferenciaDoSdr(
     )
   ).map((r): ConfVenda => {
     const cancelada = r.canceled_at !== null && r.canceled_at !== undefined;
+    // NPAC-96 ("1C"): venda no boleto não gera renda extra (a forma do registro vale sobre a do SDR).
+    const boleto = r.method === 'BANK_SLIP';
     return {
       at: new Date(r.at as string),
       lead: (r.lead as string | null) ?? 'Lead fora do seu acesso',
@@ -346,9 +348,11 @@ async function conferenciaDoSdr(
       registrada: r.registered === true,
       situacao: cancelada
         ? `Cancelada em ${diaCurto(new Date(r.canceled_at as string))} (venda estornada ou o lead saiu da Venda)`
-        : 'Ativa',
-      conta: !cancelada,
-      cents: cancelada ? 0 : n(r.bonus_cents),
+        : boleto
+          ? 'Venda no boleto: não gera renda extra'
+          : 'Ativa',
+      conta: !cancelada && !boleto,
+      cents: cancelada || boleto ? 0 : n(r.bonus_cents),
     };
   });
 

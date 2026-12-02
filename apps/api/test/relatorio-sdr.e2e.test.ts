@@ -105,7 +105,7 @@ beforeAll(async () => {
   const versao = (await h.get(`/api/leads/${lead.p0!}`, ale)).body.version as number;
   const marca = await h.post(
     `/api/leads/${lead.p0!}/sale-mark`,
-    { version: versao, productId: produto!.id },
+    { version: versao, productId: produto!.id, method: 'PIX' },
     ale,
   );
   expect(marca.status, JSON.stringify(marca.body)).toBe(201);
@@ -233,5 +233,37 @@ describe('relatório da equipe (5B)', () => {
     const linhaAle = linha(equipe, 'Ale');
     expect(linhaAle.at(-1)).toBe((900 + bonusCents) / 100);
     expect(linha(r.abas['Conferência dos ganhos']!, 'SDR')).toBeDefined();
+  });
+});
+
+// Por último: muda os números da Ale (outro lead com reunião realizada e venda).
+describe('venda no boleto na conferência (NPAC-96)', () => {
+  it('aparece como "Venda no boleto", não entra na renda extra', async () => {
+    const r = await h.post(
+      '/api/leads',
+      { name: 'Relatório boleto', instagram: '@rel.boleto', incomeBand: 'R8_15K', source: 'BIO' },
+      ale,
+    );
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    await owner`insert into meetings (lead_id, closer_id, scheduled_at, origin, outcome, outcome_at, created_by)
+      values (${r.body.id}, ${ids.sonia!}, now() - interval '1 hour', 'DIRETO', 'DONE', now(), ${ids.ale!})`;
+    const [produto] = await owner<{ id: string }[]>`
+      select id from products
+       where closer_id = ${ids.sonia!} and sdr_bonus_cents > 0 and mentoria is null and active order by name limit 1`;
+    const versao = (await h.get(`/api/leads/${r.body.id}`, ale)).body.version as number;
+    const marca = await h.post(
+      `/api/leads/${r.body.id}/sale-mark`,
+      { version: versao, productId: produto!.id, method: 'BANK_SLIP' },
+      ale,
+    );
+    expect(marca.status, JSON.stringify(marca.body)).toBe(201);
+
+    const { abas } = await planilha(head, { ...periodo, sdrId: ids.ale });
+    expect(linha(abas['Relatório']!, 'Renda extra das vendas').slice(1, 2)).toEqual([1]);
+    const conf = abas['Conferência dos ganhos']!;
+    const boleto = conf.find((l) => l.includes('Venda no boleto: não gera renda extra'));
+    expect(boleto).toBeDefined();
+    expect(boleto).toContain('Não');
+    expect(Number(boleto!.at(-1))).toBe(0);
   });
 });

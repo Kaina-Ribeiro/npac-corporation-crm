@@ -12,6 +12,9 @@ const ids: Record<string, string> = {};
 
 const passado = (horas: number) => new Date(Date.now() - horas * 3_600_000).toISOString();
 const futuro = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString();
+/** Dia de Brasília (AAAA-MM-DD). */
+const dia = (d: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d);
 
 async function caixas(email: string) {
   const [u] = await owner<{ p: boolean; c: boolean }[]>`
@@ -154,7 +157,7 @@ describe('a Sônia, Closer que atua como SDR', () => {
     const [p] = await owner<{ id: string }[]>`select id from products where code = 'NACAO_PROMO'`;
     const marca = await h.post(
       `/api/leads/${lead}/sale-mark`,
-      { version, productId: p!.id },
+      { version, productId: p!.id, method: 'PIX' },
       sonia,
     );
     expect(marca.status).toBe(403);
@@ -173,7 +176,12 @@ describe('a Sônia, Closer que atua como SDR', () => {
       );
     expect((await feita(sonia, dela, 2)).status).toBe(201);
     expect((await feita(ale, doAle, 3)).status).toBe(201);
-    const r = await h.post('/api/reports/search', { period: 'TODAY' }, sonia);
+    // Do dia da reunião mais antiga até hoje: entre 0h e 3h de Brasília, "3 horas atrás" ainda é ontem.
+    const r = await h.post(
+      '/api/reports/search',
+      { period: 'RANGE', from: dia(new Date(passado(3))), to: dia(new Date()) },
+      sonia,
+    );
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     // Tela do closer: as duas reuniões e o R$ de venda (não é cortado como o do SDR).
     expect(r.body.metrics.done).toBe(2);

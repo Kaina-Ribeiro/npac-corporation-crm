@@ -17,11 +17,18 @@ export async function assertDirectSaleMethod(tx: Tx, leadId: string, method: str
   if (row?.direct) throw directSalePartial();
 }
 
+/** Formas de pagamento da venda (as mesmas de `deals.method`). */
+export const SALE_METHOD_KEYS = ['PIX', 'CARD', 'BANK_SLIP', 'PARTIAL'] as const;
+export type SaleMethodKey = (typeof SALE_METHOD_KEYS)[number];
+
 /**
  * Venda marcada pelo SDR (NPAC-48): grava a renda extra do SDR do lead com o valor do catálogo de
  * hoje (1A). Vale para "Marcar venda" na ficha, para o cadastro em Venda Fechada e para a venda
  * registrada de um lead em Agendou Pagamento (NPAC-59). A saída (lead deixa a Venda, venda
  * estornada) é por gatilho no banco (0066).
+ * Forma de pagamento (NPAC-96, Igor 01/12/2026, "1C"): no boleto, a renda vale R$ 0. Quem decide é o
+ * gatilho `sdr_sale_marks_bonus` (0102): com a venda já registrada, vale a forma do registro; sem
+ * ela, a que o SDR escolheu (`method`), trocada pela do closer quando ele registrar.
  */
 export async function recordSaleMark(
   tx: Tx,
@@ -33,13 +40,22 @@ export async function recordSaleMark(
     /** Nulo = venda direta, sem reunião (NPAC-65). */
     meetingId: string | null;
     markedAt?: Date;
+    /** A que o SDR escolheu; sem ela (venda já registrada), o banco usa a do registro. */
+    method?: SaleMethodKey;
   },
 ) {
   const [p] = await tx
     .select({ bonusCents: products.sdrBonusCents })
     .from(products)
     .where(eq(products.id, mark.productId));
-  await tx.insert(sdrSaleMarks).values({ ...mark, bonusCents: p?.bonusCents ?? 0, markedBy: u.id });
+  const catalogo = p?.bonusCents ?? 0;
+  await tx.insert(sdrSaleMarks).values({
+    ...mark,
+    method: mark.method ?? null,
+    catalogBonusCents: catalogo,
+    bonusCents: catalogo,
+    markedBy: u.id,
+  });
 }
 
 /**
