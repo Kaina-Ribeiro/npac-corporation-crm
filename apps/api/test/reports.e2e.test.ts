@@ -460,6 +460,8 @@ describe('resposta idêntica à de antes da reescrita', () => {
             now() - make_interval(days => ${(k * 2 + j) % 38}))`;
       }
     }
+    // O SDR foi o closer do próprio lead (NPAC-98): conta como feita e vale R$ 0.
+    await owner`update meetings m set closer_id = l.sdr_id from leads l where l.id = m.lead_id and l.id = ${leads[0]!.id}`;
     // Vendas: à vista e parcelada (parcela futura = a receber), datas recuadas, uma estornada.
     for (const [k, l] of leads.entries()) {
       if (k % 2 || l.band === 'DESCOBRINDO') continue;

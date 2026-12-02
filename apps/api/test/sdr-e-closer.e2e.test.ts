@@ -163,53 +163,66 @@ describe('a Sônia, Closer que atua como SDR', () => {
     expect(marca.status).toBe(403);
   });
 
-  it('vê o relatório do closer, com o que ganha como SDR só nos leads dela ("2A")', async () => {
+  it('reunião do próprio lead com ela de closer conta como feita e vale R$ 0 (NPAC-98)', async () => {
     const sonia = await soniaAtuaComoSdr();
     const dela = await novoLead(sonia, '@ganho.sonia');
     const doAle = await novoLead(ale, '@ganho.ale');
-    // Reunião realizada no lead dela (ela mesma é a closer) e no lead do Ale (ela é a closer).
-    const feita = (cookie: string, leadId: string, horas: number) =>
+    const comRonaldo = await novoLead(sonia, '@ganho.ronaldo');
+    const feita = (cookie: string, leadId: string, closerId: string, horas: number) =>
       h.post(
         '/api/meetings/done',
-        { leadId, closerId: ids.sonia, scheduledAt: passado(horas), origin: 'DIRETO' },
+        { leadId, closerId, scheduledAt: passado(horas), origin: 'DIRETO' },
         cookie,
       );
-    expect((await feita(sonia, dela, 2)).status).toBe(201);
-    expect((await feita(ale, doAle, 3)).status).toBe(201);
+    // Lead dela com ela de closer; lead do Ale com ela de closer.
+    expect((await feita(sonia, dela, ids.sonia!, 2)).status).toBe(201);
+    expect((await feita(ale, doAle, ids.sonia!, 3)).status).toBe(201);
     // Do dia da reunião mais antiga até hoje: entre 0h e 3h de Brasília, "3 horas atrás" ainda é ontem.
-    const r = await h.post(
-      '/api/reports/search',
-      { period: 'RANGE', from: dia(new Date(passado(3))), to: dia(new Date()) },
-      sonia,
-    );
-    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const periodo = { period: 'RANGE', from: dia(new Date(passado(3))), to: dia(new Date()) };
+    const busca = async (cookie: string, extra = {}) => {
+      const r = await h.post('/api/reports/search', { ...periodo, ...extra }, cookie);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body;
+    };
+    const r = await busca(sonia);
     // Tela do closer: as duas reuniões e o R$ de venda (não é cortado como o do SDR).
-    expect(r.body.metrics.done).toBe(2);
-    expect(r.body.metrics).toHaveProperty('soldCents');
-    // Ganho como SDR: só a reunião do lead dela (P1 = R$ 7).
-    expect(r.body.asSdr).toMatchObject({ done: 1, meetingValueCents: 700 });
-    expect(r.body.saleBonus).toMatchObject({ cents: 0 });
+    expect(r.metrics.done).toBe(2);
+    expect(r.metrics).toHaveProperty('soldCents');
+    // Como SDR: a reunião do lead dela conta, mas não paga, no total e no dia.
+    expect(r.asSdr).toMatchObject({ done: 1, meetingValueCents: 0 });
+    expect(r.asSdr.daily.every((d: { meetingValueCents: number }) => !d.meetingValueCents)).toBe(
+      true,
+    );
+    expect(r.saleBonus).toMatchObject({ cents: 0 });
+    // O Ale, SDR comum, ganha igual (P1 = R$ 7), e a liderança vê o mesmo de cada um.
+    expect((await busca(ale)).metrics).toMatchObject({ done: 1, meetingValueCents: 700 });
+    expect((await busca(head, { sdrId: ids.sonia })).metrics).toMatchObject({
+      done: 1,
+      meetingValueCents: 0,
+    });
+    expect((await busca(head)).metrics).toMatchObject({ done: 2, meetingValueCents: 700 });
+    // Lead dela com outro closer: ela ganha como qualquer SDR.
+    expect((await feita(sonia, comRonaldo, ids.ronaldo!, 1)).status).toBe(201);
+    expect((await busca(sonia)).asSdr).toMatchObject({ done: 2, meetingValueCents: 700 });
   });
 
-  it('a venda que ela registra num lead dela dá a renda extra de SDR, sem "Marcar venda" (Igor, "A")', async () => {
+  it('a venda que ela registra num lead dela conta como venda, sem renda extra (NPAC-98)', async () => {
     const sonia = await soniaAtuaComoSdr();
-    const dela = await novoLead(sonia, '@renda.sonia');
-    const doAle = await novoLead(ale, '@renda.ale');
-    for (const [cookie, leadId] of [
-      [sonia, dela],
-      [ale, doAle],
-    ] as const) {
+    const direta = await novoLead(sonia, '@renda.direta');
+    const marcada = await novoLead(sonia, '@renda.marcada');
+    for (const leadId of [direta, marcada]) {
       const r = await h.post(
         '/api/meetings/done',
         { leadId, closerId: ids.sonia, scheduledAt: passado(2), origin: 'DIRETO' },
-        cookie,
+        sonia,
       );
       expect(r.status, JSON.stringify(r.body)).toBe(201);
     }
     const [p] = await owner<{ id: string; bonus: number }[]>`
-      select id, sdr_bonus_cents as bonus from products where code = 'NACAO_PROMO'`;
-    expect(p!.bonus).toBeGreaterThan(0);
-    for (const leadId of [dela, doAle]) {
+      select id, sdr_bonus_cents as bonus from products
+       where closer_id = ${ids.sonia!} and sdr_bonus_cents > 0 and mentoria is null and active
+       order by name limit 1`;
+    const registrar = async (leadId: string) => {
       const r = await h.post(
         '/api/finance/deals',
         {
@@ -224,13 +237,130 @@ describe('a Sônia, Closer que atua como SDR', () => {
         sonia,
       );
       expect(r.status, JSON.stringify(r.body)).toBe(201);
-    }
-    // Só o lead dela: no do Ale a venda registrada direto segue sem renda (NPAC-48, "2B").
-    const marcas = await owner<{ lead_id: string; sdr_id: string; bonus_cents: number }[]>`
-      select lead_id, sdr_id, bonus_cents from sdr_sale_marks where canceled_at is null`;
-    expect(marcas).toEqual([{ lead_id: dela, sdr_id: ids.sonia, bonus_cents: p!.bonus }]);
+    };
+    // Venda registrada direto: nenhuma marcação é criada.
+    await registrar(direta);
+    expect(await owner`select 1 from sdr_sale_marks where lead_id = ${direta}`).toHaveLength(0);
+    // "Marcar venda" no lead dela, com ela de closer: a venda conta e a renda vale R$ 0, antes e
+    // depois de registrar.
+    const marca = await h.post(
+      `/api/leads/${marcada}/sale-mark`,
+      { version: await versao(marcada), productId: p!.id, method: 'PIX' },
+      sonia,
+    );
+    expect(marca.status, JSON.stringify(marca.body)).toBe(201);
+    const renda = () =>
+      owner<{ bonus_cents: number }[]>`
+        select bonus_cents from sdr_sale_marks where lead_id = ${marcada} and canceled_at is null`;
+    expect(await renda()).toEqual([{ bonus_cents: 0 }]);
+    await registrar(marcada);
+    expect(await renda()).toEqual([{ bonus_cents: 0 }]);
     const r = await h.post('/api/reports/search', { period: 'TODAY' }, sonia);
-    expect(r.body.saleBonus).toMatchObject({ cents: p!.bonus, count: 1 });
+    expect(r.body.saleBonus).toMatchObject({ cents: 0, count: 0, byProduct: [] });
+    expect(r.body.metrics.sales).toBe(2);
+  });
+
+  it('o CSV do período leva o mesmo valor por reuniões que a tela dela (NPAC-98)', async () => {
+    const sonia = await soniaAtuaComoSdr();
+    const doAle = await novoLead(ale, '@csv.ale');
+    const dela = await novoLead(sonia, '@csv.sonia');
+    const feita = async (cookie: string, leadId: string, closerId: string) => {
+      const r = await h.post(
+        '/api/meetings/done',
+        { leadId, closerId, scheduledAt: passado(2), origin: 'DIRETO' },
+        cookie,
+      );
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+    };
+    const periodo = { period: 'RANGE', from: dia(new Date(passado(3))), to: dia(new Date()) };
+    const csv = async (cookie: string) => {
+      const r = await h.post('/api/reports/export', periodo, cookie);
+      expect(r.status).toBe(200);
+      return r.text;
+    };
+    const conferir = async (valor: string, realizadas: number) => {
+      const tela = (await h.post('/api/reports/search', periodo, sonia)).body;
+      expect((tela.asSdr.meetingValueCents / 100).toFixed(2).replace('.', ',')).toBe(valor);
+      expect(tela.metrics.done).toBe(realizadas);
+      const texto = await csv(sonia);
+      expect(texto).toContain(`"Valor por reuniões realizadas (R$)";"${valor}"`);
+      // As contagens seguem as da tela, que cobre também as reuniões em que ela é a closer.
+      expect(texto).toContain(`"Realizadas";"${realizadas}"`);
+    };
+    // Ela é a closer do lead do Ale: a reunião conta na tela dela, o ganho é do Ale.
+    await feita(ale, doAle, ids.sonia!);
+    await conferir('0,00', 1);
+    // Lead dela com outro closer: o ganho é dela (P1 = R$ 7).
+    await feita(sonia, dela, ids.ronaldo!);
+    await conferir('7,00', 2);
+    // O SDR comum e a liderança seguem com o valor das reuniões do próprio escopo.
+    expect(await csv(ale)).toContain('"Valor por reuniões realizadas (R$)";"7,00"');
+    expect(await csv(head)).toContain('"Valor por reuniões realizadas (R$)";"14,00"');
+  });
+
+  it('a liderança troca o closer do lead com a venda a registrar e a renda acompanha (NPAC-98)', async () => {
+    const sonia = await soniaAtuaComoSdr();
+    const produto = async (code: string) =>
+      (
+        await owner<{ id: string; bonus: number }[]>`
+          select id, sdr_bonus_cents as bonus from products where code = ${code}`
+      )[0]!;
+    const [doRonaldo, daSonia] = [await produto('RDV'), await produto('NACAO_PADRAO')];
+    const marcada = async (instagram: string, closerId: string, productId: string) => {
+      const leadId = await novoLead(sonia, instagram);
+      const r = await h.post(
+        '/api/meetings/done',
+        { leadId, closerId, scheduledAt: passado(2), origin: 'DIRETO' },
+        sonia,
+      );
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      const m = await h.post(
+        `/api/leads/${leadId}/sale-mark`,
+        { version: await versao(leadId), productId, method: 'PIX' },
+        sonia,
+      );
+      expect(m.status, JSON.stringify(m.body)).toBe(201);
+      return leadId;
+    };
+    const trocar = async (leadId: string, closerId: string, cookie: string) => {
+      const r = await h.patch(
+        `/api/leads/${leadId}`,
+        { version: await versao(leadId), closerId },
+        cookie,
+      );
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+    };
+    const renda = async () =>
+      (await h.post('/api/reports/search', { period: 'TODAY' }, sonia)).body.saleBonus.cents;
+
+    // Lead dela, venda do Ronaldo: paga. O Head passa a venda para ela mesma: deixa de pagar.
+    const a = await marcada('@troca.a', ids.ronaldo!, doRonaldo.id);
+    expect(await renda()).toBe(doRonaldo.bonus);
+    await trocar(a, ids.sonia!, head);
+    expect(await renda()).toBe(0);
+    // O inverso, pela Diretoria: a venda era dela e passa ao Ronaldo.
+    const b = await marcada('@troca.b', ids.sonia!, daSonia.id);
+    expect(await renda()).toBe(0);
+    await trocar(b, ids.ronaldo!, diretor);
+    expect(await renda()).toBe(daSonia.bonus);
+    // Registrada a venda, vale o closer dela: trocar o do lead não mexe na renda.
+    const c = await marcada('@troca.c', ids.sonia!, daSonia.id);
+    const r = await h.post(
+      '/api/finance/deals',
+      {
+        leadId: c,
+        productId: daSonia.id,
+        closerId: ids.sonia,
+        version: await versao(c),
+        totalCents: 250000,
+        method: 'PIX',
+        requestKey: randomUUID(),
+      },
+      sonia,
+    );
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    await trocar(c, ids.ronaldo!, head);
+    expect(await renda()).toBe(daSonia.bonus);
   });
 
   it('quem é só Closer não ganha renda de SDR, mesmo dono de um lead antigo', async () => {

@@ -211,7 +211,10 @@ test('SDR marca a venda só com o produto, closer põe o valor, renda no Dashboa
   await ctx2.close();
   await page.goto('/dashboard');
   await expect(bonusTotal(page, 'R$ 0,00')).toBeVisible();
-  await expect(bonusCard(page).getByText('Nenhuma venda feita no período')).toBeVisible();
+  // Se outro teste deixou venda sem renda da Ale no mês, a frase é a da venda sem valor (NPAC-98).
+  await expect(
+    bonusCard(page).getByText(/^Nenhuma venda (feita|com valor a receber) no período$/),
+  ).toBeVisible();
 });
 
 test('liderança edita a renda extra do produto no Admin > Catálogo', async ({ page }) => {

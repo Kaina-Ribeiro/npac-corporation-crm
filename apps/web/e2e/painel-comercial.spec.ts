@@ -77,6 +77,7 @@ for (const usuario of ['diretor', 'ana']) {
     for (const bloco of [
       'Resumo do mês',
       'Por closer',
+      'Por SDR',
       'Por origem',
       'Conferência',
       'Conversão por perfil',
@@ -90,9 +91,9 @@ for (const usuario of ['diretor', 'ana']) {
       'Realizadas repetidas do mesmo lead',
     ])
       await expect(page.getByText(rotulo, { exact: true }).first()).toBeVisible();
-    // Por SDR e Meta e ritmo são das próximas partes: só o lugar reservado.
+    // Meta e ritmo é da próxima parte: só o lugar reservado.
     // (Só na página: a sidebar da Diretoria tem o "Em breve" do Acompanhamento.)
-    await expect(page.locator('.pc-pagina').getByText('Em breve')).toHaveCount(2);
+    await expect(page.locator('.pc-pagina').getByText('Em breve')).toHaveCount(1);
   });
 }
 
@@ -117,6 +118,20 @@ test('trocar o mês muda os números; divisor zero mostra "-"', async ({ page })
 
   const evento = page.locator('.pc-origem', { hasText: 'Evento' });
   await expect(evento.locator('[data-r="Marcadas"]')).toContainText('2');
+
+  // Por SDR (Parte 3): a Ale é a dona dos dois leads; a feita P1 vale R$ 7. Sem ganho, o custo por
+  // venda e a participação ficam "-"; o mês anterior (vazio) aparece embaixo, em cinza.
+  const ale = page.locator('.pc-sdr', { hasText: 'Ale' });
+  await expect(ale.locator('[data-r="Feitas P1"] b')).toHaveText('1');
+  await expect(ale.locator('[data-r="Total feitas"] b')).toHaveText('1');
+  await expect(ale.locator('[data-r="No Show"] b')).toHaveText('1');
+  await expect(ale.locator('[data-r="% No Show"] b')).toHaveText('50,0%');
+  await expect(ale.locator('[data-r="A pagar (R$)"] b')).toHaveText(/^R\$\s7,00$/);
+  await expect(ale.locator('[data-r="Custo do SDR por venda"] b')).toHaveText('-');
+  await expect(ale.locator('[data-r="Participação nas vendas"] b')).toHaveText('-');
+  await expect(ale.locator('[data-r="A pagar (R$)"] small')).toHaveText(/^R\$\s0,00$/);
+  const total = page.locator('.pc-sdr.total');
+  await expect(total.locator('[data-r="Total feitas"] b')).toHaveText('1');
 
   // P0 sem feitas: a conversão fica "-".
   const p0 = page.locator('.pc-perfil', { hasText: 'P0' });

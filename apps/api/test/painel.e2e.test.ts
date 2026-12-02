@@ -2,7 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { withUser, type Db } from '@npac/db';
 import { somarMes } from '@npac/shared/dashboard-mes';
-import type { Contagem, PainelDTO } from '@npac/shared/painel';
+import {
+  brl,
+  custoPorVenda,
+  participacao,
+  somarSdrs,
+  type Contagem,
+  type PainelDTO,
+} from '@npac/shared/painel';
 import { brasiliaDay } from '@npac/shared/screen-prefs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DB } from '../src/common/db/db.module.js';
@@ -15,7 +22,7 @@ import { api, closeTestApp, createTestApp, owner, resetAuthState } from './helpe
 // Ganho (Venda), Agendou (Agendou Pagamento) ou Perda (o resto).
 let app: NestFastifyApplication, h: ReturnType<typeof api>, db: Db;
 let ale: string, head: string, diretor: string, sonia: string;
-let idSonia: string, idHead: string;
+let idSonia: string, idHead: string, idAle: string, idIgor: string, idMurilo: string;
 
 const atual = brasiliaDay().slice(0, 7);
 /** Mês já fechado, para o cenário não depender do dia em que o teste roda. */
@@ -119,9 +126,13 @@ beforeEach(async () => {
   diretor = await h.signIn('diretor@npac.com.br');
   sonia = await h.signIn('sonia@npac.com.br');
   const ids = await owner<{ username: string; id: string }[]>`
-    select username, id from "user" where username in ('sonia', 'ronaldo')`;
-  idSonia = ids.find((u) => u.username === 'sonia')!.id;
-  idHead = ids.find((u) => u.username === 'ronaldo')!.id;
+    select username, id from "user" where username in ('sonia', 'ronaldo', 'ale', 'igor', 'murilo')`;
+  const id = (u: string) => ids.find((x) => x.username === u)!.id;
+  idSonia = id('sonia');
+  idHead = id('ronaldo');
+  idAle = id('ale');
+  idIgor = id('igor');
+  idMurilo = id('murilo');
 });
 
 describe('contas do mês (uma linha por reunião)', () => {
@@ -297,8 +308,171 @@ describe('casos de borda', () => {
     expect(r.body.resumo).toEqual({ atual: ZERO, anterior: ZERO });
     expect(r.body.porCloser).toEqual([]);
     expect(r.body.porOrigem).toEqual([]);
+    expect(r.body.porSdr).toEqual([]);
     expect(r.body.porPerfil.map((l) => l.perfil)).toEqual(['P0', 'P1', 'P2', 'DESCOBRINDO']);
     expect(r.body.conferencia).toEqual({ semResultado: 0, repetidas: 0 });
+  });
+});
+
+// Parte 3 (Igor 02/12/2026, "1B, 2A"; 7B): Por SDR, pelo dono do lead (`leads.sdr_id`). O "A pagar" é o
+// valor das reuniões do Dashboard e do Excel do SDR (a mesma conta de `reports.service.ts`); a renda extra
+// é a das vendas marcadas no mês, sem o boleto (NPAC-96).
+describe('Por SDR', () => {
+  /** Lead do SDR (o cadastro é da Ale; os outros SDRs ganham o lead pelo dono). */
+  async function doSdr(sdrId: string, incomeBand: string, etapa: string) {
+    const id = await lead('BIO', incomeBand, etapa);
+    if (sdrId !== idAle) await owner`update leads set sdr_id = ${sdrId} where id = ${id}`;
+    return id;
+  }
+  async function renda(
+    leadId: string,
+    sdrId: string,
+    quando: string,
+    method: string,
+    cents: number,
+  ) {
+    await owner`insert into sdr_sale_marks (lead_id, sdr_id, product_id, bonus_cents, catalog_bonus_cents, method, marked_by, marked_at)
+      values (${leadId}, ${sdrId}, (select id from products order by code limit 1), 0, ${cents}, ${method}, ${sdrId}, ${quando})`;
+  }
+
+  beforeEach(async () => {
+    // Ale: feita P0 em Venda (ganho), feita P1 em follow-up (perda), no-show P2 e uma repetida.
+    const a1 = await doSdr(idAle, 'R15_50K', 'VENDA');
+    await reuniao(a1, idSonia, em(MES, 3), { outcome: 'DONE' });
+    await reuniao(a1, idSonia, em(MES, 9), { outcome: 'DONE' });
+    await reuniao(await doSdr(idAle, 'R8_15K', 'EM_FOLLOW'), idSonia, em(MES, 4), {
+      outcome: 'DONE',
+    });
+    await reuniao(await doSdr(idAle, 'R5_8K', 'EM_FOLLOW'), idSonia, em(MES, 5), {
+      outcome: 'NO_SHOW',
+    });
+    // Renda extra da Ale no mês: R$ 20 no Pix e uma no boleto, que não paga (NPAC-96).
+    await renda(a1, idAle, em(MES, 3, '11:00'), 'PIX', 2000);
+    await renda(await doSdr(idAle, 'R8_15K', 'VENDA'), idAle, em(MES, 6), 'BANK_SLIP', 9000);
+    // Mês anterior da Ale: uma feita P1 em Venda.
+    await reuniao(await doSdr(idAle, 'R8_15K', 'VENDA'), idHead, em(ANTERIOR, 10), {
+      outcome: 'DONE',
+    });
+    // Igor: três ganhos (P1, P1, P0).
+    for (const faixa of ['R8_15K', 'R8_15K', 'R15_50K'])
+      await reuniao(await doSdr(idIgor, faixa, 'VENDA'), idHead, em(MES, 8), { outcome: 'DONE' });
+    // Murilo: só uma perda (P2) e nenhum ganho.
+    await reuniao(await doSdr(idMurilo, 'R5_8K', 'EM_FOLLOW'), idHead, em(MES, 11), {
+      outcome: 'DONE',
+    });
+  });
+
+  const linha = (p: PainelDTO, id: string) => p.porSdr.find((l) => l.id === id)!;
+
+  it('uma linha por SDR, com as feitas por perfil, o a pagar e a renda extra', async () => {
+    const p = await direto(MES);
+    expect(p.porSdr.map((l) => l.id).sort()).toEqual([idAle, idIgor, idMurilo].sort());
+    expect(p.porSdr.every((l) => l.name.length > 0)).toBe(true);
+    expect(linha(p, idAle).atual).toEqual({
+      ...ZERO,
+      marcadas: 4,
+      feitas: 2,
+      ganhos: 1,
+      perdas: 1,
+      noShow: 1,
+      p0: 1,
+      p1: 1,
+      p2: 0,
+      aPagarCents: 900 + 700,
+      rendaExtraCents: 2000,
+    });
+    expect(linha(p, idAle).anterior).toMatchObject({
+      feitas: 1,
+      ganhos: 1,
+      p1: 1,
+      aPagarCents: 700,
+    });
+    expect(linha(p, idIgor).atual).toMatchObject({
+      feitas: 3,
+      ganhos: 3,
+      p0: 1,
+      p1: 2,
+      aPagarCents: 2300,
+    });
+    // As linhas somam o resumo (todo lead tem um SDR dono).
+    const { aPagarCents, rendaExtraCents, p0, p1, p2, ...contas } = somarSdrs(
+      p.porSdr.map((l) => l.atual),
+    );
+    expect({ aPagarCents, rendaExtraCents, p0, p1, p2 }).toEqual({
+      aPagarCents: 1600 + 2300 + 500,
+      rendaExtraCents: 2000,
+      p0: 2,
+      p1: 3,
+      p2: 1,
+    });
+    expect(contas).toEqual(p.resumo.atual);
+  });
+
+  it('o a pagar de cada SDR é o valor das reuniões de /reports/search do mesmo mês', async () => {
+    const p = await direto(MES);
+    for (const sdrId of [idAle, idIgor, idMurilo]) {
+      const r = await h.post('/api/reports/search', { period: 'MONTH', month: MES, sdrId }, head);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      const busca = r.body as { metrics: { meetingValueCents: number } };
+      expect(linha(p, sdrId).atual.aPagarCents).toBe(busca.metrics.meetingValueCents);
+    }
+    const ant = await h.post(
+      '/api/reports/search',
+      { period: 'MONTH', month: ANTERIOR, sdrId: idAle },
+      head,
+    );
+    expect(linha(p, idAle).anterior.aPagarCents).toBe(
+      (ant.body as { metrics: { meetingValueCents: number } }).metrics.meetingValueCents,
+    );
+  });
+
+  it('reunião e venda do próprio lead, com ele de closer: contam, sem nada a pagar (NPAC-98)', async () => {
+    const id = await doSdr(idMurilo, 'R15_50K', 'VENDA');
+    await owner`update leads set closer_id = ${idMurilo} where id = ${id}`;
+    await reuniao(id, idMurilo, em(MES, 13), { outcome: 'DONE' });
+    await renda(id, idMurilo, em(MES, 13, '11:00'), 'PIX', 2000);
+    const p = await direto(MES);
+    // A feita e o ganho entram; o a pagar continua só o da perda P2 (R$ 5).
+    expect(linha(p, idMurilo).atual).toMatchObject({
+      feitas: 2,
+      ganhos: 1,
+      p0: 1,
+      p2: 1,
+      aPagarCents: 500,
+      rendaExtraCents: 0,
+    });
+    expect(linha(p, idAle).atual).toMatchObject({ aPagarCents: 1600, rendaExtraCents: 2000 });
+    const r = await h.post(
+      '/api/reports/search',
+      { period: 'MONTH', month: MES, sdrId: idMurilo },
+      head,
+    );
+    expect(r.body.metrics).toMatchObject({ done: 2, meetingValueCents: 500 });
+    expect(r.body.saleBonus).toMatchObject({ cents: 0, count: 0 });
+  });
+
+  it('custo do SDR por venda: (a pagar + renda extra) ÷ ganhos; sem ganho, "-"', async () => {
+    const p = await direto(MES);
+    expect(custoPorVenda(linha(p, idAle).atual)).toBe(3600);
+    expect(custoPorVenda(linha(p, idIgor).atual)).toBe(Math.round(2300 / 3));
+    expect(custoPorVenda(linha(p, idMurilo).atual)).toBeNull();
+    expect(brl(custoPorVenda(linha(p, idMurilo).atual))).toBe('-');
+  });
+
+  it('participação nas vendas: a soma dá 100%', async () => {
+    const p = await direto(MES);
+    const total = somarSdrs(p.porSdr.map((l) => l.atual));
+    expect(participacao(linha(p, idAle).atual, total)).toBe(2500);
+    expect(participacao(linha(p, idIgor).atual, total)).toBe(7500);
+    expect(participacao(linha(p, idMurilo).atual, total)).toBe(0);
+    expect(p.porSdr.reduce((s, l) => s + (participacao(l.atual, total) ?? 0), 0)).toBe(10000);
+  });
+
+  it('SDR só com renda extra no mês também aparece', async () => {
+    const id = await doSdr(idMurilo, 'R8_15K', 'VENDA');
+    await renda(id, idMurilo, em(ANTERIOR, 2), 'PIX', 1500);
+    const q = await direto(ANTERIOR);
+    expect(linha(q, idMurilo).atual).toMatchObject({ marcadas: 0, rendaExtraCents: 1500 });
   });
 });
 

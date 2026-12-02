@@ -120,8 +120,8 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   da busca e do cookie em `lib/report-presets.ts` (`periodFilters`, `periodPrefs`). Mês escolhido: borda dourada, atalhos
   sem marca e os balões pretos sem o "Hoje" no fim da linha (`ateHoje`). Testes: `shared/test/dashboard-mes.test.ts`,
   `api/test/dashboard-mes.e2e.test.ts`, `e2e/dashboard-mes.spec.ts`, `e2e/mobile-layout-dashboard-mes.spec.ts`.
-- **Painel comercial** (NPAC-97, 01/12/2026; plano `docs/plans/npac-97-painel-comercial.md`, 5 partes; **Partes 1 (dados)
-  e 2 (tela) prontas**): as contas da planilha "CONTROLE COMERCIAL" do gestor, calculadas das reuniões do CRM.
+- **Painel comercial** (NPAC-97, 01/12/2026; plano `docs/plans/npac-97-painel-comercial.md`, 5 partes; **Partes 1 (dados),
+  2 (tela), 3 (Por SDR) e 5 prontas**): as contas da planilha "CONTROLE COMERCIAL" do gestor, calculadas das reuniões do CRM.
   **Tela** (Parte 2, 02/12/2026, opção D do protótipo `docs/prototipos/npac-97/prototipo.html?v=D`, Gabriel "mistura da
   A com a B"): `/relatorios/painel` (`app/(app)/(comercial)/relatorios/painel/page.tsx`, servidor; fora da liderança
   `notFound()`), **item próprio da sidebar** "Painel comercial" logo abaixo de Relatórios (Gabriel 02/12/2026; o botão
@@ -132,15 +132,15 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   `components/painel-mes.tsx` (único cliente: `router.push('?mes=AAAA-MM')`; a lista vai do mês atual até o `first` de
   `GET /reports/months`; `?mes=` fora dela abre o mês atual). Blocos em `components/painel-comercial.tsx` (servidor):
   Resumo do mês num painel escuro nos dois temas (anéis de % Conversão e % No Show, marcadas e feitas grandes, barra das
-  marcadas, as 5 células com "Mês anterior" e a variação), um cartão por closer, "Por SDR" e "Meta e ritmo do mês" como
-  lugar reservado "Em breve" (Partes 3 e 4), Por origem (barras marcadas/feitas/ganhos) com a Conferência ao lado,
+  marcadas, as 5 células com "Mês anterior" e a variação), um cartão por closer, a tabela **Por SDR** (Parte 3, abaixo),
+  "Meta e ritmo do mês" como lugar reservado "Em breve" (Parte 4), Por origem (barras marcadas/feitas/ganhos) com a Conferência ao lado,
   Conversão por perfil em ladrilhos. CSS **só da rota** em `relatorios/painel/painel.css` (classes `.pc-*`, tokens
   `--pc-*` em `.pc-pagina`), quebras por container query da página (899 px: uma coluna e linhas em cartão; 520 px:
-  celular). e2e `painel-comercial.spec.ts`, `mobile-layout-painel.spec.ts`; capturas
+  celular) e do cartão do closer (até 479 px, com 3 ou mais lado a lado: os números em 3 colunas). e2e `painel-comercial.spec.ts`, `mobile-layout-painel.spec.ts`; capturas
   `CAPTURAS=<pasta> … e2e/capturas-painel.spec.ts`.
   `POST /reports/painel` `{ month?: 'AAAA-MM' }` (`@Can('report:all')`: só Head e Diretoria; SDR e closer 403; sem mês = o
   atual; mês futuro 400 "Escolha um mês que já passou"; auditoria `report.painel` sem dados) devolve o `PainelDTO`: `resumo`
-  (`atual` × `anterior`), `porCloser`, `porOrigem`, `porPerfil` (P0, P1, P2, DESCOBRINDO, sempre as quatro) e `conferencia`.
+  (`atual` × `anterior`), `porCloser`, `porSdr`, `porOrigem`, `porPerfil` (P0, P1, P2, DESCOBRINDO, sempre as quatro) e `conferencia`.
   Só contagens e nomes da equipe, nada do lead. **Consulta própria** em `api/finance/painel.ts` (`painelDados(tx, mes,
 agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Relatórios (`reports.service.ts` e
   `test/reports-legacy.ts` não mudam). Regras: uma linha por reunião **não cancelada** de lead não apagado, pela **data
@@ -155,6 +155,27 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   `feitasPorMarcadas`, `ganhosPorMarcadas`, `conversaoFechada` = ganhos ÷ (ganhos + perdas), `variacao` ("+12", "-15",
   "+6,8 pp"). Testes: `shared/test/painel.test.ts`, `api/test/painel.e2e.test.ts` (o cenário chama `painelDados` com um
   "agora" fixo; a rota usa o relógio de verdade).
+  **Por SDR** (Parte 3, Igor 02/12/2026, "1B, 2A"): uma linha por dono do lead (`leads.sdr_id`) com `atual` e `anterior`
+  (`SdrMes`: as contagens, Feitas P0/P1/P2 pelo perfil atual, `aPagarCents`, `rendaExtraCents`); entra quem teve reunião
+  ou renda extra no mês ou no anterior. **Não há conta paralela de pagamento**: o "A pagar" vem de `valorReunioesPorSdr`
+  (`reports.service.ts`: os mesmos `baseCtes`/`calls` e a expressão `valorReunioes` do `metricsSql`, que o Dashboard, os
+  Relatórios e o Excel do NPAC-95 usam) e a renda extra de `sdrSaleBonus(…).bySdr` (sem boleto nem venda do
+  próprio lead, NPAC-98). Mudou quem recebe ou quanto, mude em `meetingValue`/`calls` e o painel segue; o teste de
+  consistência compara com `/reports/search` por SDR. 2A: nenhuma origem sai do pagamento. Contas puras em `sh/painel.ts`:
+  `somarSdrs` (linha Total), `custoPorVenda` = (a pagar + renda extra) ÷ ganhos (7B; `null` sem ganho), `participacao` =
+  ganhos ÷ ganhos de todos os SDRs, `brl` ("-" para `null`). Tela: os rótulos da planilha, o mês anterior embaixo de cada
+  número em cinza (`.pc-sdrs`/`.pc-sdr`); até 899 px cada SDR e o Total viram cartão.
+  **% No Show nas telas de hoje** (Parte 5, Gabriel 02/12/2026 "Sim, em tudo"): o `noShowBps` do Dashboard, de
+  Relatórios (resumo e Por closer), do CSV do período e do Excel do SDR (`noShowRate`) é a conta do painel: no show ÷
+  reuniões marcadas, as duas pela `scheduled_at` no período (`calls` traz `scheduled_at`; `metricsSql` e `people`), e
+  `null` sem marcada (tela "-", CSV célula vazia, Excel "Sem dados no período"; `numeric` mantém o nulo só nessa chave).
+  A **contagem** de No-show também é pelo dia da reunião (Igor, 02/12/2026, "3A": a de 30/11 anotada em 01/12 é de
+  novembro): o `outcome_at` de `calls` é o `scheduled_at` nas realizadas e nos no-shows e o dia do resultado só nas
+  **remarcadas**; vale no resumo, Por SDR, Por closer, CSV, Excel (números, conferência e `sdrsDaEquipe`), resumo copiado
+  e no `firstMonth`. O Comparecimento (`attendanceBps`) fica com as duas pontas no dia da reunião; os dois não somam 100%
+  ("das decididas" × "das marcadas").
+  No mês corrente o Dashboard vai até hoje e o painel conta o mês inteiro (reuniões futuras também). Teste
+  `api/test/no-show-marcadas.e2e.test.ts` (30 em 183 = 1639; virada do mês em Brasília).
 - **Cores e contraste** (achados de design de 17/11/2026, plano `docs/plans/achados-design-17-11.md`): todo texto
   passa de 4,5:1 (WCAG AA) no claro e no escuro. Cada cor tem um significado: **dourado = marca, progresso e
   seleção** (barras da jornada, do PME e das metas; `--gold-deep` em barra/borda, `--gold-text` em texto dourado);
@@ -491,7 +512,10 @@ faturamento por closer só para a liderança; desconto = `catalog_price_cents �
 dos leads recebidos no período até hoje. Excel (cores, R$, %, A4) em `api/finance/sdr-report-xlsx.ts` (`exceljs`). Na
 tela, "Exportar relatório do SDR/da equipe/meu relatório (Excel)" (`components/reports.tsx`); o só SDR não tem mais o CSV
 do período. Testes `api/test/relatorio-sdr.e2e.test.ts` (confere com `/reports/search` e a soma da conferência).
-Na conferência, a venda no boleto sai como "Venda no boleto: não gera renda extra", sem contar (NPAC-96).
+Na conferência, a venda no boleto sai como "Venda no boleto: não gera renda extra", sem contar (NPAC-96); a reunião e a
+venda em que o SDR foi o closer, como "O SDR foi o closer do próprio lead: não recebe" (NPAC-98; em "Ganhos do período" a
+quantidade é só a das que pagam). Na linha da venda, "Closer" é o da venda (`sdr_sale_marks.closer_id`); na da reunião, o
+da reunião.
 
 Next 16 tem APIs incompatíveis: em dúvida, `web/node_modules/next/dist/docs/`. Valor exportado de
 módulo `'use client'` não é legível em server component: constantes compartilhadas ficam em arquivo
@@ -612,11 +636,20 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   (`common/sdr-filtro.ts`, 403 "Neste lead você é o closer…") na ação rápida, marcar venda, concluir tarefa com o
   próximo passo, `POST /meetings` e `/meetings/done`; `resolveStageFields` recebe `papel`. Hoje e Pipeline marcam
   `comoCloser` nos itens dos outros SDRs (só para quem faz as duas). Dashboard e Relatórios: a tela do closer + a
-  renda extra dele e `asSdr` (reuniões realizadas e valor só dos leads de que é dono; 2A: ganha mesmo sendo ele o
-  closer). **Renda extra da venda** (Igor 01/12/2026, "A": ganha sempre que vende um lead dele): a venda registrada
-  (`POST /finance/deals`) com o closer = dono do lead que faz as duas (`sdrECloser`; liderança e só Closer não) grava a
-  marcação sem "Marcar venda" (`recordOwnLeadSaleMark` em `api/leads/sale-mark.ts`: produto da venda, reunião
-  realizada mais recente ou nula, data do registro; com marcação ativa, nada). Ficha: `papel` decide cada botão. A
+  renda extra dele e `asSdr` (reuniões realizadas e valor só dos leads de que é dono). **Do próprio lead não ganha**
+  (NPAC-98, Igor 02/12/2026, "1B", "1C, 2B"; muda o "2A" de 30/11 e o "A" de 01/12; vale para qualquer dono, sem data de
+  corte): reunião realizada com `meetings.closer_id = leads.sdr_id` conta como feita e vale R$ 0 (`proprioLead` dentro do
+  `meetingValue` de `reports.service.ts`, a conta única do Dashboard, Relatórios, Excel e Painel); venda em que o SDR é o
+  closer não dá renda extra (0103: `sdr_sale_marks.closer_id` = o closer da venda registrada ou, a registrar, o do lead,
+  sem ele o da reunião; só os gatilhos gravam; igual a `sdr_id`, `bonus_cents` = 0 e fora do `sdrSaleBonus`). A marcação
+  segue ativa (a venda conta) e o valor do catálogo fica em `catalog_bonus_cents`; registrada por outro closer, a renda
+  volta. Com a venda a registrar, trocar o closer do lead refaz a renda (0104, gatilho `leads_sdr_sale_marks_closer`);
+  registrada, vale o closer dela e o do lead não muda nada. A venda registrada direto não cria mais marcação (saiu o `recordOwnLeadSaleMark`). No
+  Dashboard, quem tem venda no período e nenhuma que paga (próprio lead ou boleto) lê "Nenhuma venda com valor a receber
+  no período", e o balão das reuniões acrescenta ", sem valor a receber" quando há realizadas e o total é zero
+  (`reports.tsx`, e2e `venda-sem-valor.spec.ts`). No CSV do período de quem faz as duas funções, "Valor por reuniões
+  realizadas" é o `asSdr.meetingValueCents` da tela; as contagens são as da tela do closer. Testes:
+  `db/test/closer-proprio-lead.test.ts`, `closer-da-marcacao.test.ts` e os blocos NPAC-98 de `sdr-e-closer`, `relatorio-sdr` e `painel`. Ficha: `papel` decide cada botão. A
   novidade abre `/admin?aba=usuarios` (`abaDaUrl` em `lib/admin-tabs.ts`: a aba do link vence a lembrada e vira a
   lembrada). Testes: `shared/test/permissions.test.ts`, `cargos.test.ts`,
   `db/test/sdr-e-closer.test.ts`, `api/test/sdr-e-closer.e2e.test.ts`, `e2e/sdr-e-closer.spec.ts`.
@@ -920,7 +953,7 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   SDR (Vendas), mas a renda extra vale R$ 0; Pix, Cartão e Parcial ganham normal (2A); o boleto pago depois segue sem renda
   (3A). Registrada a venda, vale a forma do closer (1C). Tudo no banco (0102): `sdr_sale_marks.catalog_bonus_cents` = valor
   do catálogo do dia, `method` = forma, e `bonus_cents` = a renda que vale, gravada pelo gatilho `sdr_sale_marks_bonus`
-  (com venda ativa do lead, a forma dela; boleto = 0); `deals_sdr_sale_marks_method` passa a forma do registro às marcações
+  (com venda ativa do lead, a forma dela; boleto = 0; a 0103 acrescentou o closer do próprio lead = 0, NPAC-98); `deals_sdr_sale_marks_method` passa a forma do registro às marcações
   ativas. Quem lê a renda soma `bonus_cents`; o balão "Valor a receber por venda feita" (`sdrSaleBonus`) deixa o boleto de
   fora (valor, contagem e produtos). A 0102 deu às marcações ativas a forma da venda já registrada: as do boleto ficaram
   com R$ 0 (4A). Testes: `db/test/boleto-sem-renda-extra.test.ts`, bloco NPAC-96 de `api/test/venda-do-sdr.e2e.test.ts`,
@@ -1218,6 +1251,10 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   `meeting_reminder_claim` (advisory lock + `meeting_reminders_sent`; 0065 devolve `sdr_id` e `closer_id`,
   nulo se desativado): uma vez por etapa, só a mais recente se a API ficou parada. Sem polling. Testes
   trocam `PUSH_SENDER` e `REMINDER_CLOCK`.
+- **Troca de etapa pelo closer avisa o SDR** (NPAC-101, Igor 02/12/2026, "1A"; 0105): `lead.moved` cria aviso só para o dono do
+  lead, e só quando quem mudou é closer daquele lead (`leads.closer_id` ou reunião não cancelada), liderança que fecha
+  inclusive. Se a mesma ação já avisou o dono (no-show que leva para Em follow-up), não repete (`lead_timeline.at` igual =
+  mesma transação). Nota editada e tarefa seguem sem aviso.
 - **Push do sino** (NPAC-48, Igor 17/11/2026: "cada um recebe os avisos do seu acesso"): todo aviso que
   entra em `notifications` também vai como push às mesmas pessoas (a liderança não ganha os da equipe).
   Sem polling: gatilho `notifications_push` faz `pg_notify('npac_aviso', id)` (entregue no commit) e

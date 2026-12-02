@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { deals, meetings, pipelineStages, products, sdrSaleMarks, user, type Tx } from '@npac/db';
-import { sdrECloser, type AuthUser } from '@npac/shared';
+import { deals, meetings, pipelineStages, products, sdrSaleMarks, type Tx } from '@npac/db';
+import type { AuthUser } from '@npac/shared';
 import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 
 /** Venda direta do SDR (NPAC-65, Igor 23/11/2026): só à vista, no cartão ou no boleto, sem entrada. */
@@ -29,6 +29,8 @@ export type SaleMethodKey = (typeof SALE_METHOD_KEYS)[number];
  * Forma de pagamento (NPAC-96, Igor 01/12/2026, "1C"): no boleto, a renda vale R$ 0. Quem decide é o
  * gatilho `sdr_sale_marks_bonus` (0102): com a venda já registrada, vale a forma do registro; sem
  * ela, a que o SDR escolheu (`method`), trocada pela do closer quando ele registrar.
+ * SDR que é o closer da venda (NPAC-98, Igor 02/12/2026): a renda também vale R$ 0, pelo mesmo gatilho
+ * (0103). A venda dele registrada sem marcação não cria nenhuma.
  */
 export async function recordSaleMark(
   tx: Tx,
@@ -95,47 +97,6 @@ export async function recordPaymentSaleMark(
     sdrId: lead.sdrId,
     productId: lead.paymentProductId,
     meetingId: meeting.id,
-  });
-}
-
-/**
- * NPAC-90 (Igor, 01/12/2026, "A"): quem é SDR e Closer ganha a renda extra de SDR sempre que vende um
- * lead dele, mesmo sem "Marcar venda". Venda registrada com ele de closer, no lead em que ele é o SDR
- * e atua como SDR: marcação com o produto da venda, ligada à reunião realizada mais recente (sem ela,
- * nula, como a venda direta), na data do registro. Quem é só Closer não ganha, e a liderança segue
- * como antes (a pergunta foi sobre o Murilo); com marcação ativa (já marcou, ou veio de Agendou
- * Pagamento), nada muda.
- */
-export async function recordOwnLeadSaleMark(
-  tx: Tx,
-  u: AuthUser,
-  lead: { id: string; sdrId: string },
-  sale: { closerId: string; productId: string },
-) {
-  if (lead.sdrId !== sale.closerId) return;
-  const [dono] = await tx
-    .select({ role: user.role, canProspect: user.canProspect, canClose: user.canClose })
-    .from(user)
-    .where(and(eq(user.id, lead.sdrId), eq(user.active, true)));
-  if (!dono || !sdrECloser(dono)) return;
-  const [active] = await tx
-    .select({ id: sdrSaleMarks.id })
-    .from(sdrSaleMarks)
-    .where(and(eq(sdrSaleMarks.leadId, lead.id), isNull(sdrSaleMarks.canceledAt)));
-  if (active) return;
-  const [meeting] = await tx
-    .select({ id: meetings.id })
-    .from(meetings)
-    .where(
-      and(eq(meetings.leadId, lead.id), eq(meetings.outcome, 'DONE'), isNull(meetings.canceledAt)),
-    )
-    .orderBy(desc(meetings.scheduledAt), desc(meetings.id))
-    .limit(1);
-  await recordSaleMark(tx, u, {
-    leadId: lead.id,
-    sdrId: lead.sdrId,
-    productId: sale.productId,
-    meetingId: meeting?.id ?? null,
   });
 }
 

@@ -100,6 +100,63 @@ export const NOVIDADES: readonly Novidade[] = [
     href: '/leads/importar',
   },
   {
+    id: 'npac-101-aviso-troca-de-etapa',
+    data: '2026-12-02',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'bell',
+    titulo: 'Aviso quando o closer muda a etapa do seu lead',
+    texto:
+      'Quando o closer muda a etapa de um lead seu, você recebe o aviso no sino, no celular e no Telegram, como já acontece com as notas e o resultado da reunião.',
+    onde: 'Sino de avisos',
+  },
+  {
+    id: 'npac-98-no-show-dia-da-reuniao',
+    data: '2026-12-02',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'calendar',
+    titulo: 'No-show conta no dia da reunião',
+    texto:
+      'A quantidade de “No-show” agora conta no dia em que a reunião estava marcada, e não no dia em que o resultado foi anotado. Uma reunião de 30/11 com o no-show anotado em 01/12 entra em novembro. O “Comparecimento” segue a mesma data, então os números de meses anteriores podem mudar. As remarcadas continuam no dia em que foram anotadas.',
+    onde: 'Dashboard, Relatórios e planilhas exportadas',
+  },
+  {
+    id: 'npac-98-closer-proprio-lead',
+    data: '2026-12-02',
+    para: ['sdr', 'closer'],
+    tipo: 'melhorou',
+    icone: 'cash',
+    titulo: 'SDR e Closer: o próprio lead não soma no valor a receber',
+    texto:
+      'Para quem é SDR e Closer: quando você faz a reunião ou a venda de um lead seu, ela conta nos números, mas não soma no “Valor a receber por reunião realizada” nem no “Valor a receber por venda feita”. Vale também para os meses anteriores. Se o closer for outra pessoa, você recebe como antes.',
+    onde: 'Dashboard → “Valor a receber” e Relatórios',
+  },
+  {
+    id: 'npac-97-painel-por-sdr',
+    data: '2026-12-02',
+    para: ['comercial'],
+    cargos: ['HEAD'],
+    tipo: 'novo',
+    icone: 'chart',
+    titulo: 'Painel comercial: Por SDR',
+    texto:
+      'O bloco “Por SDR” do Painel comercial mostra, para cada SDR, as reuniões feitas por perfil, ganhos, no show, as porcentagens e o valor a pagar pelas reuniões, com a linha “Total”. Também traz o “Custo do SDR por venda” (valor das reuniões mais a renda extra, dividido pelos ganhos) e a “Participação nas vendas”. Embaixo de cada número, em cinza, fica o mês anterior.',
+    onde: 'Menu → “Painel comercial” → “Por SDR”',
+    href: '/relatorios/painel',
+  },
+  {
+    id: 'npac-97-no-show-marcadas',
+    data: '2026-12-02',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'chart',
+    titulo: 'No-show agora é das reuniões marcadas',
+    texto:
+      'O “No-show” em porcentagem passou a ser os no-shows divididos por todas as reuniões marcadas no período, pela data da reunião, como na planilha de controle. Vale no Dashboard, em Relatórios e nas planilhas exportadas, por isso o número pode mudar. O “Comparecimento” continua comparando só as realizadas com os no-shows, então os dois não somam mais 100%.',
+    onde: 'Dashboard → “Funil” e Relatórios',
+  },
+  {
     id: 'npac-97-painel-comercial',
     data: '2026-12-02',
     para: ['comercial'],

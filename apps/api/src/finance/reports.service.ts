@@ -106,21 +106,30 @@ export function scope(q: ReportQuery) {
     );
   return sql.join(a, sql` and `);
 }
+/** Taxas sem número quando o divisor é zero (a tela mostra "-"), como no Painel comercial. */
+const SEM_DIVISOR = new Set(['noShowBps']);
 export function numeric(row: Record<string, unknown>) {
   return Object.fromEntries(
     Object.entries(row).map(([k, v]) => {
       if (k === 'name' || k === 'id' || k === 'date') return [k, v];
+      if (v === null && SEM_DIVISOR.has(k)) return [k, null];
       const n = Number(v ?? 0);
       if (!Number.isSafeInteger(n)) throw new BadRequestException('Total fora do limite suportado');
       return [k, n];
     }),
   );
 }
-/** Valor da reunião realizada pelo perfil atual do lead (`l` = alias do lead). */
-export const meetingValue = sql`case l.tier::text ${sql.join(
+/** O SDR dono do lead (`l`) foi o closer da reunião (`m`): não ganha pela reunião (NPAC-98). */
+export const proprioLead = sql`m.closer_id=l.sdr_id`;
+/**
+ * Valor da reunião realizada (`m` = a reunião, `l` = o lead), pelo perfil atual do lead. Quando o SDR
+ * dono do lead é o closer da reunião, R$ 0 (NPAC-98, Igor 02/12/2026, "1B", sem data de corte): ela
+ * conta como realizada, só não paga. Dashboard, Relatórios, Excel do SDR e Painel somam esta expressão.
+ */
+export const meetingValue = sql`case when ${proprioLead} then 0 else case l.tier::text ${sql.join(
   TIERS.map((t) => sql`when ${t} then ${MEETING_VALUE_CENTS[t]}::int`),
   sql` `,
-)} else 0 end`;
+)} else 0 end end`;
 
 /** Campos de venda que o SDR não recebe (pedido do cliente, 04/11/2026): o corte é no servidor. */
 const SALE_FIELDS = new Set([
@@ -139,6 +148,8 @@ const dropSales = <T extends Record<string, unknown>>(o: T) =>
  * Realizada (NPAC-83, Igor 27 e 30/11/2026, "1B, 2B"): em `calls`, só a primeira realizada do lead
  * (`first_done`, pelo horário, qualquer closer) fica DONE, e o dia dela é o da reunião (`scheduled_at`);
  * as seguintes saem sem resultado. Valor e número de realizadas contam uma vez por lead, também no passado.
+ * No-show (Igor, 02/12/2026, "3A"): também no dia da reunião, e não no dia em que foi anotado. Só a remarcada
+ * fica no dia do resultado.
  */
 export function baseCtes(q: ReportQuery, start: Date, end: Date) {
   const s = start.toISOString();
@@ -150,14 +161,38 @@ export function baseCtes(q: ReportQuery, start: Date, end: Date) {
     sales as(select d.id,d.sdr_id,d.closer_id,d.product_id,d.total_cents,d.closed_at from deals d where d.lead_id in(select id from scope) and d.reversed_at is null and d.closed_at>=${s} and d.closed_at<${e}
       and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid)),
     first_done as(select distinct on (m.lead_id) m.id from meetings m where m.lead_id in(select id from scope) and m.canceled_at is null and m.outcome='DONE' order by m.lead_id,m.scheduled_at,m.id),
-    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,
+    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,m.scheduled_at,
       case when m.outcome='DONE' and f.id is null then null else m.outcome end as outcome,
-      case when m.outcome='DONE' then case when f.id is null then null else m.scheduled_at end else m.outcome_at end as outcome_at
+      case when m.outcome='DONE' and f.id is null then null when m.outcome in('DONE','NO_SHOW') then m.scheduled_at else m.outcome_at end as outcome_at
       from meetings m left join first_done f on f.id=m.id where m.lead_id in(select id from scope) and m.canceled_at is null and (${closer}::text is null or m.closer_id=${closer})),
     paid as(select p.amount_cents, p.paid_at from payments p join deals d on d.id=p.deal_id where d.lead_id in(select id from scope) and d.reversed_at is null and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid) and p.paid_at>=${s} and p.paid_at<${e})`;
 }
 
-/** Métricas, conversão e taxas numa consulta só (cada CTE é lido uma vez, com `filter`). */
+/**
+ * Valor a receber pelas reuniões realizadas no período (`m` = `calls`, `l` = `scope`): o "A pagar" do
+ * Dashboard, do Excel do SDR (NPAC-95) e do Painel comercial (NPAC-97, Parte 3). Mudou quem recebe ou
+ * quanto, mude aqui (ou em `calls`): as três telas seguem juntas.
+ */
+export const valorReunioes = (s: string, e: string) =>
+  sql`coalesce(sum(${meetingValue}) filter(where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e}),0)`;
+
+/** `valorReunioes` de cada SDR dono de lead no período, numa consulta (Painel comercial, NPAC-97). */
+export async function valorReunioesPorSdr(tx: Tx, start: Date, end: Date) {
+  const s = start.toISOString();
+  const e = end.toISOString();
+  const linhas = await tx.execute<{ id: string; cents: unknown }>(
+    sql`${baseCtes({ period: 'RANGE' }, start, end)}
+    select l.sdr_id as id,${valorReunioes(s, e)} as cents from calls m join scope l on l.id=m.lead_id group by l.sdr_id`,
+  );
+  return new Map(linhas.map((l) => [l.id, Number(numeric({ cents: l.cents }).cents)]));
+}
+
+/**
+ * Métricas, conversão e taxas numa consulta só (cada CTE é lido uma vez, com `filter`).
+ * % No Show (NPAC-97, 4A, Gabriel 02/12/2026): no show ÷ reuniões marcadas, as duas pela data da reunião
+ * (`scheduled_at`) no período, igual ao Painel comercial; sem reunião marcada, `null` ("-"). O Comparecimento
+ * é realizadas ÷ (realizadas + no show), também pelo dia da reunião; os dois têm divisores diferentes e não somam 100%.
+ */
 export function metricsSql(base: SQL, start: Date, end: Date) {
   const s = start.toISOString();
   const e = end.toISOString();
@@ -170,7 +205,8 @@ export function metricsSql(base: SQL, start: Date, end: Date) {
       count(*) filter(where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e}) as done,
       count(*) filter(where m.outcome='NO_SHOW' and m.outcome_at>=${s} and m.outcome_at<${e}) as no_show,
       count(*) filter(where m.outcome='RESCHEDULED' and m.outcome_at>=${s} and m.outcome_at<${e}) as rescheduled,
-      coalesce(sum(${meetingValue}) filter(where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e}),0) as value
+      ${valorReunioes(s, e)} as value,
+      count(*) filter(where m.scheduled_at>=${s} and m.scheduled_at<${e}) as booked
       from calls m join scope l on l.id=m.lead_id),
     sm as(select count(*) as sales,coalesce(sum(total_cents),0) as cents from sales),
     pm as(select coalesce(sum(amount_cents),0) as cents from paid),
@@ -178,7 +214,7 @@ export function metricsSql(base: SQL, start: Date, end: Date) {
     select lm.leads,lm.p0,lm.p1,lm.p2,lm.descobrindo,cm.meetings,cm.direct,cm.follow,cm.done,cm.no_show as "noShow",cm.rescheduled,
       cm.value as "meetingValueCents",sm.sales,sm.cents as "soldCents",pm.cents as "receivedCents",om.cents as "outstandingCents",
       coalesce(round(10000.0*sm.sales/nullif(cm.done,0)),0) as "conversionBps",
-      coalesce(round(10000.0*cm.no_show/nullif(cm.done+cm.no_show,0)),0) as "noShowBps",
+      round(10000.0*cm.no_show/nullif(cm.booked,0)) as "noShowBps",
       coalesce(round(10000.0*cm.done/nullif(cm.done+cm.no_show,0)),0) as "attendanceBps"
     from lm,cm,sm,pm,om`;
 }
@@ -201,10 +237,11 @@ export async function people(tx: Tx, base: SQL, start: Date, end: Date) {
   const byCloser = await tx.execute<Record<string, unknown>>(
     sql`${base}, a as(select closer_id as id,count(*) filter(where created_at>=${s} and created_at<${e}) as meetings,
      count(*) filter(where outcome='DONE' and outcome_at>=${s} and outcome_at<${e}) as done,
-     count(*) filter(where outcome='NO_SHOW' and outcome_at>=${s} and outcome_at<${e}) as no_show from calls
-     where (created_at>=${s} and created_at<${e}) or (outcome_at>=${s} and outcome_at<${e}) group by closer_id),
+     count(*) filter(where outcome='NO_SHOW' and outcome_at>=${s} and outcome_at<${e}) as no_show,
+     count(*) filter(where scheduled_at>=${s} and scheduled_at<${e}) as booked from calls
+     where (created_at>=${s} and created_at<${e}) or (outcome_at>=${s} and outcome_at<${e}) or (scheduled_at>=${s} and scheduled_at<${e}) group by closer_id),
     b as(select closer_id as id,count(*) as sales,sum(total_cents) as cents from sales group by closer_id),actors as(select id from a union select id from b)
-    select u.id,u.name,coalesce(a.meetings,0) as meetings,coalesce(a.done,0) as done,coalesce(a.no_show,0) as "noShow",coalesce(b.sales,0) as sales,coalesce(b.cents,0) as "soldCents",coalesce(round(10000.0*b.sales/nullif(a.done,0)),0) as "conversionBps",coalesce(round(10000.0*a.no_show/nullif(a.done+a.no_show,0)),0) as "noShowBps"
+    select u.id,u.name,coalesce(a.meetings,0) as meetings,coalesce(a.done,0) as done,coalesce(a.no_show,0) as "noShow",coalesce(b.sales,0) as sales,coalesce(b.cents,0) as "soldCents",coalesce(round(10000.0*b.sales/nullif(a.done,0)),0) as "conversionBps",round(10000.0*a.no_show/nullif(a.booked,0)) as "noShowBps"
     from actors x join "user" u on u.id=x.id left join a on a.id=x.id left join b on b.id=x.id order by coalesce(b.cents,0) desc,u.name`,
   );
   return { bySdr: bySdr.map(numeric), byCloser: byCloser.map(numeric) };
@@ -295,9 +332,9 @@ export async function sdrSaleBonus(
   team: boolean,
 ) {
   // Venda no boleto não dá renda extra (NPAC-96): fica fora do balão (valor, contagem e produtos); a
-  // venda continua contando em Vendas.
+  // venda continua contando em Vendas. O mesmo quando o SDR é o closer da venda (NPAC-98).
   const where = sql`k.canceled_at is null and k.marked_at>=${start.toISOString()} and k.marked_at<${end.toISOString()}
-      and (${sdrId}::text is null or k.sdr_id=${sdrId}) and k.method is distinct from 'BANK_SLIP'`;
+      and (${sdrId}::text is null or k.sdr_id=${sdrId}) and k.method is distinct from 'BANK_SLIP' and k.closer_id is distinct from k.sdr_id`;
   const byProduct = (
     await tx.execute<Record<string, unknown>>(
       sql`select p.id,p.name,count(*) as count,sum(k.bonus_cents) as cents from sdr_sale_marks k join products p on p.id=k.product_id
@@ -366,7 +403,7 @@ export async function sdrSales(tx: Tx, q: ReportQuery, start: Date, end: Date) {
 function withSdrSales<T extends Record<string, unknown>>(
   rows: T[],
   sold: SoldRow[],
-  empty: Record<string, number>,
+  empty: Record<string, number | null>,
 ) {
   const count = new Map(sold.map((r) => [r.id, r.sales]));
   const known = new Set(rows.map((r) => r.id));
@@ -401,14 +438,16 @@ export class ReportsService {
   }
   /**
    * Primeiro mês com dado que a pessoa enxerga (NPAC-88, "1A": a lista do Dashboard vai até ele):
-   * lead criado, reunião com resultado ou venda, pela RLS de quem pede. Sem nenhum, `null`.
+   * lead criado, reunião com resultado (no dia em que ela conta, como em `calls`) ou venda, pela RLS de
+   * quem pede. Sem nenhum, `null`.
    */
   async firstMonth(u: AuthUser): Promise<{ first: string | null }> {
     const [row] = await withUser(this.db, u.id, (tx) =>
       tx.execute<{ first: string | null }>(
         sql`select to_char(min(t) at time zone 'America/Sao_Paulo','YYYY-MM') as first from (
           select min(created_at) as t from leads where deleted_at is null
-          union all select min(outcome_at) from meetings where canceled_at is null
+          union all select min(case when outcome='RESCHEDULED' then outcome_at else scheduled_at end) from meetings
+            where canceled_at is null and outcome is not null
           union all select min(closed_at) from deals where reversed_at is null) x`,
       ),
     );
@@ -527,7 +566,7 @@ export class ReportsService {
         meetings: 0,
         done: 0,
         noShow: 0,
-        noShowBps: 0,
+        noShowBps: null,
       }),
       saleBonus,
     };
@@ -599,7 +638,9 @@ export class ReportsService {
       key.endsWith('Cents')
         ? reais(Number(v ?? 0))
         : key.endsWith('Bps')
-          ? pct(Number(v ?? 0))
+          ? v === null
+            ? '' // taxa sem divisor: célula vazia ("-" viraria "'-" pela neutralização de fórmula)
+            : pct(Number(v ?? 0))
           : (v ?? 0);
     const day = (iso: string) =>
       new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
@@ -608,6 +649,8 @@ export class ReportsService {
     const m: Record<string, unknown> = {
       ...r.metrics,
       ...(!isLeader(u.role) && 'saleBonus' in r ? { saleBonusCents: r.saleBonus?.cents ?? 0 } : {}),
+      // SDR e Closer: o valor por reuniões é só o dos leads dele, como na tela; as contagens são as da tela do closer.
+      ...('asSdr' in r && r.asSdr ? { meetingValueCents: r.asSdr.meetingValueCents } : {}),
     };
     const indicators: [string, string][] = [
       ['leads', 'Leads novos'],
