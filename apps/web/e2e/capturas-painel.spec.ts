@@ -14,6 +14,7 @@ const owner = ownerSql(E2E_DB);
 const LARGURAS = [375, 768, 1024, 1440];
 const MES = somarMes(brasiliaDay().slice(0, 7), -19);
 const tag = `cappainel-${Date.now()}`;
+const SDRS = ['ale', 'igor', 'murilo'];
 
 type Resultado = 'DONE' | 'NO_SHOW' | 'RESCHEDULED';
 // [closer, origem, faixa, etapa do lead, resultado, quantas] por mês (0 = analisado, -1 = anterior).
@@ -68,11 +69,19 @@ test.beforeAll(async () => {
         n++;
         const dia = String((n % 26) + 1).padStart(2, '0');
         const quando = `${mes}-${dia}T${String(9 + (n % 9)).padStart(2, '0')}:00:00-03:00`;
+        // Por SDR (Parte 3): os leads se dividem entre três SDRs.
+        const sdr = SDRS[n % SDRS.length]!;
         const [l] = await owner<{ id: string }[]>`
           insert into leads (name, instagram, income_band, source, stage_id, sdr_id, created_by, created_at)
           select ${`Lead ${tag} ${n}`}, ${`${tag}.${n}`}, ${faixa}, ${origem}, s.id, u.id, u.id, ${`${mes}-01T12:00:00-03:00`}
-          from "user" u join pipeline_stages s on s.key = ${etapa} where u.username = 'ale'
+          from "user" u join pipeline_stages s on s.key = ${etapa} where u.username = ${sdr}
           returning id`;
+        // Venda marcada pelo SDR: a renda extra entra no custo por venda.
+        if (etapa === 'VENDA')
+          await owner`
+            insert into sdr_sale_marks (lead_id, sdr_id, product_id, bonus_cents, catalog_bonus_cents, method, marked_by, marked_at)
+            select ${l!.id}, u.id, (select id from products order by code limit 1), 0, 2000, 'PIX', u.id, ${quando}
+            from "user" u where u.username = ${sdr}`;
         await owner`
           insert into meetings (lead_id, closer_id, scheduled_at, origin, outcome, outcome_at, created_by)
           select ${l!.id}, u.id, ${quando}, 'DIRETO', ${resultado}::meeting_outcome, ${quando}, u.id
@@ -81,6 +90,7 @@ test.beforeAll(async () => {
   }
 });
 test.afterAll(async () => {
+  await owner`delete from sdr_sale_marks where lead_id in (select id from leads where name like ${`Lead ${tag}%`})`;
   await owner`delete from meetings where lead_id in (select id from leads where name like ${`Lead ${tag}%`})`;
   await owner`delete from leads where name like ${`Lead ${tag}%`}`;
   await closeTestConnections();
