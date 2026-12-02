@@ -778,10 +778,20 @@ export function Reports({
         </header>
       ) : (
         <>
-          <h1 className="text-[34px] font-bold tracking-tight">Relatórios</h1>
-          <p className="text-sm text-ink2">
-            Resultados no seu escopo. Datas e períodos no horário de Brasília.
-          </p>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 className="text-[34px] font-bold tracking-tight">Relatórios</h1>
+              <p className="text-sm text-ink2">
+                Resultados no seu escopo. Datas e períodos no horário de Brasília.
+              </p>
+            </div>
+            {/* NPAC-97: as contas da planilha "CONTROLE COMERCIAL", só a liderança. */}
+            {head && (
+              <Link href="/relatorios/painel" className={quietButton}>
+                Painel comercial
+              </Link>
+            )}
+          </div>
         </>
       )}
       {!dashboard && (

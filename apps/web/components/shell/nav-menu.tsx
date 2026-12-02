@@ -116,6 +116,16 @@ export function paletteItems(opts: Opcoes): PaletteItem[] {
           ? [modulo(n)]
           : [{ href: n.href, label: n.label, icon: n.icon }],
     ),
+    // Painel comercial (NPAC-97): dentro de Relatórios, só a liderança (Head e Diretoria).
+    ...(opts.head && opts.commercial !== false
+      ? [
+          {
+            href: '/relatorios/painel',
+            label: 'Painel comercial',
+            icon: SIDEBAR_ITEMS.find((n) => n.href === '/relatorios')?.icon,
+          },
+        ]
+      : []),
     // Meu perfil (NPAC-53): para todos os cargos, fora do menu (fica no rodapé da sidebar).
     { href: '/conta/perfil', label: 'Meu perfil', icon: PERFIL_ICON },
   ];
