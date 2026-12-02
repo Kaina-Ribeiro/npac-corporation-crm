@@ -10,7 +10,6 @@ import {
   type Contagem,
   type PainelDTO,
 } from '@npac/shared/painel';
-import Link from 'next/link';
 import { Avatar, AVATAR_OUTRO } from '@/components/avatar';
 import { PainelMes } from '@/components/painel-mes';
 
@@ -491,20 +490,7 @@ export function PainelComercial({
     <div className="pc-pagina">
       <div className="pc-pilha">
         <div>
-          <Link href="/relatorios" className="pc-voltar">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m15 6-6 6 6 6" />
-            </svg>
-            Relatórios
-          </Link>
+          {/* Sem "‹ Relatórios": o Painel é item próprio do menu (Gabriel, 02/12/2026). */}
           <header className="pc-topo">
             <div>
               <h1>Painel comercial</h1>

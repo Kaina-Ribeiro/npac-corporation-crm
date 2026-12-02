@@ -19,7 +19,7 @@ export const metadata = { title: 'Mais' };
 const HINT: Record<string, string> = {
   '/leads': 'Busca, filtros e CSV',
   '/relatorios': 'Filtros, CSV e resumo',
-  [PAINEL_ITEM.href]: 'Contas do mês por closer',
+  [PAINEL_ITEM.href]: 'Reuniões e conversão do mês',
   '/chat': 'Geral e conversas',
   '/equipe': 'Pessoas e números',
   '/playbook': 'Scripts de objeção',
