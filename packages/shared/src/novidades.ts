@@ -76,6 +76,54 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-97-meta-e-ritmo',
+    data: '2026-12-02',
+    para: ['comercial'],
+    cargos: ['HEAD'],
+    tipo: 'novo',
+    icone: 'growth',
+    titulo: 'Painel comercial: meta e ritmo do mês',
+    texto:
+      'Digite a “Meta de ganhos do mês” no Painel comercial: ela salva quando você sai do campo. O bloco “Meta e ritmo do mês” mostra quantos ganhos faltam, a porcentagem da meta, os dias restantes, o ritmo necessário e o atual, a projeção do mês e a situação, com as mesmas contas da planilha de controle. Cada mês tem a sua meta, e ela vale para toda a equipe.',
+    onde: 'Menu → “Painel comercial” → “Meta e ritmo do mês”',
+    href: '/relatorios/painel',
+  },
+  {
+    id: 'npac-100-aviso-1h-closer',
+    data: '2026-12-02',
+    para: ['closer'],
+    tipo: 'melhorou',
+    icone: 'bell',
+    titulo: 'Aviso da reunião também 1 hora antes',
+    texto:
+      'O closer da reunião agora é avisado 1 hora antes, além dos avisos de 15 minutos e de 1 minuto. Para receber no celular, toque em “Conectar Telegram” no seu perfil ou ative os avisos no aparelho.',
+    onde: 'Meu perfil → “Avisos pelo Telegram” ou “Avisos neste aparelho”',
+    href: '/conta/perfil',
+  },
+  {
+    id: 'npac-94-planilha-de-exemplo',
+    data: '2026-12-02',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'list',
+    titulo: 'Planilha de exemplo para importar leads',
+    texto:
+      'Em Leads, toque em “Importar” e depois em “Baixar planilha de exemplo”. A aba “Exemplo” mostra três pessoas preenchidas; preencha a aba “Leads” e envie a planilha na mesma tela. O exemplo não entra no CRM.',
+    onde: 'Leads → “Importar” → “Baixar planilha de exemplo”',
+    href: '/leads/importar',
+  },
+  {
+    id: 'npac-101-aviso-troca-de-etapa',
+    data: '2026-12-02',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'bell',
+    titulo: 'Aviso quando o closer muda a etapa do seu lead',
+    texto:
+      'Quando o closer muda a etapa de um lead seu, você recebe o aviso no sino, no celular e no Telegram, como já acontece com as notas e o resultado da reunião.',
+    onde: 'Sino de avisos',
+  },
+  {
     id: 'npac-98-no-show-dia-da-reuniao',
     data: '2026-12-02',
     para: ['comercial'],

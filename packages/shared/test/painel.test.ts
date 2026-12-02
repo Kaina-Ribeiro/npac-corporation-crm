@@ -8,8 +8,10 @@ import {
   ganhosPorMarcadas,
   noShow,
   participacao,
+  ritmoDoMes,
   somarSdrs,
   taxa,
+  umaCasa,
   variacao,
   type Contagem,
   type SdrMes,
@@ -182,5 +184,115 @@ describe('Por SDR', () => {
     const t = somarSdrs([caio]);
     expect(participacao(caio, t)).toBeNull();
     expect(participacao(t, t)).toBeNull();
+  });
+});
+
+// Parte 4: as fórmulas do bloco "7. Meta e ritmo do mês", lidas na planilha em 02/12/2026.
+describe('meta e ritmo do mês', () => {
+  const ritmo = (meta: number | null, ganhos: number, hoje: string, mes = '2026-11') =>
+    ritmoDoMes({ meta, ganhos, mes, hoje });
+
+  it('novembro fechado: os 9 valores da planilha', () => {
+    const r = ritmo(70, 41, '2026-12-02');
+    expect(r).toMatchObject({
+      meta: 70,
+      ganhos: 41,
+      faltam: 29,
+      pctMeta: 5857,
+      diasRestantes: 0,
+      ritmoNecessario: 0,
+      projecao: 41,
+      situacao: 'Atrasado',
+    });
+    expect(umaCasa(r.ritmoNecessario)).toBe('0,0');
+    expect(umaCasa(r.ritmoAtual)).toBe('1,4');
+  });
+
+  it('dia 1: hoje conta como restante, então o ritmo atual e a projeção são 0', () => {
+    const r = ritmo(70, 2, '2026-11-01');
+    expect(r.diasRestantes).toBe(30);
+    expect(r.ritmoAtual).toBe(0);
+    expect(r.projecao).toBe(0);
+    expect(umaCasa(r.ritmoNecessario)).toBe('2,3'); // 68 ÷ 30
+    expect(r.situacao).toBe('Atrasado');
+  });
+
+  it('dia 10 de 30: 9 dias passados e 21 restantes', () => {
+    const r = ritmo(70, 18, '2026-11-10');
+    expect(r.diasRestantes).toBe(21);
+    expect(r.ritmoAtual).toBe(2); // 18 ÷ 9
+    expect(umaCasa(r.ritmoNecessario)).toBe('2,5'); // 52 ÷ 21
+    expect(r.projecao).toBe(60);
+    expect(r.situacao).toBe('Atrasado');
+  });
+
+  it('último dia de um mês de 30: falta 1 dia', () => {
+    const r = ritmo(70, 41, '2026-11-30');
+    expect(r.diasRestantes).toBe(1);
+    expect(r.ritmoNecessario).toBe(29);
+    expect(umaCasa(r.ritmoAtual)).toBe('1,4'); // 41 ÷ 29
+    expect(r.projecao).toBe(42); // 1,4137… × 30 = 42,4: o ritmo entra sem arredondar
+  });
+
+  it('o primeiro dia do mês seguinte já fecha o mês', () => {
+    expect(ritmo(70, 41, '2026-12-01').diasRestantes).toBe(0);
+  });
+
+  it('projeção igual à meta já é "No caminho"', () => {
+    expect(ritmo(60, 18, '2026-11-10').situacao).toBe('No caminho');
+    expect(ritmo(61, 18, '2026-11-10').situacao).toBe('Atrasado');
+  });
+
+  it('mês futuro: todos os dias restantes, sem ritmo e sem projeção', () => {
+    const r = ritmo(62, 0, '2026-11-20', '2026-12');
+    expect(r).toMatchObject({
+      faltam: 62,
+      pctMeta: 0,
+      diasRestantes: 31,
+      ritmoNecessario: 2,
+      ritmoAtual: 0,
+      projecao: 0,
+      situacao: 'Atrasado',
+    });
+  });
+
+  it('sem meta: "Defina a meta", % "-" e faltam 0; o ritmo e a projeção seguem', () => {
+    const r = ritmo(null, 18, '2026-11-10');
+    expect(r).toMatchObject({
+      meta: null,
+      faltam: 0,
+      pctMeta: null,
+      ritmoNecessario: 0,
+      ritmoAtual: 2,
+      projecao: 60,
+      situacao: 'Defina a meta',
+    });
+  });
+
+  it('meta batida: faltam 0, passa de 100% e "No caminho"', () => {
+    const r = ritmo(40, 50, '2026-11-20');
+    expect(r).toMatchObject({
+      faltam: 0,
+      pctMeta: 12500,
+      ritmoNecessario: 0,
+      situacao: 'No caminho',
+    });
+  });
+
+  it('fevereiro bissexto e dezembro (virada do ano) têm os dias certos', () => {
+    expect(ritmo(10, 0, '2028-02-01', '2028-02').diasRestantes).toBe(29);
+    expect(ritmo(10, 0, '2026-12-31', '2026-12').diasRestantes).toBe(1);
+    expect(ritmo(10, 0, '2027-01-01', '2026-12').diasRestantes).toBe(0);
+  });
+
+  it('uma casa, com vírgula, arredondada para cima no meio', () => {
+    expect([0, 0.04, 0.05, 0.15, 2, 12.34].map(umaCasa)).toEqual([
+      '0,0',
+      '0,0',
+      '0,1',
+      '0,2',
+      '2,0',
+      '12,3',
+    ]);
   });
 });

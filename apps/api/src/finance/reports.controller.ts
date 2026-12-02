@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { LEAD_SOURCES, stageKeySchema, TIERS } from '@npac/shared';
 import { MES_RE } from '@npac/shared/dashboard-mes';
@@ -33,6 +33,14 @@ const csvQuery = query.extend({
 });
 /** Painel comercial (NPAC-97): só o mês; sem ele, o atual. */
 const painelQuery = z.object({ month: z.string().regex(MES_RE).optional() }).strict();
+/** Meta de ganhos do mês (Parte 4): `version` 0 quando o mês ainda não tem meta. */
+const metaBody = z
+  .object({
+    month: z.string().regex(MES_RE),
+    ganhos: z.number().int().min(1).max(9999),
+    version: z.number().int().min(0),
+  })
+  .strict();
 @Controller('reports')
 @Can('report:view')
 export class ReportsController {
@@ -54,6 +62,13 @@ export class ReportsController {
     @Body() b: unknown,
   ) {
     return this.painelService.painel(u, validate(painelQuery, b).month);
+  }
+  /** Meta de ganhos da equipe (NPAC-97, 2A): Head e Diretoria digitam na própria tela do painel. */
+  @Put('painel/meta') @Can('report:all') painelMeta(
+    @CurrentUser() u: SessionUser,
+    @Body() b: unknown,
+  ) {
+    return this.painelService.meta(u, validate(metaBody, b));
   }
   @Post('search') @HttpCode(200) search(@CurrentUser() u: SessionUser, @Body() b: unknown) {
     return this.reports.search(u, validate(query, b));

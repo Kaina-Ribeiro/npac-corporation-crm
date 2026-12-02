@@ -77,7 +77,14 @@ async function conferirPainel(page: Page, largura: number, altura: number) {
   }
   // Sem rolar até cada título: `scrollIntoViewIfNeeded` espera o elemento "parar" entre quadros, e
   // no CI (WebKit sem placa de vídeo) isso passava de 30 s. `toBeVisible` não exige estar na tela.
-  for (const bloco of ['Resumo do mês', 'Por closer', 'Por SDR', 'Por origem', 'Conferência'])
+  for (const bloco of [
+    'Resumo do mês',
+    'Por closer',
+    'Por SDR',
+    'Por origem',
+    'Conferência',
+    'Meta e ritmo do mês',
+  ])
     await expect(page.getByRole('heading', { level: 2, name: bloco, exact: true })).toBeVisible();
   const [rola, tela] = await page.evaluate(() => [
     document.documentElement.scrollWidth,
@@ -130,6 +137,12 @@ async function conferirPainel(page: Page, largura: number, altura: number) {
     const select = page.getByRole('combobox', { name: 'Mês' });
     expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await select.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
+    // Campo da meta (Parte 4): 44 px de toque e letra de 16 px ou mais (sem zoom ao tocar).
+    const meta = page.getByRole('textbox', { name: 'Meta de ganhos do mês' });
+    expect((await meta.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(
+      await meta.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+    ).toBeGreaterThanOrEqual(16);
   }
 }
 

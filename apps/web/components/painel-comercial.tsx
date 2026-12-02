@@ -8,6 +8,7 @@ import {
   ganhosPorMarcadas,
   noShow,
   participacao,
+  pct,
   somarSdrs,
   taxa,
   variacao,
@@ -17,18 +18,16 @@ import {
 } from '@npac/shared/painel';
 import { Avatar, AVATAR_OUTRO } from '@/components/avatar';
 import { PainelMes } from '@/components/painel-mes';
+import { PainelMeta } from '@/components/painel-meta';
 
 /*
  * Painel comercial (NPAC-97, Parte 2), opção D do protótipo `docs/prototipos/npac-97/` (mistura da A
  * com a B, Gabriel 02/12/2026): o Resumo do mês num painel escuro (anéis das taxas e a barra das
  * marcadas) e, embaixo, um cartão por closer, a tabela Por SDR (Parte 3), Por origem com barras e
- * Conversão por perfil em ladrilhos. Componente de servidor: só o seletor de mês (`PainelMes`) vai ao navegador. CSS `.pc-*`
- * em `app/(app)/(comercial)/relatorios/painel/painel.css`. Rótulos copiados da planilha.
+ * Conversão por perfil em ladrilhos. Componente de servidor: só o seletor de mês (`PainelMes`) e o bloco
+ * Meta e ritmo do mês (`PainelMeta`, Parte 4) vão ao navegador. CSS `.pc-*` em `app/(app)/(comercial)/relatorios/painel/painel.css`. Rótulos copiados da planilha.
  */
 
-/** Pontos-base → "31,5%"; divisor zero (`null`) → "-", nunca "0%". */
-const pct = (bps: number | null) =>
-  bps === null ? '-' : `${(bps / 100).toFixed(1).replace('.', ',')}%`;
 /** Largura de uma barra de taxa (0 a 100%). */
 const larg = (bps: number | null) => `${bps === null ? 0 : Math.min(100, bps / 100)}%`;
 
@@ -516,35 +515,6 @@ function Conferencia({ c }: { c: PainelDTO['conferencia'] }) {
   );
 }
 
-/** Lugar reservado da próxima parte (Meta e ritmo): desenho apagado, sem dado. */
-function EmBreve({ titulo }: { titulo: string }) {
-  return (
-    <section className="pc-embreve alto">
-      <div className="pc-eb-cab">
-        <h2>{titulo}</h2>
-        <span className="tag">Em breve</span>
-      </div>
-      <div className="pc-fantasma-ritmo" aria-hidden="true">
-        <svg
-          viewBox="0 0 120 68"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="10"
-          strokeLinecap="round"
-        >
-          <path d="M10 60a50 50 0 0 1 100 0" opacity=".1" />
-          <path d="M10 60a50 50 0 0 1 38-48.5" opacity=".16" />
-        </svg>
-        <div>
-          <i style={{ width: '72%' }} />
-          <i style={{ width: '92%' }} />
-          <i style={{ width: '54%' }} />
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export function PainelComercial({
   dados,
   mesLongo,
@@ -602,11 +572,17 @@ export function PainelComercial({
           <Conferencia c={dados.conferencia} />
         </div>
         <div className="pc-duas">
-          <section className="glass-card pc-cartao" aria-labelledby="pc-perfil">
+          <section className="glass-card pc-cartao pc-cartao-perfil" aria-labelledby="pc-perfil">
             <h2 id="pc-perfil">Conversão por perfil</h2>
             <Perfis linhas={dados.porPerfil} />
           </section>
-          <EmBreve titulo="Meta e ritmo do mês" />
+          <PainelMeta
+            key={dados.mes}
+            mes={dados.mes}
+            hoje={dados.hoje}
+            ganhos={a.ganhos}
+            gravada={dados.meta}
+          />
         </div>
       </div>
     </div>

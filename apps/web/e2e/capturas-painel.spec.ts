@@ -90,8 +90,11 @@ test.beforeAll(async () => {
           from "user" u where u.username = ${closer}`;
       }
   }
+  // Meta e ritmo (Parte 4): 11 ganhos no mês, meta 18 → "Atrasado".
+  await owner`insert into comercial_metas (mes, ganhos) values (${MES}, 18)`;
 });
 test.afterAll(async () => {
+  await owner`delete from comercial_metas`;
   await owner`delete from sdr_sale_marks where lead_id in (select id from leads where name like ${`Lead ${tag}%`})`;
   await owner`delete from meetings where lead_id in (select id from leads where name like ${`Lead ${tag}%`})`;
   await owner`delete from leads where name like ${`Lead ${tag}%`}`;
@@ -108,6 +111,21 @@ for (const tema of ['light', 'dark'] as const) {
       await page.getByRole('heading', { level: 1, name: 'Painel comercial' }).waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${PASTA}/painel-${largura}${sufixo}.png`, fullPage: true });
+      // O bloco Meta e ritmo do mês nos três estados da Situação.
+      const bloco = page.locator('.pc-meta');
+      await bloco.screenshot({ path: `${PASTA}/meta-${largura}${sufixo}-atrasado.png` });
+      for (const [estado, ganhos] of [
+        ['no-caminho', 10],
+        ['sem-meta', null],
+      ] as const) {
+        if (ganhos) await owner`update comercial_metas set ganhos = ${ganhos} where mes = ${MES}`;
+        else await owner`delete from comercial_metas where mes = ${MES}`;
+        await page.reload();
+        await bloco.waitFor();
+        await page.waitForTimeout(400);
+        await bloco.screenshot({ path: `${PASTA}/meta-${largura}${sufixo}-${estado}.png` });
+      }
+      await owner`insert into comercial_metas (mes, ganhos) values (${MES}, 18)`;
     });
   }
 }
