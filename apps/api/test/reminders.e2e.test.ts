@@ -243,7 +243,7 @@ describe('despertador dos lembretes', () => {
     expect(scheduler.armedAt).toBeNull();
   });
 
-  it('closer da reunião recebe 15 min e 1 min, sem o pedido de confirmação', async () => {
+  it('closer da reunião recebe 1 h, 15 min e 1 min, sem o pedido de confirmação', async () => {
     await subscribe(sonia, 'sonia');
     const at = future(90 * MIN);
     const m = await schedule(at);
@@ -251,12 +251,13 @@ describe('despertador dos lembretes', () => {
     // O agendamento também entra no sino da Sônia (push do sino): aqui só os lembretes.
     const lembretes = (who: string) =>
       push.sent.filter((s) => s.endpoint === device(who) && s.payload.tag === tag);
+    // NPAC-100 (Igor, 02/12/2026, "2A"): o closer também recebe 1 hora antes.
     await advance(at - 60 * MIN);
-    expect(lembretes('sonia')).toEqual([]);
     await advance(at - 15 * MIN);
     await advance(at - MIN);
     const title = /^Reunião com Lead lembrete às \d\d:\d\d$/;
     expect(lembretes('sonia').map((s) => s.payload)).toEqual([
+      { title: expect.stringMatching(title), body: '1 h antes', url: `/leads/${leadId}`, tag },
       { title: expect.stringMatching(title), body: '15 min antes', url: `/leads/${leadId}`, tag },
       { title: expect.stringMatching(title), body: '1 min antes', url: `/leads/${leadId}`, tag },
     ]);

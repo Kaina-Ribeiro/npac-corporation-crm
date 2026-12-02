@@ -76,6 +76,18 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-100-aviso-1h-closer',
+    data: '2026-12-02',
+    para: ['closer'],
+    tipo: 'melhorou',
+    icone: 'bell',
+    titulo: 'Aviso da reunião também 1 hora antes',
+    texto:
+      'O closer da reunião agora é avisado 1 hora antes, além dos avisos de 15 minutos e de 1 minuto. Para receber no celular, toque em “Conectar Telegram” no seu perfil ou ative os avisos no aparelho.',
+    onde: 'Meu perfil → “Avisos pelo Telegram” ou “Avisos neste aparelho”',
+    href: '/conta/perfil',
+  },
+  {
     id: 'npac-94-planilha-de-exemplo',
     data: '2026-12-02',
     para: ['sdr'],
