@@ -30,7 +30,7 @@ test('chat: mensagem no Geral com #lead e DM privada', async ({ browser }) => {
   await expect(ale.getByText('Nenhum lead encontrado')).toBeVisible();
   await buscarLead(ale, 'Lead do');
   await ale.getByRole('button', { name: 'Lead do Ale' }).click();
-  await ale.getByLabel('Mensagem').fill('Bom dia, time');
+  await ale.getByLabel('Mensagem', { exact: true }).fill('Bom dia, time');
   await ale.getByRole('button', { name: 'Enviar' }).click();
   await expect(naConversa(ale, 'Bom dia, time')).toBeVisible();
   await expect(ale.getByRole('link', { name: /Lead do Ale/ })).toBeVisible();
@@ -42,7 +42,7 @@ test('chat: mensagem no Geral com #lead e DM privada', async ({ browser }) => {
   await expect(naConversa(murilo, 'Bom dia, time')).toBeVisible();
   await expect(naConversa(murilo, 'lead restrito')).toBeVisible();
   await novaConversa(murilo, 'Ale');
-  await murilo.getByLabel('Mensagem').fill('Só entre nós');
+  await murilo.getByLabel('Mensagem', { exact: true }).fill('Só entre nós');
   await murilo.getByRole('button', { name: 'Enviar' }).click();
   await expect(naConversa(murilo, 'Só entre nós')).toBeVisible();
   // O SSE avisa a Ale; a DM aparece com não lida sem recarregar.
@@ -85,7 +85,7 @@ test('chat mobile alterna lista e conversa', async ({ page }) => {
   await login(page, 'ale@npac.com.br');
   await page.goto('/chat');
   await page.getByRole('button', { name: /^Geral/ }).click();
-  await expect(page.getByLabel('Mensagem')).toBeVisible();
+  await expect(page.getByLabel('Mensagem', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/chat-mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'Conversas', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Conversas' })).toBeVisible();

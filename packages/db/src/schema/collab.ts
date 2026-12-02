@@ -24,6 +24,8 @@ export const chatChannels = pgTable(
     kind: text('kind').notNull(),
     dmKey: text('dm_key').unique(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Sobe 1 a cada mensagem editada ou apagada na conversa (NPAC-102); mensagem nova não mexe. */
+    rev: bigint('rev', { mode: 'number' }).notNull().default(0),
   },
   (t) => [
     check(
@@ -52,7 +54,10 @@ export const chatMembers = pgTable(
   ],
 );
 
-/** Mensagens são append-only; a menção guarda só o ID do lead. */
+/**
+ * A menção guarda só o ID do lead. A mensagem só muda por `chat_editar` e `chat_apagar` (NPAC-102):
+ * a apagada fica como linha vazia, sem texto e sem menção.
+ */
 export const chatMessages = pgTable(
   'chat_messages',
   {
@@ -66,10 +71,20 @@ export const chatMessages = pgTable(
     body: text('body').notNull(),
     leadId: uuid('lead_id').references(() => leads.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    /** Número da última mudança desta mensagem em `chat_channels.rev`; 0 = nunca mudou. */
+    rev: bigint('rev', { mode: 'number' }).notNull().default(0),
   },
   (t) => [
-    check('chat_body_length', sql`char_length(${t.body}) between 1 and 2000`),
+    check(
+      'chat_body_length',
+      sql`case when ${t.deletedAt} is null then char_length(${t.body}) between 1 and 2000 else ${t.body} = '' and ${t.leadId} is null end`,
+    ),
     index('chat_messages_channel_idx').on(t.channelId, t.id),
+    index('chat_messages_rev_idx')
+      .on(t.channelId, t.rev)
+      .where(sql`${t.rev} > 0`),
   ],
 );
 

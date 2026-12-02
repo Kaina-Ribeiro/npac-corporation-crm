@@ -205,6 +205,8 @@
   flex-direction: column;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* O ponto de leitura é mantido por `marcarPonto` (chat.tsx), igual em todo navegador. */
+  overflow-anchor: none;
   padding: var(--ch-pt) 14px calc(var(--ch-eb) + var(--ch-escreve, 44px) + 18px);
   scrollbar-width: thin;
 }
@@ -394,6 +396,9 @@
   width: 20px;
   border-bottom-left-radius: 16px 14px;
   background: var(--chat-bolha-eu-fim);
+  /* Na bolha de duas linhas o começo do rabinho aparecia como um quadrado mais escuro. */
+  -webkit-mask: linear-gradient(transparent, #000 5px);
+  mask: linear-gradient(transparent, #000 5px);
 }
 .ch-grupo[data-eu] .ch-b.cauda::after {
   right: -10px;
@@ -636,6 +641,342 @@
   padding: 4px 10px 10px;
   font-size: 15px;
   color: var(--ink2);
+}
+
+/* ---------- Menu da mensagem, editar e apagar (NPAC-102) ---------- */
+
+/* Mouse: o "…" aparece ao passar, do lado de dentro da conversa. No toque ele some da vista (o menu
+   abre segurando a mensagem) e continua para quem usa o leitor de tela. */
+.ch-atalhos {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 10px);
+  z-index: 3;
+  display: flex;
+  translate: 0 -50%;
+  border-radius: 17px;
+  background: var(--chat-vidro-solido);
+  box-shadow: var(--chat-vidro-sombra);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.ch-grupo[data-eu] .ch-atalhos {
+  left: auto;
+  right: calc(100% + 10px);
+}
+/* O vão entre a bolha e o botão: o mouse passa por ele sem o botão sumir. */
+.ch-atalhos::before {
+  content: '';
+  position: absolute;
+  inset: 0 -10px;
+  z-index: -1;
+}
+.ch-atalhos:has(:focus-visible, [aria-expanded='true']) {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .ch-b:hover > .ch-atalhos {
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .ch-atalhos {
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* Segurar abre o nosso menu, não a seleção de texto nem a prévia de link do aparelho. */
+  .ch-b,
+  .ch-b a {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+.ch-atalhos button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 17px;
+  color: var(--ink2);
+}
+.ch-atalhos button:is(:hover, [aria-expanded='true']) {
+  background: var(--chat-suave);
+  color: var(--ink);
+}
+.ch-atalhos svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* O cartão do menu, na camada de cima do navegador; o lugar vem de chat-menu.tsx. */
+.ch-acoes {
+  position: fixed;
+  inset: auto;
+  z-index: 12;
+  width: 248px;
+  margin: 0;
+  padding: 6px;
+  overflow: visible;
+  border: 0;
+  border-radius: 20px;
+  background: var(--chat-menu);
+  box-shadow:
+    var(--chat-vidro-sombra),
+    0 24px 60px -20px rgba(0, 0, 0, 0.38);
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  outline: none;
+  animation: ch-abrir var(--dur-fast) var(--ease-out);
+}
+@keyframes ch-abrir {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+.ch-acoes button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font-size: 17px;
+  text-align: left;
+  outline: none;
+}
+.ch-acoes button:is(:hover, :focus) {
+  background: var(--chat-suave);
+}
+.ch-acoes button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--gold-ring);
+}
+.ch-acoes svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--ink2);
+}
+.ch-acoes :is(.perigo, .perigo svg) {
+  color: var(--chat-perigo);
+}
+/* Apagar fica separado: a linha e o respiro moram no próprio botão. */
+.ch-acoes .perigo {
+  position: relative;
+  margin-top: 13px;
+}
+.ch-acoes .perigo::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 12px;
+  right: 12px;
+  height: 0.5px;
+  background: var(--line);
+}
+.ch-acoes p {
+  padding: 6px 12px 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink2);
+}
+/* Com o menu aberto a hora do bloco sai: o cartão fica no lugar dela. */
+.ch-grupo[data-menu] .ch-hora {
+  visibility: hidden;
+}
+
+/* Toque: segurar clareia o resto (véu liso, sem desfoque: pesado no iPhone antigo) e levanta a bolha. */
+.ch-conv[data-menu='toque'] {
+  z-index: 30;
+}
+.ch-conv[data-menu='toque'] .ch-rola {
+  overflow: hidden;
+}
+.ch-veu {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  background: var(--chat-veu);
+  cursor: pointer;
+  touch-action: none;
+  animation: ch-veu var(--dur-fast) var(--ease-out);
+}
+@keyframes ch-veu {
+  from {
+    opacity: 0;
+  }
+}
+.ch-b[data-alta] {
+  z-index: 10;
+}
+
+/* Editando: a bolha ganha o anel dourado e a cápsula, a faixa com o texto de antes. */
+.ch-b[data-editando] {
+  box-shadow:
+    0 0 0 2px var(--chat-fundo),
+    0 0 0 4px var(--gold);
+}
+.ch-b[data-editando]::before,
+.ch-b[data-editando]::after {
+  display: none;
+}
+.ch-editada {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.ch-grupo[data-eu] .ch-editada {
+  color: var(--chat-bolha-eu-txt2);
+}
+.ch-faixa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 3px 0 -8px;
+  padding: 6px 6px 6px 10px;
+  border-radius: 14px;
+  background: var(--chat-cartao);
+}
+.ch-faixa::before {
+  content: '';
+  flex: none;
+  align-self: stretch;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--linha-ouro);
+}
+.ch-faixa .ch-tx {
+  flex: 1;
+  min-width: 0;
+}
+.ch-faixa b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--gold-text);
+}
+.ch-faixa .ch-tx span {
+  display: block;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 18px;
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch-faixa .ch-tx .ch-erro {
+  color: var(--chat-perigo);
+  white-space: normal;
+}
+.ch-faixa button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--chat-suave);
+}
+.ch-faixa button svg {
+  width: 12px;
+  height: 12px;
+}
+.ch-capsula:has(.ch-faixa) {
+  border-radius: 24px;
+}
+
+/* Confirmação de apagar: folha de baixo no celular, janela no meio no tablet e no computador. */
+.ch-apagar {
+  position: fixed;
+  inset: auto 10px max(10px, env(safe-area-inset-bottom));
+  width: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 22px 20px 20px;
+  border-radius: 32px;
+  background: var(--chat-fundo);
+  color: var(--ink);
+  box-shadow: 0 -10px 40px -10px rgba(0, 0, 0, 0.3);
+}
+.ch-apagar::backdrop {
+  background: rgba(0, 0, 0, 0.34);
+}
+.dark .ch-apagar {
+  background: #1d1d21;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 24px 60px -12px rgba(0, 0, 0, 0.8);
+}
+.ch-apagar h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.ch-apagar > p:not([role]) {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--ink2);
+}
+.ch-apagar > [role='alert'] {
+  margin-top: 12px;
+}
+.ch-apagar blockquote {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--chat-bolha);
+  font-size: 15px;
+  line-height: 20px;
+}
+.ch-apagar blockquote b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--ink2);
+}
+.ch-apagar blockquote span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+.ch-bts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 20px;
+}
+.ch-bts button {
+  height: 50px;
+  border-radius: 25px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.ch-bts button:active {
+  scale: 0.98;
+}
+.ch-bts .sim {
+  background: var(--danger);
+  color: #fff;
+}
+.dark .ch-bts .sim {
+  color: #2a0209;
+}
+.ch-bts .nao {
+  background: var(--chat-suave);
 }
 
 /* ---------- Nova conversa (folha) ---------- */
@@ -930,6 +1271,24 @@
     margin: auto;
     box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45);
   }
+  .ch-apagar {
+    inset: 0;
+    width: min(400px, calc(100vw - 32px));
+    height: max-content;
+    margin: auto;
+    padding: 24px;
+    border-radius: 28px;
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45);
+  }
+  .ch-bts {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+  }
+  .ch-bts button {
+    height: 44px;
+    padding: 0 20px;
+    font-size: 15px;
+  }
 }
 @media (min-width: 62.5rem) {
   .ch {
@@ -954,7 +1313,8 @@
   .ch-col {
     max-width: 66%;
   }
-  .ch-capsula:not([data-texto]) .ch-dica {
+  .ch-capsula:not([data-texto]) .ch-dica,
+  .ch-faixa .ch-dica {
     display: inline;
   }
 }
@@ -963,6 +1323,19 @@
 @media (min-width: 75rem) and (pointer: fine) {
   .ch-capsula :is(textarea, input) {
     font-size: 15px;
+  }
+  .ch-acoes {
+    width: 232px;
+    border-radius: 18px;
+  }
+  .ch-acoes button {
+    height: 38px;
+    border-radius: 12px;
+    font-size: 15px;
+  }
+  .ch-acoes svg {
+    width: 18px;
+    height: 18px;
   }
 }
 

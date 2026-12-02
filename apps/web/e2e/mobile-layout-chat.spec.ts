@@ -1,0 +1,133 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { closeTestConnections, ownerSql } from '@npac/db/testing';
+import { E2E_DB, E2E_PASSWORD } from './env.js';
+import { bolha, menuDaMensagem, naConversa, segurar } from './chat-helpers.js';
+
+// NPAC-102 no celular (projeto 'iphone', WebKit): menu, edição e confirmação de apagar cabem na tela,
+// com toques de 44 px, e a mensagem em edição continua à vista com o teclado aberto.
+const owner = ownerSql(E2E_DB);
+const TELAS = [
+  [375, 667],
+  [390, 844],
+  [768, 1024],
+  [1024, 768],
+] as const;
+/** Altura que sobra num iPhone 13 com o teclado aberto. */
+const COM_TECLADO = { width: 390, height: 520 };
+
+test.beforeEach(async () => {
+  await owner`truncate rate_limit, chat_reads, chat_messages, chat_members`;
+  await owner`delete from chat_channels where kind = 'DM'`;
+  await owner`
+    insert into chat_messages (channel_id, author_id, body, created_at)
+    select c.id, u.id, v.texto, now() - v.min * interval '1 minute'
+    from (values
+      ('ana', 'Bom dia! Alinhamento às 14h.', 90), ('ana', 'Atualizem as remarcadas antes disso.', 80),
+      ('igor', 'Primeira do Igor, que fica lá em cima.', 70), ('sonia', 'A Carolina confirmou para as 17h.', 60),
+      ('igor', 'Do meio, do Igor', 55),
+      ('murilo', 'Alguém tem o link do material do RDV?', 50), ('ana', 'Está na pasta da equipe. Se não achar, me chama.', 40),
+      ('murilo', 'Achei, obrigado!', 30), ('sonia', 'Vou entrar agora na reunião das 15h.', 20),
+      ('igor', 'Última do Igor', 1)) as v(quem, texto, min)
+    join "user" u on u.username = v.quem, chat_channels c where c.kind = 'GENERAL'
+    order by v.min desc`;
+});
+test.afterAll(async () => closeTestConnections());
+
+async function abrirGeral(page: Page) {
+  await page.goto('/login');
+  await page.getByLabel('Usuário', { exact: true }).fill('igor');
+  await page.getByLabel('Senha').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Login', exact: true }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.goto('/chat');
+  await page.getByRole('button', { name: /^Geral/ }).click();
+  await expect(naConversa(page, 'Última do Igor')).toBeVisible();
+}
+/** A caixa inteira dentro da tela. */
+async function cabe(page: Page, alvo: Locator, onde: string) {
+  await expect
+    .poll(
+      () =>
+        alvo.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+        }),
+      { message: onde },
+    )
+    .toBe(true);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    onde,
+  ).toBeLessThanOrEqual(1);
+}
+const alturas = (alvo: Locator) =>
+  alvo.evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetHeight));
+/** Inteira entre o topo da conversa e a caixa de escrever. */
+const aVista = (page: Page, texto: string) =>
+  bolha(page, texto).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const topo = document.querySelector('.ch-topo')!.getBoundingClientRect().bottom;
+    const pe = document.querySelector('.ch-escreve')!.getBoundingClientRect().top;
+    return { topo: r.top >= topo - 12, pe: r.bottom <= pe };
+  });
+
+test('menu e confirmação cabem na tela, com toques de 44 px', async ({ page }) => {
+  await abrirGeral(page);
+  for (const [width, height] of TELAS) {
+    await page.setViewportSize({ width, height });
+    for (const texto of ['Primeira do Igor', 'Última do Igor']) {
+      const onde = `${texto} em ${width}px`;
+      await bolha(page, texto).scrollIntoViewIfNeeded();
+      await segurar(bolha(page, texto));
+      const menu = menuDaMensagem(page);
+      await cabe(page, menu, `menu de ${onde}`);
+      for (const h of await alturas(menu.getByRole('menuitem')))
+        expect(h, onde).toBeGreaterThanOrEqual(44);
+      // O menu não cobre a mensagem dele.
+      expect(
+        await menu.evaluate((el, t) => {
+          const m = el.getBoundingClientRect();
+          const li = [...document.querySelectorAll('[data-msg]')].find((x) =>
+            x.textContent!.includes(t),
+          )!;
+          const b = li.getBoundingClientRect();
+          return m.top >= b.bottom - 1 || m.bottom <= b.top + 1;
+        }, texto),
+        onde,
+      ).toBe(true);
+      await menu.getByRole('menuitem', { name: 'Apagar' }).tap();
+      const janela = page.getByRole('dialog', { name: 'Apagar mensagem?' });
+      await cabe(page, janela, `apagar ${onde}`);
+      for (const h of await alturas(janela.getByRole('button')))
+        expect(h, onde).toBeGreaterThanOrEqual(44);
+      await janela.getByRole('button', { name: 'Cancelar' }).tap();
+      await expect(janela).toHaveCount(0);
+    }
+  }
+});
+
+test('editando com o teclado aberto, a mensagem continua à vista', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await abrirGeral(page);
+  for (const texto of ['Do meio, do Igor', 'Última do Igor', 'Primeira do Igor']) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Quase sempre a pessoa está no fim da conversa: abrir o teclado não pode esconder a mensagem.
+    await page.locator('.ch-rola').evaluate((el) => (el.scrollTop = el.scrollHeight));
+    if (texto.startsWith('Primeira')) await bolha(page, texto).scrollIntoViewIfNeeded();
+    await segurar(bolha(page, texto));
+    await menuDaMensagem(page).getByRole('menuitem', { name: 'Editar' }).tap();
+    await expect(page.getByText('Editando mensagem')).toBeVisible();
+    await page.setViewportSize(COM_TECLADO);
+    await expect
+      .poll(() => aVista(page, texto), { message: texto })
+      .toEqual({ topo: true, pe: true });
+    const cancelar = page.getByRole('button', { name: 'Cancelar edição' });
+    const letra = await page
+      .getByRole('textbox', { name: 'Mensagem' })
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(letra).toBeGreaterThanOrEqual(16);
+    await cabe(page, page.locator('.ch-escreve'), 'caixa de escrever');
+    await cancelar.tap();
+    await expect(page.getByText('Editando mensagem')).toHaveCount(0);
+  }
+});

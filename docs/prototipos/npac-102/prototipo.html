@@ -1,0 +1,308 @@
+<!doctype html>
+<!--
+  Protótipo do NPAC-102 (editar, apagar, anexar, responder e reagir no Chat). Só para fotografar.
+  Usa o `chat.css` e os tokens do `globals.css` de verdade; o novo está em `chat-novo.css`.
+  Abrir por um servidor na raiz do repositório (o `fotografar.mjs` sobe um).
+  ?tela=<nome de TELAS> &tema=claro|escuro · a largura decide o layout (< 768 celular, com toque até 1199).
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chat NPAC-102</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Anton&display=swap" rel="stylesheet" />
+<style>
+/* Casca (reset do Tailwind, barra lateral e barra do celular) só para a foto; o Chat é o CSS real. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { background: var(--wash), var(--bg); color: var(--ink); overflow: hidden;
+  font-family: -apple-system, 'SF Pro Text', Geist, system-ui, sans-serif; letter-spacing: -0.012em;
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+button, textarea { border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; }
+button { cursor: pointer; }
+ol, ul { list-style: none; }
+a { color: inherit; text-decoration: none; }
+img, svg { display: block; }
+.contents { display: contents; }
+.ch-av { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 700; }
+.vidro-casca { background: var(--gl); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--glhi), var(--gld); }
+.mesa { display: flex; height: 100vh; }
+.palco { flex: 1; min-width: 0; padding: 10px; }
+.palco > .ch { margin: 0; }
+.side { width: 236px; margin: 10px 0 10px 10px; border-radius: 24px; padding: 12px 10px; display: flex; flex-direction: column; gap: 14px; flex: none; }
+.side .marca { display: flex; align-items: center; gap: 8px; padding: 4px 4px 0 8px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.mk { width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex: none; background: linear-gradient(160deg,#1c1b19,#050506); color: var(--gold); font: 17px Anton, Impact, sans-serif; box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
+.side .procurar { height: 34px; border-radius: 8px; background: rgba(255,255,255,.6); box-shadow: inset 0 0 0 .5px rgba(60,60,67,.2); display: flex; align-items: center; gap: 10px; padding: 0 10px; font-size: 14px; font-weight: 500; color: var(--ink2); }
+.dark .side .procurar { background: rgba(255,255,255,.06); }
+.side svg { width: 16px; height: 16px; }
+.side .procurar kbd { margin-left: auto; font: 500 11px Geist, system-ui; color: var(--ink3); }
+.side nav { display: flex; flex-direction: column; gap: 1px; }
+.side nav a { position: relative; height: 34px; border-radius: 8px; padding: 0 10px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; color: var(--ink2); }
+.side nav a.ativo { background: var(--on); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 10px rgba(0,0,0,.08); }
+.side .eu { margin-top: auto; padding: 14px 8px 4px; border-top: .5px solid var(--line); font-size: 13px; color: var(--ink2); }
+.side .eu .q { display: flex; align-items: center; gap: 10px; }
+.side .eu b { display: block; font-size: 14px; font-weight: 600; color: var(--ink); }
+.side .eu .verde, .verde { background: linear-gradient(160deg,#7fe0a6,#1e9e70); color: #fff; font-weight: 600; }
+.side .eu .l { display: flex; justify-content: space-between; padding: 14px 4px 0; font-weight: 500; }
+.side .eu .l + .l { padding-top: 12px; font-size: 12px; }
+.side .eu .l i { font-style: normal; color: var(--gold-text); font-weight: 600; }
+.side.trilho { width: 56px; align-items: center; }
+.side.trilho :is(.rot, kbd) { display: none; }
+.side.trilho .marca { padding: 4px 0 0; }
+.side.trilho :is(.procurar, nav a) { width: 36px; padding: 0; justify-content: center; }
+.side.trilho .eu { padding: 12px 0 4px; }
+.barra { position: fixed; left: 14px; right: 14px; bottom: 16px; height: 68px; border-radius: 34px; padding: 6px; display: grid; grid-template-columns: repeat(5,1fr); z-index: 20; }
+.barra a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 28px; font-size: 10px; font-weight: 500; color: var(--ink2); }
+.barra svg { width: 22px; height: 22px; }
+.barra a.ativo { background: var(--on); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 10px rgba(0,0,0,.08); }
+.dark .barra a.ativo { box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+/* Teclado do iPhone, desenhado. */
+body { --kb: #d1d3d9; --tecla: #fff; --tecla2: #abb0ba; }
+body.dark { --kb: #2b2b2e; --tecla: #6b6b6e; --tecla2: #464649; }
+.teclado { position: fixed; left: 0; right: 0; bottom: 0; height: 291px; z-index: 25; background: var(--kb); padding: 6px 3px 0; display: flex; flex-direction: column; gap: 11px; }
+.sug { height: 38px; display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; text-align: center; font-size: 16px; }
+.sug span + span { border-left: .5px solid rgba(128,128,128,.4); }
+.fila { display: flex; justify-content: center; gap: 6px; }
+.tecla { height: 42px; width: 31.5px; border-radius: 5px; background: var(--tecla); box-shadow: 0 1px 0 rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.tecla.esc { background: var(--tecla2); width: 42px; font-size: 15px; } .tecla.espaco { width: 182px; font-size: 15px; } .tecla.ret { width: 88px; font-size: 15px; background: var(--tecla2); }
+/* Menu de arquivo do próprio iPhone (o sistema desenha; aqui é só para mostrar como fica). */
+.ios { position: fixed; right: 14px; bottom: 152px; z-index: 26; width: 262px; border-radius: 28px; padding: 8px 0; background: rgba(250,250,252,.985); box-shadow: 0 20px 60px -12px rgba(0,0,0,.4), inset 0 0 0 .5px rgba(0,0,0,.08); font-size: 17px; }
+.dark .ios { background: rgba(44,44,48,.985); box-shadow: 0 20px 60px -12px #000, inset 0 0 0 .5px rgba(255,255,255,.12); }
+.ios p { display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 20px; }
+.ios svg { width: 22px; height: 22px; }
+.ch-capsula .txt-campo { flex: 1; min-width: 0; padding: 11px 0; font-size: 17px; line-height: 22px; letter-spacing: -0.02em; }
+.cursor { display: inline-block; width: 2px; height: 20px; background: var(--gold-deep); vertical-align: -4px; margin-left: 1px; }
+@media (min-width: 75rem) { .ch-capsula .txt-campo { font-size: 15px; } .ch-capsula textarea { font-size: 15px !important; } .cursor { height: 18px; } }
+.com-teclado .ch-conv { --ch-eb: 299px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+const P = new URLSearchParams(location.search);
+const TELA = P.get('tela') || 'menu';
+const W = innerWidth;
+const largo = W >= 768;
+const mouse = W >= 1200;
+if (P.get('tema') === 'escuro') document.documentElement.classList.add('dark'), document.body.classList.add('dark');
+
+/* Tokens de verdade: os blocos :root e .dark do globals.css. */
+const globals = await (await fetch('/apps/web/app/globals.css')).text();
+const tokens = [...globals.matchAll(/^(:root|\.dark) \{\n[\s\S]*?^\}/gm)].map((m) => m[0]).join('\n');
+const s = document.createElement('style');
+s.textContent = tokens;
+document.head.prepend(s);
+for (const href of ['/apps/web/app/(app)/(comercial)/chat/chat.css', 'chat-novo.css']) {
+  const st = document.createElement('style');
+  st.textContent = await (await fetch(href)).text();
+  document.head.append(st);
+}
+
+const svg = (d, w = 1.9, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+const I = {
+  voltar: svg('<path d="M15 5l-7 7 7 7"/>', 2.3), seta: svg('<path d="M9 5l7 7-7 7"/>', 2.6),
+  hash: svg('<path d="M5 9h15M4 15h15M10 3.5 8 20.5M16 3.5 14 20.5"/>', 2.1),
+  subir: svg('<path d="M12 19V5M6 11l6-6 6 6"/>', 2.6), x: svg('<path d="M6 6l12 12M18 6 6 18"/>', 2.4),
+  escrever: svg('<path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M17.6 3.6a2 2 0 0 1 2.8 2.8L12 14.8 8.5 15.5l.7-3.5Z"/>'),
+  busca: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 2.2),
+  // Novos
+  pontos: svg('<path d="M5 12h.01M12 12h.01M19 12h.01"/>', 3.2),
+  lapis: svg('<path d="M16.9 3.9a2.3 2.3 0 0 1 3.2 3.2L8.4 18.8 4 20l1.2-4.4Z"/><path d="m14.6 6.2 3.2 3.2"/>'),
+  copiar: svg('<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.6"/><path d="M15.5 8.5V6.6A2.6 2.6 0 0 0 12.9 4H6.6A2.6 2.6 0 0 0 4 6.6v6.3a2.6 2.6 0 0 0 2.6 2.6h1.9"/>'),
+  lixo: svg('<path d="M4 6.5h16M9.5 6V4.5A1 1 0 0 1 10.5 3.5h3a1 1 0 0 1 1 1V6M6 6.5l.8 12a2 2 0 0 0 2 1.9h6.4a2 2 0 0 0 2-1.9l.8-12M10 10.5v6M14 10.5v6"/>'),
+  check: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 2.8),
+  clipe: svg('<path d="m20 11.6-8.2 8.2a5.2 5.2 0 0 1-7.4-7.4l8.5-8.4a3.5 3.5 0 0 1 4.9 4.9l-8.4 8.5a1.7 1.7 0 0 1-2.5-2.5l7.6-7.5"/>'),
+  foto: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="m4 17 4.6-4 3.4 3 3.2-3.2 5 4.6"/>'),
+  doc: svg('<path d="M13.5 3.5H7.8A2.3 2.3 0 0 0 5.5 5.8v12.4a2.3 2.3 0 0 0 2.3 2.3h8.4a2.3 2.3 0 0 0 2.3-2.3V8.5Z"/><path d="M13.5 3.5v5h5M9 13h6M9 16.5h4"/>'),
+  camera: svg('<path d="M4 8.5A2 2 0 0 1 6 6.500h1.600l1.200-2h6.400l1.200 2H18a2 2 0 0 1 2 2v8.500a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><circle cx="12" cy="12.600" r="3.300"/>'),
+  pasta: svg('<path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2v7.500a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>'),
+  baixar: svg('<path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/>', 2.1),
+  tocar: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.200c0-.9 1-1.500 1.800-1l9.300 5.900c.8.500.8 1.700 0 2.200l-9.300 5.900c-.8.500-1.800-.1-1.800-1Z" transform="translate(0 .8)"/></svg>',
+  alerta: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.200M12 16.200h.01"/>', 2.3),
+  responder: svg('<path d="M9.500 6 4 11.500 9.500 17"/><path d="M4.500 11.500H14a6 6 0 0 1 6 6V19"/>', 2),
+  sorriso: svg('<circle cx="12" cy="12" r="8.500"/><path d="M8.500 14a4.300 4.300 0 0 0 7 0M9.200 9.600h.01M14.800 9.600h.01"/>', 2),
+  // Casca (nav-items.tsx)
+  sino: svg('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15z"/><path d="M10 20.500a2 2 0 0 0 4 0"/>'),
+  dash: svg('<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/>'),
+  hoje: svg('<rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M8 3v4M16 3v4M3.500 10h17"/>'),
+  pipe: svg('<path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v5h-4z"/>'),
+  leads: svg('<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.8-3.500 3.400-5.500 6.500-5.500s5.700 2 6.500 5.500M16 4.500a3.500 3.500 0 0 1 0 7M18.500 14.500c1.600.8 2.600 2.600 3 5.500"/>'),
+  rel: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
+  equipe: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
+  livro: svg('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>'),
+  mais: svg('<circle cx="5" cy="12" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="19" cy="12" r="1.500"/>'),
+};
+const av = (n, cls = '') => `<span class="ch-av ${cls}">${n[0]}</span>`;
+const canal = (miolo = '#') => `<span class="ch-canal">${miolo}</span>`;
+
+/* ---------- Peças da mensagem ---------- */
+const cartaoLead = (n) => `<a class="ch-cartao">${canal()}<span class="ch-tx"><b>${n}</b><span>Abrir ficha</span></span>${I.seta}</a>`;
+const cartaoPdf = (p) => `<a class="ch-cartao doc">${canal(I.doc)}<span class="ch-tx"><b>${p.nome}</b><span>PDF, ${p.tam}</span></span>${I.baixar}</a>`;
+const cartaoDrive = () => `<a class="ch-cartao doc drive">${canal(I.tocar)}<span class="ch-tx"><b>Google Drive</b><span>Abrir aqui</span></span>${I.seta}</a>`;
+const anel = (pct) => { const c = 2 * Math.PI * 22; return `<span class="ch-anel"><span><svg class="volta" viewBox="0 0 50 50" fill="none" stroke-width="3"><circle cx="25" cy="25" r="22" stroke="rgba(255,255,255,.22)"/><circle cx="25" cy="25" r="22" stroke="#e2bb66" stroke-linecap="round" stroke-dasharray="${c * pct} ${c}"/></svg>${I.x.replace('<svg', '<svg class="x"')}</span></span>`; };
+const quadro = (m) => `<span class="ch-quadro" ${m.envio ? 'data-envio' : ''}><img src="midia/${m.foto}" alt="">${m.envio && m.envio < 1 ? anel(m.envio) : ''}</span>`;
+const cita = (r) => `<a class="ch-cita"><span class="ch-tx"><b>${r.autor}</b><span>${r.t}</span></span>${r.img ? `<img src="midia/${r.img}" alt="">` : ''}</a>`;
+const EMOJIS = ['👍', '❤️', '😂', '🔥', '👏', '🎉'];
+const emojis = (solta, meu) => `<div class="ch-emojis ${solta ? 'solta' : ''}">${EMOJIS.map((e) => `<button type="button" aria-pressed="${e === meu}">${e}</button>`).join('')}</div>`;
+const it = (ic, t, cls = '', foco = false) => `<button type="button" class="${cls}" ${foco ? 'data-foco' : ''}>${ic}${t}</button>`;
+const PRAZO = 'Dá para editar e apagar até 04/12 às 09:24.';
+
+function menu(m) {
+  const parte3 = m.menu.p3;
+  const itens = (parte3 ? it(I.responder, 'Responder', '', mouse) : '')
+    + (m.menu.meu ? it(I.lapis, 'Editar', '', mouse && !parte3) : '')
+    + it(I.copiar, 'Copiar texto')
+    + (m.menu.meu ? `<hr>${it(I.lixo, 'Apagar', 'perigo')}` : '')
+    + (m.menu.nota ? `<p>${m.menu.nota}</p>` : '');
+  return `${parte3 && !mouse ? emojis(true, m.menu.emoji) : ''}<div class="ch-acoes">${parte3 && mouse ? emojis(false, m.menu.emoji) : ''}${itens}</div>`;
+}
+const atalhos = (p3) => `<span class="ch-atalhos">${p3 ? `<button>${I.sorriso}</button><button>${I.responder}</button>` : ''}<button aria-expanded="true">${I.pontos}</button></span>`;
+
+function bolha(m, ultima) {
+  const midia = m.foto;
+  const cls = ['ch-b', ultima && !(midia && !m.t) ? 'cauda' : '', midia ? 'ch-midia' : '', midia && m.t ? 'legenda' : ''].join(' ');
+  const ed = m.editada ? '<span class="ch-editada">editada</span>' : '';
+  const attrs = [m.menu && !mouse ? 'data-alta' : '', m.editando ? 'data-editando' : '', m.reac ? 'data-reacoes' : ''].join(' ');
+  return `<li class="${cls}" ${attrs}>${m.resp ? cita(m.resp) : ''}${midia ? quadro(m) : ''}${midia && m.t ? `<span class="txt">${m.t}${ed}</span>` : (m.t || '') + (midia ? '' : ed)}${m.lead ? cartaoLead(m.lead) : ''}${m.pdf ? cartaoPdf(m.pdf) : ''}${m.drive ? cartaoDrive() : ''}${
+    m.reac ? `<span class="ch-reacoes">${m.reac.map(([e, n, eu]) => `<button aria-pressed="${!!eu}">${e}<span>${n}</span></button>`).join('')}</span>` : ''}${
+    m.menu ? (mouse ? atalhos(m.menu.p3) : '') + menu(m) : ''}</li>`;
+}
+function pe(g) {
+  const u = g.l.at(-1);
+  if (u.envio && u.envio < 1) return `<p class="ch-envio">Enviando ${Math.round(u.envio * 100)}%</p>`;
+  if (u.erro) return `<p class="ch-envio"><b>${I.alerta}Não enviada</b><button>Tentar de novo</button><button class="quieto">Descartar</button></p>`;
+  return `<span class="ch-hora">${g.h}</span>`;
+}
+const grupo = (g) => `<div class="ch-grupo" ${g.eu ? 'data-eu' : ''}>${g.eu ? '' : av(g.a)}<div class="ch-col">${g.eu ? '' : `<span class="ch-autor">${g.a}</span>`}<ol>${g.l.map((m, i) => bolha(m, i === g.l.length - 1)).join('')}</ol>${pe(g)}</div></div>`;
+const dias = (ds) => ds.map((d) => `<p class="ch-dia">${d.dia}</p>${d.g.map(grupo).join('')}`).join('');
+
+/* ---------- Conversas ---------- */
+const meu = { meu: true, nota: PRAZO };
+const anaBomDia = { a: 'Ana', h: '09:13', l: [{ t: 'Bom dia! Alinhamento às 14h.' }, { t: 'Atualizem as remarcadas antes disso.' }] };
+const sonia = { a: 'Sonia', h: '09:20', l: [{ t: 'A Carolina confirmou para as 17h.', lead: 'Carolina Mendes' }] };
+const marina = (x = {}) => ({ eu: true, h: '09:24', l: [{ t: 'Boa! Deixei o resumo na ficha.' }, { t: 'A Marina pediu ligação às 18h.', lead: 'Marina Duarte', ...x }] });
+const murilo = { a: 'Murilo', h: '10:05', l: [{ t: 'Alguém tem o link do material do RDV?' }] };
+const anaPasta = { a: 'Ana', h: '10:08', l: [{ t: 'Está na pasta da equipe. Se não achar, me chama.' }] };
+const hoje = (...g) => [{ dia: 'Hoje', g }];
+const ontem = { dia: 'Ontem', g: [{ a: 'Ronaldo', h: '18:32', l: [{ t: 'Semana forte, time. Amanhã a gente fecha a agenda de dezembro.' }] }] };
+
+const pdf = { a: 'Ana', h: '10:08', l: [{ t: 'O material do RDV, já atualizado.', pdf: { nome: 'Material RDV.pdf', tam: '1,8 MB' } }] };
+const quadroMsg = (x = {}) => ({ eu: true, h: '10:21', l: [{ foto: 'quadro.jpg', t: 'O quadro da semana. Faltam duas.', ...x }] });
+const drive = { a: 'Sonia', h: '10:34', l: [{ t: 'Gravei como concluir a tarefa já marcando a reunião.', drive: true }] };
+const print = (x = {}) => ({ eu: true, h: '10:40', l: [{ foto: 'print.jpg', ...x }] });
+
+const anaMes = (x = {}) => ({ a: 'Ana', h: '10:12', l: [{ t: 'Novembro fechou com 29 reuniões marcadas. Que mês, time!', ...x }] });
+const T3 = [
+  anaMes({ reac: [['🔥', 4, true], ['👏', 2]] }),
+  { a: 'Sonia', h: '10:14', l: [{ t: 'A Carolina remarcou para sexta às 15h. Consegue confirmar com ela?', lead: 'Carolina Mendes' }] },
+  { eu: true, h: '10:16', l: [{ t: 'Confirmado! Já está na agenda.', resp: { autor: 'Sonia', t: 'A Carolina remarcou para sexta às 15h. Consegue confirmar com ela?' }, reac: [['👍', 1]] }] },
+];
+
+/* ---------- Telas ---------- */
+const TELAS = {
+  // Parte 1
+  menu: { p: 1, d: () => hoje(...(largo ? [ontem.g[0]].slice(0, 0) : []), anaBomDia, sonia, marina({ menu: meu }), ...(largo ? [murilo, anaPasta] : [anaPasta])) },
+  'menu-antigo': { p: 1, d: () => [{ dia: 'Segunda, 23 de nov.', g: [{ a: 'Ronaldo', h: '18:32', l: [{ t: 'Como ficou a agenda da semana?' }] }, { eu: true, h: '18:40', l: [{ t: 'Semana cheia: 14 reuniões marcadas.', menu: { nota: 'Passou de 48 horas: não dá mais para editar nem apagar.' } }] }] }, { dia: 'Hoje', g: [anaBomDia, ...(largo ? [sonia] : [])] }] },
+  editando: { p: 1, teclado: true, campo: 'A Marina pediu ligação às 19h.', faixa: { b: 'Editando mensagem', t: 'A Marina pediu ligação às 18h.' }, mencao: 'Marina Duarte', salvar: true, d: () => hoje(anaBomDia, sonia, marina({ editando: true }), ...(largo ? [murilo, anaPasta] : [])) },
+  editada: { p: 1, d: () => hoje(anaBomDia, sonia, marina({ t: 'A Marina pediu ligação às 19h.', editada: true }), ...(largo ? [murilo] : []), anaPasta) },
+  apagar: { p: 1, apagar: 'A Marina pediu ligação às 19h.', d: () => hoje(anaBomDia, sonia, marina({ t: 'A Marina pediu ligação às 19h.', editada: true }), ...(largo ? [murilo] : []), anaPasta) },
+  // Parte 2
+  anexar: { p: 2, anexar: true, d: () => hoje(...(largo ? [anaBomDia, sonia] : []), murilo, pdf) },
+  previa: { p: 2, teclado: true, campo: 'Da reunião de hoje', previas: ['quadro', 'print2', 'pdf'], d: () => hoje(...(largo ? [anaBomDia, sonia] : []), murilo, pdf) },
+  colar: { p: 2, campo: 'Olha como ficou o meu mês', previas: ['print'], d: () => hoje(...(largo ? [anaBomDia, sonia] : []), murilo, pdf) },
+  soltar: { p: 2, soltar: true, d: () => hoje(anaBomDia, sonia, murilo, pdf) },
+  enviando: { p: 2, d: () => hoje(...(largo ? [murilo] : []), pdf, quadroMsg({ envio: 0.64 })) },
+  erro: { p: 2, d: () => hoje(...(largo ? [murilo] : []), pdf, quadroMsg({ envio: 1, erro: true })) },
+  midia: { p: 2, d: () => hoje(...(mouse ? [] : largo ? [] : []), pdf, quadroMsg()) },
+  drive: { p: 2, d: () => hoje(...(largo ? [pdf] : []), drive, print()) },
+  assistir: { p: 2, player: true, d: () => hoje(...(largo ? [pdf] : []), drive, print()) },
+  cheia: { p: 2, visor: true, d: () => hoje(pdf, quadroMsg()) },
+  // Parte 3
+  reagir: { p: 3, d: () => hoje(...(largo ? [anaBomDia] : []), anaMes({ menu: { p3: true, emoji: '🔥' } }), T3[1], ...(largo ? [T3[2]] : [])) },
+  respondendo: { p: 3, teclado: true, campo: 'Confirmado! Já está na agenda.', faixa: { b: 'Respondendo a Sonia', t: 'A Carolina remarcou para sexta às 15h. Consegue confirmar com ela?' }, d: () => hoje(...(largo ? [anaBomDia] : []), T3[0], T3[1]) },
+  respostas: { p: 3, d: () => hoje(...T3, { a: 'Murilo', h: '10:22', l: [{ t: 'Faltam duas mesmo? Achei que era uma.', resp: { autor: 'Você', t: 'O quadro da semana. Faltam duas.', img: 'quadro.jpg' } }] }) },
+};
+const T = TELAS[TELA];
+
+/* ---------- Montagem ---------- */
+// A prévia de "Geral" é a última mensagem que já chegou (a que ainda está subindo não conta).
+const chegou = T.d().flatMap((d) => d.g).filter((g) => !g.l.some((m) => m.envio)).at(-1);
+const ult = chegou.l.at(-1);
+const icone = (ic) => ic.replace('<svg', '<svg style="width:15px;height:15px;display:inline-block;vertical-align:-2px;margin-right:4px"');
+const previa = `${chegou.eu ? 'Você' : chegou.a}: ${ult.foto ? icone(I.foto) : ult.pdf ? icone(I.doc) : ''}${ult.t ?? 'Foto'}`;
+const CONVERSAS = [
+  { geral: 1, n: 'Geral', p: previa, q: chegou.h },
+  { n: 'Ana', p: 'Consegue ligar para a Marina Duarte hoje? Ela pediu retorno à tarde.', q: '09:41', nao: 1 },
+  { n: 'Sonia', p: T.p > 1 ? 'Foto' : 'Você: Perfeito, obrigado!', q: 'Ontem', foto: T.p > 1 },
+  { n: 'Ronaldo', p: 'Valeu, time.', q: 'Segunda' },
+  { n: 'Murilo', p: 'Você: Te passo o contato depois.', q: '24/11' },
+];
+const linha = (c, i) => `<button class="ch-linha" ${c.nao ? 'data-nova' : ''} ${i === 0 && largo ? 'aria-current="true"' : ''}>${c.geral ? canal() : av(c.n)}<span class="ch-meio"><span class="ch-l1"><span class="ch-nm">${c.n}</span><span class="ch-qd">${c.q}</span>${I.seta}</span><span class="ch-l2"><span class="ch-pv">${c.foto ? `<span style="display:inline-flex;gap:5px;align-items:center">${I.foto.replace('<svg', '<svg style="width:15px;height:15px"')}Foto</span>` : c.p}</span>${c.nao ? `<span class="ch-selo">${c.nao}</span>` : ''}</span></span></button>`;
+
+const PREVIA = {
+  quadro: '<span class="ch-previa"><img src="midia/quadro.jpg" alt=""><button class="tirar">X</button></span>',
+  print2: '<span class="ch-previa"><img src="midia/print.jpg" alt="" style="object-position:0 100%"><button class="tirar">X</button></span>',
+  pdf: `<span class="ch-previa doc">${canal(I.doc)}<b>Proposta Marina Duarte.pdf</b><button class="tirar">X</button></span>`,
+  print: '<span class="ch-previa so"><img src="midia/print.jpg" alt=""><button class="tirar">X</button></span>',
+};
+const previas = (l) => `<div class="ch-previas">${l.map((k) => PREVIA[k]).join('').replaceAll('>X<', `>${I.x}<`)}</div>`;
+
+function cabecalho() {
+  return `<header class="ch-cab"><button class="ch-circ ch-vidro ch-voltar">${I.voltar}</button><div class="ch-quem ch-vidro">${canal()}<h2 class="ch-nome ch-vidro">Geral</h2></div></header>`;
+}
+function caixa() {
+  const cheio = !!T.campo || !!T.previas;
+  const clipe = T.p > 1 ? `<button class="ch-clipe" aria-expanded="${!!T.anexar}">${I.clipe}</button>` : '';
+  return `<form class="ch-escreve"><button type="button" class="ch-circ ch-vidro">${I.hash}</button><div class="ch-capsula ch-vidro" ${cheio ? 'data-texto' : ''} ${T.mencao ? 'data-anexo' : ''}>${
+    T.faixa ? `<div class="ch-faixa"><span class="ch-tx"><b>${T.faixa.b}</b><span>${T.faixa.t}</span></span>${T.salvar ? '<span class="ch-dica">Enter salva. Esc cancela.</span>' : ''}${T.faixa.img ? `<img src="midia/${T.faixa.img}" alt="">` : ''}<button type="button">${I.x}</button></div>` : ''}${
+    T.previas ? previas(T.previas) : ''}${
+    T.mencao ? `<div class="ch-anexo">${canal()}<b>${T.mencao}</b><button type="button">${I.x}</button></div>` : ''}<div class="ch-lin">${
+    T.campo ? `<span class="txt-campo">${T.campo}<span class="cursor"></span></span>` : `<textarea rows="1" placeholder="${largo ? 'Mensagem para Geral' : 'Mensagem'}"></textarea>`}${
+    cheio ? '' : '<span class="ch-dica">Enter envia. Shift+Enter pula linha.</span>'}${clipe}${
+    cheio ? `<button type="button" class="ch-enviar">${T.salvar ? I.check : I.subir}</button>` : ''}</div></div></form>`;
+}
+const menuClipe = () => mouse
+  ? `<div class="ch-acoes ch-anexar"><button type="button" data-foco>${I.foto}<span><b>Foto</b><small>Até 20 MB</small></span></button><button type="button">${I.doc}<span><b>PDF</b><small>Até 20 MB</small></span></button><hr><p>Print: cole com <kbd>Ctrl V</kbd>. Vídeo: cole o link do Google Drive.</p></div>`
+  : `<div class="ios" ${largo ? 'style="bottom:84px;right:44px"' : ''}><p>${I.foto}Fototeca</p><p>${I.camera}Tirar Foto</p><p>${I.pasta}Escolher Arquivos</p></div>`;
+
+const conversa = () => `<section class="ch-conv" ${TELA.startsWith('menu') || TELA === 'reagir' ? 'data-menu' : ''}>
+  <div class="ch-rola"><div class="ch-coluna">${dias(T.d())}</div></div>
+  ${!mouse && (TELA.startsWith('menu') || TELA === 'reagir') ? '<div class="ch-veu"></div>' : ''}
+  <div class="ch-borda topo"></div><div class="ch-borda base"></div>${cabecalho()}${caixa()}${T.anexar ? menuClipe() : ''}${
+  T.soltar ? `<div class="ch-soltar">${canal(I.clipe)}<div><b>Solte para anexar</b><p>Foto ou PDF</p></div></div>` : ''}</section>`;
+const lista = () => `<section class="ch-lista"><div class="ch-topo"><h1>Chat</h1><button class="ch-circ ch-vidro">${I.escrever}</button></div><div class="ch-rolalista"><nav class="ch-linhas">${CONVERSAS.map(linha).join('')}</nav></div></section>`;
+
+const sidebar = () => {
+  const l = [['Avisos', I.sino], ['Dashboard', I.dash], ['Hoje', I.hoje], ['Pipeline', I.pipe], ['Leads', I.leads], ['Relatórios', I.rel], ['Chat', I.chat], ['Equipe', I.equipe], ['Playbook', I.livro]];
+  return `<aside class="side vidro-casca ${W < 1024 ? 'trilho' : ''}"><div class="marca"><span class="mk">N</span><span class="rot">NPAC Corporation</span></div><div class="procurar">${I.busca}<span class="rot">Buscar</span><kbd>Ctrl K</kbd></div><nav>${l.map(([n, ic]) => `<a class="${n === 'Chat' ? 'ativo' : ''}">${ic}<span class="rot">${n}</span></a>`).join('')}</nav><div class="eu"><div class="q"><span class="ch-av verde" style="width:34px;height:34px;font-size:14px">I</span><span class="rot"><b>Igor</b>Meu perfil</span></div><div class="l rot"><span>Sair</span><span>Alternar tema</span></div><div class="l rot"><span>Versão 0.33.0</span><i>O que mudou</i></div></div></aside>`;
+};
+const barra = () => `<nav class="barra vidro-casca">${[['Dashboard', I.dash], ['Hoje', I.hoje], ['Pipeline', I.pipe], ['Chat', I.chat], ['Mais', I.mais]].map(([n, ic]) => `<a class="${n === 'Chat' ? 'ativo' : ''}">${ic}${n}</a>`).join('')}</nav>`;
+function teclado() {
+  const f = (t) => `<div class="fila">${[...t].map((c) => `<span class="tecla">${c}</span>`).join('')}</div>`;
+  return `<div class="teclado"><div class="sug"><span>“às”</span><span>as</span><span>ao</span></div>${f('qwertyuiop')}${f('asdfghjkl')}<div class="fila"><span class="tecla esc">⇧</span>${[...'zxcvbnm'].map((c) => `<span class="tecla">${c}</span>`).join('')}<span class="tecla esc">⌫</span></div><div class="fila"><span class="tecla esc">123</span><span class="tecla esc">☺</span><span class="tecla espaco">espaço</span><span class="tecla ret">retorno</span></div></div>`;
+}
+const apagar = () => `<div class="ch-fundo"></div><div class="ch-apagar" role="dialog"><h2>Apagar mensagem?</h2><p>Ela some para toda a equipe, sem deixar aviso. Não dá para desfazer.</p><blockquote>${T.apagar}</blockquote><div><button class="sim">Apagar</button><button class="nao">Cancelar</button></div></div>`;
+const visor = () => `<div class="ch-visor" role="dialog"><header>${av('Igor')}<span class="ch-tx"><b>Você</b><span>Hoje às 10:21</span></span><button class="bt">${I.baixar}</button><button class="bt">${I.x}</button></header><div class="ch-cena"><img src="midia/quadro.jpg" alt=""><button class="bt ant">${I.voltar}</button><button class="bt prox">${I.seta}</button></div><footer>O quadro da semana. Faltam duas.</footer></div>`;
+
+const player = () => `<div class="ch-visor" role="dialog"><header>${av('Sonia')}<span class="ch-tx"><b>Sonia</b><span>Hoje às 10:34</span></span><button class="bt txt-bt">Abrir no Drive</button><button class="bt">${I.x}</button></header><div class="ch-cena"><div class="ch-player"><img src="midia/video.jpg" alt=""><span class="ch-tocar"><i>${I.tocar}</i></span></div></div><footer>Gravei como concluir a tarefa já marcando a reunião.<small>Quem for assistir precisa ter acesso ao arquivo no Drive.</small></footer></div>`;
+
+const kb = !!T.teclado && !largo;
+const ch = `<div class="ch" data-conversa>${lista()}${conversa()}</div>`;
+document.body.classList.toggle('com-teclado', kb);
+document.getElementById('app').innerHTML = (largo ? `<div class="mesa">${sidebar()}<main class="palco">${ch}</main></div>` : ch + (kb ? teclado() : barra())) + (T.apagar ? apagar() : '') + (T.visor ? visor() : '') + (T.player ? player() : '');
+
+/* Como no app: a altura da caixa vira variável e a conversa abre no fim. */
+const pane = document.querySelector('.ch-conv');
+const ajustar = () => {
+  pane.style.setProperty('--ch-escreve', `${document.querySelector('.ch-escreve').offsetHeight}px`);
+  const r = document.querySelector('.ch-rola');
+  r.scrollTop = r.scrollHeight;
+};
+ajustar();
+await document.fonts.ready;
+await Promise.all([...document.images].map((i) => i.decode().catch(() => 0)));
+ajustar();
+document.body.dataset.pronto = '1';
+</script>
+</body>
+</html>

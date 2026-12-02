@@ -1,3 +1,4 @@
+import { isLeader } from '@npac/shared/enums';
 import { oneOf, readPrefs, writePrefs } from '@npac/shared/screen-prefs';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -27,6 +28,7 @@ export default async function ChatPage() {
       initial={channels}
       users={users}
       meId={me.id}
+      lideranca={isLeader(me.role)}
       prefs={{ cookie, value: writePrefs({ c }, rule) }}
       initialActive={c}
       photos={photos}

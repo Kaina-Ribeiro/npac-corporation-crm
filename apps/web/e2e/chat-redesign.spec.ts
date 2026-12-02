@@ -84,7 +84,7 @@ test('lista mostra a prévia da última mensagem e "Buscar pessoa" filtra a Nova
   await expect(page.getByRole('region', { name: 'Conversa Murilo' })).toBeVisible();
 
   // A sua mensagem aparece na prévia com "Você:".
-  await page.getByLabel('Mensagem').fill('Oi, Murilo');
+  await page.getByLabel('Mensagem', { exact: true }).fill('Oi, Murilo');
   await page.keyboard.press('Enter');
   await expect(naConversa(page, 'Oi, Murilo')).toBeVisible();
   await expect(conversas.getByRole('button', { name: /^Murilo/ })).toContainText(
