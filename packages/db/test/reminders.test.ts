@@ -44,7 +44,7 @@ async function pgError(p: Promise<unknown>): Promise<string> {
 }
 
 beforeEach(async () => {
-  await owner`truncate push_subscriptions, meeting_reminders_sent, meeting_confirmations, chat_reads, chat_messages, chat_members, playbook_scripts, meetings, form_responses, sdr_sale_marks, leads, pipeline_stages, "user" restart identity cascade`;
+  await owner`truncate push_subscriptions, closer_agenda_sent, meeting_reminders_sent, meeting_confirmations, chat_reads, chat_messages, chat_members, playbook_scripts, meetings, form_responses, sdr_sale_marks, leads, pipeline_stages, "user" restart identity cascade`;
   await owner`
     insert into "user" (id, name, email, role, can_prospect, can_close, active) values
       ('u-ana', 'Ana', 'ana@npac.test', 'HEAD', true, false, true),
@@ -111,6 +111,68 @@ describe('despertador de lembretes', () => {
 
   it('npac_app não lê nem grava meeting_reminders_sent direto', async () => {
     expect(await pgError(db.execute(sql`select * from meeting_reminders_sent`))).toMatch(
+      /permission denied/,
+    );
+  });
+});
+
+// NPAC-103 (Igor, 02/12/2026): "tem como avisar o closer de todas as reuniões do dia, as 09h da manhã?"
+describe('agenda do dia do closer, às 9h', () => {
+  /** 10/01/2030 no horário de Brasília (a reunião do beforeEach é às 12:00). */
+  const dia = (hora: string, d = '2030-01-10') => new Date(`${d}T${hora}:00-03:00`);
+  const agenda = (now: Date) =>
+    db
+      .execute<{ closer_id: string; scheduled_at: Date | string; lead_name: string }>(
+        sql`select * from closer_agenda_claim(${now.toISOString()}::timestamptz)`,
+      )
+      .then((r) => [...r].map((x) => [x.closer_id, new Date(x.scheduled_at), x.lead_name]));
+  const marcar = (closer: string, quando: Date) =>
+    owner`insert into meetings (lead_id, closer_id, scheduled_at, origin, created_by)
+      values (${lead}, ${closer}, ${quando}, 'DIRETO', 'u-ale')`;
+
+  it('devolve todas as reuniões do dia de cada closer, em ordem, uma vez por dia', async () => {
+    await marcar('u-sonia', dia('09:00'));
+    await marcar('u-ana', dia('23:30'));
+    await marcar('u-sonia', dia('00:00', '2030-01-12'));
+    expect(await agenda(dia('08:59'))).toEqual([]);
+    expect(await agenda(dia('09:00'))).toEqual([
+      ['u-ana', dia('23:30'), 'Lead do Ale'],
+      ['u-sonia', dia('09:00'), 'Lead do Ale'],
+      ['u-sonia', dia('12:00'), 'Lead do Ale'],
+    ]);
+    expect(await agenda(dia('09:01'))).toEqual([]);
+    // À meia-noite já é o dia seguinte: a reunião das 00:00 do dia 12 não entra no dia 11.
+    expect(await agenda(dia('09:00', '2030-01-11'))).toEqual([]);
+  });
+
+  it('às 9h sem reunião, a marcada depois não gera a agenda do dia', async () => {
+    await owner`update meetings set canceled_at = now() where id = ${meeting}`;
+    expect(await agenda(dia('09:00'))).toEqual([]);
+    await marcar('u-sonia', dia('16:00'));
+    expect(await agenda(dia('10:00'))).toEqual([]);
+  });
+
+  it('API parada às 9h: manda ao voltar só o que ainda falta, até o meio-dia', async () => {
+    await marcar('u-sonia', dia('10:00'));
+    expect(await agenda(dia('11:30'))).toEqual([['u-sonia', dia('12:00'), 'Lead do Ale']]);
+    await owner`truncate closer_agenda_sent`;
+    await marcar('u-sonia', dia('18:00'));
+    expect(await agenda(dia('12:00'))).toEqual([]);
+  });
+
+  it('fica de fora: reunião com resultado, lead excluído e closer desativado', async () => {
+    await marcar('u-ana', dia('15:00'));
+    await owner`update "user" set active = false where id = 'u-ana'`;
+    await owner`update meetings set outcome = 'DONE' where id = ${meeting}`;
+    expect(await agenda(dia('09:00'))).toEqual([]);
+    await owner`truncate closer_agenda_sent`;
+    await owner`update meetings set outcome = null where id = ${meeting}`;
+    await owner`update leads set deleted_at = now() where id = ${lead}`;
+    expect(await agenda(dia('09:00'))).toEqual([]);
+  });
+
+  it('npac_app não lê nem grava closer_agenda_sent direto', async () => {
+    expect(await pgError(db.execute(sql`select * from closer_agenda_sent`))).toMatch(
       /permission denied/,
     );
   });
