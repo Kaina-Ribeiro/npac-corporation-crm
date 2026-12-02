@@ -1,6 +1,6 @@
 # NPAC-102 — Chat parecido com o Telegram
 
-Pedido do Igor (áudio de 01/12/2026): "melhorar o que puder no chat, editar msg, ter um tempo pra apagar, anexar print,
+Pedido do Igor (02/12/2026): "melhorar o que puder no chat, editar msg, ter um tempo pra apagar, anexar print,
 vídeo, etc, parecido com telegram". Detalhe em `docs/pedidos/caixa.md` (NPAC-102).
 
 **Status por parte**
