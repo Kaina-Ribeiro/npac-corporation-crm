@@ -40,22 +40,6 @@
 }
 
 /* ── Topo ── */
-.pc-voltar {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink2);
-}
-.pc-voltar:hover {
-  color: var(--ink);
-}
-.pc-voltar svg {
-  width: 14px;
-  height: 14px;
-}
 .pc-topo {
   display: flex;
   flex-wrap: wrap;
