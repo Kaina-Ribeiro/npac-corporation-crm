@@ -76,6 +76,18 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-94-planilha-de-exemplo',
+    data: '2026-12-02',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'list',
+    titulo: 'Planilha de exemplo para importar leads',
+    texto:
+      'Em Leads, toque em “Importar” e depois em “Baixar planilha de exemplo”. A aba “Exemplo” mostra três pessoas preenchidas; preencha a aba “Leads” e envie a planilha na mesma tela. O exemplo não entra no CRM.',
+    onde: 'Leads → “Importar” → “Baixar planilha de exemplo”',
+    href: '/leads/importar',
+  },
+  {
     id: 'npac-97-painel-comercial',
     data: '2026-12-02',
     para: ['comercial'],
