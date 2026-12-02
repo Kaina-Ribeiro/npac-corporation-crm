@@ -531,7 +531,8 @@ diferente ou ausente sai `invalidate`. Tabela nova que deva avisar a tela: o mes
 grave em tabela vigiada ao recarregar (laço de avisos); se precisar, só quando o valor muda.
 **Relatório** (`reports.service.ts`): resposta travada byte a byte por `test/reports-legacy.ts` (cópia congelada) em
 `reports.e2e.test.ts`; mexeu na busca, esse teste diz se algum número mudou (mudança de número pedida: altere a
-cópia no mesmo PR). `GET /team` usa `peopleOfMonth(tx)` (só por
+cópia no mesmo PR). Filtro por linha ligada ao lead = `l.id in(select … union all select …)`, nunca `exists … or exists`:
+o `or` infla o custo estimado, liga o JIT e a busca por closer levava 5 s (NPAC-104). `GET /team` usa `peopleOfMonth(tx)` (só por
 SDR e por closer). Índices só com plano que os use (`explain` no `npac_e2e_perf`): 0063.
 **Relatório do SDR em Excel** (NPAC-95, Igor 01/12/2026, "1A, 2A, 3A, 4A, 5B"; plano `docs/plans/npac-95-relatorio-sdr.md`):
 `POST /reports/sdr-xlsx` (mesmo corpo da busca; usa só período e SDR) em `api/finance/sdr-report.service.ts`. Liderança:

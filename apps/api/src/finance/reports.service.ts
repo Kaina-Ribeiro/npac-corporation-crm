@@ -103,9 +103,11 @@ export function scope(q: ReportQuery) {
 const scopeSemSdr = (q: ReportQuery) => sql.join(filtrosDoLead(q), sql` and `);
 function filtrosDoLead(q: ReportQuery) {
   const a: SQL[] = [sql`l.deleted_at is null`];
+  // Lista única, e não `exists … or exists`: com o `or`, o Postgres estimava 48 milhões de custo e compilava (JIT)
+  // cada consulta da busca, ~5 s com 20 mil leads, para uma execução de poucos ms (NPAC-104).
   if (q.closerId)
     a.push(
-      sql`(exists(select 1 from meetings m where m.lead_id=l.id and m.closer_id=${q.closerId} and m.canceled_at is null) or exists(select 1 from deals d where d.lead_id=l.id and d.closer_id=${q.closerId}))`,
+      sql`l.id in(select m.lead_id from meetings m where m.closer_id=${q.closerId} and m.canceled_at is null union all select d.lead_id from deals d where d.closer_id=${q.closerId})`,
     );
   if (q.source) a.push(sql`l.source=${q.source}`);
   if (q.tier) a.push(sql`l.tier=${q.tier}`);
