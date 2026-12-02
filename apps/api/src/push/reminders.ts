@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Db } from '@npac/db';
 import { sql } from 'drizzle-orm';
-import type { ReminderStep } from '@npac/shared';
+import { REMINDER_LABEL, type ReminderStep } from '@npac/shared';
 import { DB } from '../common/db/db.module.js';
 import { PushService, type PushPayload } from './push.service.js';
 
@@ -56,23 +56,20 @@ export function reminderPayload(step: ReminderStep, m: ReminderMeeting): PushPay
     return { title: `Reunião com ${m.leadName} começa em 1 min`, url: leadUrl(m), tag };
   return {
     title: `Reunião às ${hourMinute.format(m.scheduledAt)}: mande a confirmação para ${m.leadName}`,
-    body: step === 'H1' ? '1 h antes' : '15 min antes',
+    body: REMINDER_LABEL[step],
     url: leadUrl(m),
     tag,
   };
 }
 
 /**
- * Lembrete do closer da reunião (NPAC-48, B3): só 15 min e 1 min antes, sem o "mande a
- * confirmação", que é do SDR.
+ * Lembrete do closer da reunião (NPAC-48, B3): 1 h (NPAC-100), 15 min e 1 min antes, sem o "mande
+ * a confirmação", que é do SDR.
  */
-export function closerReminderPayload(
-  step: Exclude<ReminderStep, 'H1'>,
-  m: ReminderMeeting,
-): PushPayload {
+export function closerReminderPayload(step: ReminderStep, m: ReminderMeeting): PushPayload {
   return {
     title: `Reunião com ${m.leadName} às ${hourMinute.format(m.scheduledAt)}`,
-    body: step === 'M1' ? '1 min antes' : '15 min antes',
+    body: REMINDER_LABEL[step],
     url: leadUrl(m),
     tag: `meeting-${m.meetingId}`,
   };
@@ -187,7 +184,7 @@ export class ReminderScheduler implements OnApplicationBootstrap, OnModuleDestro
         const jobs: Promise<void>[] = [];
         if (r.sdr_id) jobs.push(this.push.notify([r.sdr_id], reminderPayload(r.step, m)));
         // Dono do lead que também é o closer já recebeu o dele.
-        if (r.closer_id && r.closer_id !== r.sdr_id && r.step !== 'H1')
+        if (r.closer_id && r.closer_id !== r.sdr_id)
           jobs.push(this.push.notify([r.closer_id], closerReminderPayload(r.step, m)));
         return jobs;
       }),
