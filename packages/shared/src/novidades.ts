@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-98-no-show-dia-da-reuniao',
+    data: '2026-12-02',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'calendar',
+    titulo: 'No-show conta no dia da reunião',
+    texto:
+      'A quantidade de “No-show” agora conta no dia em que a reunião estava marcada, e não no dia em que o resultado foi anotado. Uma reunião de 30/11 com o no-show anotado em 01/12 entra em novembro. O “Comparecimento” segue a mesma data, então os números de meses anteriores podem mudar. As remarcadas continuam no dia em que foram anotadas.',
+    onde: 'Dashboard, Relatórios e planilhas exportadas',
+  },
+  {
     id: 'npac-98-closer-proprio-lead',
     data: '2026-12-02',
     para: ['sdr', 'closer'],
@@ -107,7 +118,7 @@ export const NOVIDADES: readonly Novidade[] = [
     icone: 'chart',
     titulo: 'No-show agora é das reuniões marcadas',
     texto:
-      'O “No-show” em porcentagem passou a ser os no-shows divididos por todas as reuniões marcadas no período, pela data da reunião, como na planilha de controle. Vale no Dashboard, em Relatórios e nas planilhas exportadas, por isso o número pode mudar. O “Comparecimento” continua igual, então os dois não somam mais 100%.',
+      'O “No-show” em porcentagem passou a ser os no-shows divididos por todas as reuniões marcadas no período, pela data da reunião, como na planilha de controle. Vale no Dashboard, em Relatórios e nas planilhas exportadas, por isso o número pode mudar. O “Comparecimento” continua comparando só as realizadas com os no-shows, então os dois não somam mais 100%.',
     onde: 'Dashboard → “Funil” e Relatórios',
   },
   {

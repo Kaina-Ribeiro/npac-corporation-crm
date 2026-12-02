@@ -50,7 +50,7 @@ async function reunioes(
       ${idHead}, case when ${opts.cancelada ?? false} then ${de}::timestamptz else null end, ${de}::timestamptz - interval '2 days'
     from generate_series(0, ${quantas - 1}) as i`;
 }
-async function planilha(cookie: string, body: object) {
+async function livro(cookie: string, body: object) {
   const res = await h
     .post('/api/reports/sdr-xlsx', body, cookie)
     .buffer(true)
@@ -62,10 +62,16 @@ async function planilha(cookie: string, body: object) {
   expect(res.status).toBe(200);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(res.body as unknown as ArrayBuffer);
-  const linhas: unknown[][] = [];
-  wb.eachSheet((ws) =>
-    ws.eachRow({ includeEmpty: false }, (row) => linhas.push((row.values as unknown[]).slice(1))),
+  return Object.fromEntries(
+    wb.worksheets.map((ws) => {
+      const linhas: unknown[][] = [];
+      ws.eachRow({ includeEmpty: false }, (row) => linhas.push((row.values as unknown[]).slice(1)));
+      return [ws.name, linhas];
+    }),
   );
+}
+async function planilha(cookie: string, body: object) {
+  const linhas = Object.values(await livro(cookie, body)).flat();
   return (rotulo: string) => linhas.find((l) => l[0] === rotulo)?.[1];
 }
 
@@ -136,5 +142,124 @@ describe('% No Show = no show ÷ marcadas, igual ao Painel comercial', () => {
     expect(csv.text).toContain('"No-show (%)";""');
     const xlsx = await planilha(ale, { period: 'MONTH', month: VAZIO });
     expect(xlsx('Taxa de no-show')).toBe('Sem dados no período');
+  });
+});
+
+// Igor, 02/12/2026, "3A": a contagem de no-show também é pelo dia da reunião. Reunião de 30/11 com o
+// no-show anotado em 01/12 conta em novembro. Remarcada segue pelo dia em que foi marcada assim.
+describe('contagem de no-show na virada do mês (Brasília)', () => {
+  const NOV = '2025-11';
+  const DEZ = '2025-12';
+  const mes = (month: string) => ({ period: 'MONTH', month });
+  let idAle: string, idMurilo: string;
+
+  beforeAll(async () => {
+    const ids = await owner<{ username: string; id: string }[]>`
+      select username, id from "user" where username in ('ale', 'murilo')`;
+    idAle = ids.find((u) => u.username === 'ale')!.id;
+    idMurilo = ids.find((u) => u.username === 'murilo')!.id;
+    // 30/11 às 23:30 de Brasília já é 01/12 em UTC; o resultado só foi anotado às 9h de 01/12.
+    const virada = async (
+      leadId: string,
+      outcome: 'DONE' | 'NO_SHOW' | 'RESCHEDULED',
+      closer: string,
+    ) =>
+      owner`insert into meetings (lead_id, closer_id, scheduled_at, origin, outcome, outcome_at, created_by, created_at)
+        values (${leadId}, ${closer}, '2025-11-30T23:30:00-03:00', 'DIRETO', ${outcome}::meeting_outcome,
+          '2025-12-01T09:00:00-03:00', ${idHead}, '2025-10-20T09:00:00-03:00')`;
+    // Do Murilo, que saiu da equipe, com o Ronaldo de closer: só o no-show.
+    const doMurilo = await lead();
+    await owner`update leads set sdr_id = ${idMurilo}, name = 'Faltou na virada' where id = ${doMurilo}`;
+    await virada(doMurilo, 'NO_SHOW', idHead);
+    await owner`update "user" set active = false where id = ${idMurilo}`;
+    // Da Ale, com a Sônia: uma realizada e uma remarcada.
+    await virada(await lead(), 'DONE', idSonia);
+    await virada(await lead(), 'RESCHEDULED', idSonia);
+    // Da Ale, noutra virada (31/08 → 01/09): o resumo copiado só traz no-show para o SDR.
+    await owner`insert into meetings (lead_id, closer_id, scheduled_at, origin, outcome, outcome_at, created_by, created_at)
+      values (${await lead()}, ${idSonia}, '2025-08-31T23:30:00-03:00', 'DIRETO', 'NO_SHOW',
+        '2025-09-01T09:00:00-03:00', ${idHead}, '2025-08-20T09:00:00-03:00')`;
+  });
+  afterAll(async () => {
+    await owner`update "user" set active = true where id = ${idMurilo}`;
+  });
+
+  const busca = async (month: string, extra = {}) => {
+    const r = await h.post('/api/reports/search', { ...mes(month), ...extra }, diretor);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return r.body as {
+      metrics: Record<string, number | null>;
+      bySdr: { id: string; noShow: number }[];
+      byCloser: { id: string; noShow: number; noShowBps: number | null }[];
+    };
+  };
+
+  it('Dashboard e Relatórios: 1 em novembro e 0 em dezembro, na contagem e na %', async () => {
+    const nov = await busca(NOV);
+    // Comparecimento com as duas pontas no dia da reunião: 1 realizada ÷ (1 realizada + 1 no-show).
+    expect(nov.metrics).toMatchObject({
+      done: 1,
+      noShow: 1,
+      noShowBps: 3333,
+      attendanceBps: 5000,
+      rescheduled: 0,
+    });
+    const dez = await busca(DEZ);
+    expect(dez.metrics).toMatchObject({
+      done: 0,
+      noShow: 0,
+      noShowBps: null,
+      attendanceBps: 0,
+      rescheduled: 1,
+    });
+    // Contagem e % falam da mesma reunião, também no filtro do closer dela.
+    expect((await busca(NOV, { closerId: idHead })).metrics).toMatchObject({
+      noShow: 1,
+      noShowBps: 10000,
+    });
+  });
+
+  it('Por SDR e Por closer: a linha aparece em novembro e não sobra em dezembro', async () => {
+    const nov = await busca(NOV);
+    expect(nov.bySdr.find((x) => x.id === idMurilo)?.noShow).toBe(1);
+    expect(nov.byCloser.find((x) => x.id === idHead)).toMatchObject({
+      noShow: 1,
+      noShowBps: 10000,
+    });
+    const dez = await busca(DEZ);
+    expect(dez.bySdr.some((x) => x.id === idMurilo)).toBe(false);
+    expect(dez.byCloser.some((x) => x.id === idHead)).toBe(false);
+  });
+
+  it('CSV do período e resumo copiado', async () => {
+    const csv = async (month: string) =>
+      (await h.post('/api/reports/export', mes(month), diretor)).text;
+    expect(await csv(NOV)).toContain('"No-show";"1"');
+    expect(await csv(DEZ)).toContain('"No-show";"0"');
+    const resumo = async (month: string) =>
+      (await h.post('/api/reports/summary', mes(month), ale)).body.text;
+    expect(await resumo('2025-08')).toContain('No-show / Remarcados: 1');
+    expect(await resumo('2025-09')).toContain('No-show / Remarcados: 0');
+  });
+
+  it('Excel da equipe: as abas, os números e a conferência', async () => {
+    const naConferencia = (abas: Record<string, unknown[][]>) =>
+      abas['Conferência dos ganhos']!.filter((l) => l.includes('Faltou na virada'));
+    const nov = await livro(diretor, mes(NOV));
+    expect(nov['Murilo']!.find((l) => l[0] === 'No-shows')?.[1]).toBe(1);
+    const [linha, ...resto] = naConferencia(nov);
+    expect(resto).toHaveLength(0);
+    expect(linha!.some((c) => String(c).startsWith('30/11'))).toBe(true);
+    // Em dezembro quem saiu da equipe não tem mais nada: sem aba e sem linha na conferência.
+    const dez = await livro(diretor, mes(DEZ));
+    expect(Object.keys(dez)).not.toContain('Murilo');
+    expect(naConferencia(dez)).toHaveLength(0);
+    expect(dez['Ale']).toBeDefined();
+  });
+
+  it('a lista de meses começa no mês da reunião, não no da anotação', async () => {
+    await owner`update leads set created_at = '2026-01-10T12:00:00Z' where sdr_id in (${idAle}, ${idMurilo})`;
+    const r = await h.get('/api/reports/months', diretor);
+    expect(r.body).toEqual({ first: '2025-08' });
   });
 });
