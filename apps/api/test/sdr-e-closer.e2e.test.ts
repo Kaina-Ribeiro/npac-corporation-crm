@@ -253,6 +253,9 @@ describe('a Sônia, Closer que atua como SDR', () => {
       owner<{ bonus_cents: number }[]>`
         select bonus_cents from sdr_sale_marks where lead_id = ${marcada} and canceled_at is null`;
     expect(await renda()).toEqual([{ bonus_cents: 0 }]);
+    const painel = async () =>
+      (await h.post('/api/reports/search', { period: 'TODAY' }, sonia)).body;
+    expect((await painel()).saleBonus).toMatchObject({ cents: 0, count: 0, semValor: true });
     await registrar(marcada);
     expect(await renda()).toEqual([{ bonus_cents: 0 }]);
     const r = await h.post('/api/reports/search', { period: 'TODAY' }, sonia);

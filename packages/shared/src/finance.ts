@@ -58,6 +58,8 @@ export type ReportDTO = {
     bySdr?: { id: string; name: string; count: number; cents: number }[];
     /** Por dia de Brasília (AAAA-MM-DD), só dias com venda marcada: o balão acumula. */
     daily: { date: string; cents: number }[];
+    /** Há venda marcada no período, registrada ou não, mas nenhuma paga (boleto ou o próprio lead). */
+    semValor?: boolean;
   };
   /**
    * Quem é SDR e Closer (NPAC-90, Igor "2A"): o que ganha como SDR, só nos leads de que é o dono
