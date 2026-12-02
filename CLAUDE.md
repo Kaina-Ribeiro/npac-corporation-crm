@@ -168,9 +168,13 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   Relatórios (resumo e Por closer), do CSV do período e do Excel do SDR (`noShowRate`) é a conta do painel: no show ÷
   reuniões marcadas, as duas pela `scheduled_at` no período (`calls` traz `scheduled_at`; `metricsSql` e `people`), e
   `null` sem marcada (tela "-", CSV célula vazia, Excel "Sem dados no período"; `numeric` mantém o nulo só nessa chave).
-  O Comparecimento (`attendanceBps`) não mudou, então os dois não somam mais 100% ("das decididas" × "das marcadas").
+  A **contagem** de No-show também é pelo dia da reunião (Igor, 02/12/2026, "3A": a de 30/11 anotada em 01/12 é de
+  novembro): o `outcome_at` de `calls` é o `scheduled_at` nas realizadas e nos no-shows e o dia do resultado só nas
+  **remarcadas**; vale no resumo, Por SDR, Por closer, CSV, Excel (números, conferência e `sdrsDaEquipe`), resumo copiado
+  e no `firstMonth`. O Comparecimento (`attendanceBps`) fica com as duas pontas no dia da reunião; os dois não somam 100%
+  ("das decididas" × "das marcadas").
   No mês corrente o Dashboard vai até hoje e o painel conta o mês inteiro (reuniões futuras também). Teste
-  `api/test/no-show-marcadas.e2e.test.ts` (30 em 183 = 1639).
+  `api/test/no-show-marcadas.e2e.test.ts` (30 em 183 = 1639; virada do mês em Brasília).
 - **Cores e contraste** (achados de design de 17/11/2026, plano `docs/plans/achados-design-17-11.md`): todo texto
   passa de 4,5:1 (WCAG AA) no claro e no escuro. Cada cor tem um significado: **dourado = marca, progresso e
   seleção** (barras da jornada, do PME e das metas; `--gold-deep` em barra/borda, `--gold-text` em texto dourado);
@@ -509,7 +513,8 @@ tela, "Exportar relatório do SDR/da equipe/meu relatório (Excel)" (`components
 do período. Testes `api/test/relatorio-sdr.e2e.test.ts` (confere com `/reports/search` e a soma da conferência).
 Na conferência, a venda no boleto sai como "Venda no boleto: não gera renda extra", sem contar (NPAC-96); a reunião e a
 venda em que o SDR foi o closer, como "O SDR foi o closer do próprio lead: não recebe" (NPAC-98; em "Ganhos do período" a
-quantidade é só a das que pagam).
+quantidade é só a das que pagam). Na linha da venda, "Closer" é o da venda (`sdr_sale_marks.closer_id`); na da reunião, o
+da reunião.
 
 Next 16 tem APIs incompatíveis: em dúvida, `web/node_modules/next/dist/docs/`. Valor exportado de
 módulo `'use client'` não é legível em server component: constantes compartilhadas ficam em arquivo
@@ -637,11 +642,13 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   closer não dá renda extra (0103: `sdr_sale_marks.closer_id` = o closer da venda registrada ou, a registrar, o do lead,
   sem ele o da reunião; só os gatilhos gravam; igual a `sdr_id`, `bonus_cents` = 0 e fora do `sdrSaleBonus`). A marcação
   segue ativa (a venda conta) e o valor do catálogo fica em `catalog_bonus_cents`; registrada por outro closer, a renda
-  volta. A venda registrada direto não cria mais marcação (saiu o `recordOwnLeadSaleMark`). No
+  volta. Com a venda a registrar, trocar o closer do lead refaz a renda (0104, gatilho `leads_sdr_sale_marks_closer`);
+  registrada, vale o closer dela e o do lead não muda nada. A venda registrada direto não cria mais marcação (saiu o `recordOwnLeadSaleMark`). No
   Dashboard, quem tem venda no período e nenhuma que paga (próprio lead ou boleto) lê "Nenhuma venda com valor a receber
   no período", e o balão das reuniões acrescenta ", sem valor a receber" quando há realizadas e o total é zero
-  (`reports.tsx`, e2e `venda-sem-valor.spec.ts`). Testes:
-  `db/test/closer-proprio-lead.test.ts` e os blocos NPAC-98 de `sdr-e-closer`, `relatorio-sdr` e `painel`. Ficha: `papel` decide cada botão. A
+  (`reports.tsx`, e2e `venda-sem-valor.spec.ts`). No CSV do período de quem faz as duas funções, "Valor por reuniões
+  realizadas" é o `asSdr.meetingValueCents` da tela; as contagens são as da tela do closer. Testes:
+  `db/test/closer-proprio-lead.test.ts`, `closer-da-marcacao.test.ts` e os blocos NPAC-98 de `sdr-e-closer`, `relatorio-sdr` e `painel`. Ficha: `papel` decide cada botão. A
   novidade abre `/admin?aba=usuarios` (`abaDaUrl` em `lib/admin-tabs.ts`: a aba do link vence a lembrada e vira a
   lembrada). Testes: `shared/test/permissions.test.ts`, `cargos.test.ts`,
   `db/test/sdr-e-closer.test.ts`, `api/test/sdr-e-closer.e2e.test.ts`, `e2e/sdr-e-closer.spec.ts`.

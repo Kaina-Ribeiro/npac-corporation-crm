@@ -284,8 +284,8 @@ export async function sdrData(
 }
 
 /**
- * Conferência dos ganhos (4A): cada reunião com resultado no período (realizada pelo dia da reunião, as outras pelo dia
- * do resultado) e se entrou no valor; cada venda marcada (também as canceladas) e as registradas sem marcação. A soma do
+ * Conferência dos ganhos (4A): cada reunião com resultado no período (realizada e no-show pelo dia da reunião, remarcada
+ * pelo dia do resultado) e se entrou no valor; cada venda marcada (também as canceladas) e as registradas sem marcação. A soma do
  * que entrou é o total a receber.
  */
 async function conferenciaDoSdr(
@@ -299,11 +299,11 @@ async function conferenciaDoSdr(
   const reunioes = (
     await tx.execute<Record<string, unknown>>(
       sql`${ctes} select m.id,l.name as lead,l.tier::text as tier,u.name as closer,m.outcome::text as outcome,
-        case when m.outcome='DONE' then m.scheduled_at else m.outcome_at end as at,(f.id is not null) as first,(${proprioLead}) as proprio,${meetingValue} as cents
+        case when m.outcome='RESCHEDULED' then m.outcome_at else m.scheduled_at end as at,(f.id is not null) as first,(${proprioLead}) as proprio,${meetingValue} as cents
         from meetings m join leads l on l.id=m.lead_id left join "user" u on u.id=m.closer_id left join first_done f on f.id=m.id
         where m.lead_id in(select id from scope) and m.canceled_at is null and m.outcome is not null
-          and ((m.outcome='DONE' and m.scheduled_at>=${s} and m.scheduled_at<${e})
-            or (m.outcome<>'DONE' and m.outcome_at>=${s} and m.outcome_at<${e}))
+          and ((m.outcome<>'RESCHEDULED' and m.scheduled_at>=${s} and m.scheduled_at<${e})
+            or (m.outcome='RESCHEDULED' and m.outcome_at>=${s} and m.outcome_at<${e}))
         order by 6,m.id`,
     )
   ).map((r): ConfReuniao => {
@@ -338,12 +338,13 @@ async function conferenciaDoSdr(
   });
 
   // Marcações pela data da marcação, como a renda extra (`sdrSaleBonus`); o lead pode estar fora do acesso de quem pede.
+  // O closer é o da venda (o da marcação, que decide o motivo); as canceladas antes da 0103 não têm: vale o da reunião.
   const marcas = (
     await tx.execute<Record<string, unknown>>(
       sql`select k.marked_at as at,l.name as lead,p.name as product,uc.name as closer,k.bonus_cents,k.canceled_at,k.method,k.closer_id=k.sdr_id as proprio,
         exists(select 1 from deals d where d.lead_id=k.lead_id and d.reversed_at is null) as registered
         from sdr_sale_marks k join products p on p.id=k.product_id left join leads l on l.id=k.lead_id
-        left join meetings m on m.id=k.meeting_id left join "user" uc on uc.id=coalesce(m.closer_id,l.closer_id)
+        left join meetings m on m.id=k.meeting_id left join "user" uc on uc.id=coalesce(k.closer_id,m.closer_id,l.closer_id)
         where k.sdr_id=${sdrId} and k.marked_at>=${s} and k.marked_at<${e} order by k.marked_at,k.id`,
     )
   ).map((r): ConfVenda => {
@@ -415,7 +416,7 @@ export async function sdrsDaEquipe(tx: Tx, w: Periodo): Promise<{ id: string; na
       where (u.active and u.can_prospect)
         or exists(select 1 from leads l where l.sdr_id=u.id and l.deleted_at is null and l.created_at>=${s} and l.created_at<${e})
         or exists(select 1 from meetings m join leads l on l.id=m.lead_id where l.sdr_id=u.id and l.deleted_at is null
-          and m.canceled_at is null and (m.outcome_at>=${s} and m.outcome_at<${e} or m.scheduled_at>=${s} and m.scheduled_at<${e}))
+          and m.canceled_at is null and (m.scheduled_at>=${s} and m.scheduled_at<${e} or m.outcome='RESCHEDULED' and m.outcome_at>=${s} and m.outcome_at<${e}))
         or exists(select 1 from sdr_sale_marks k where k.sdr_id=u.id and k.marked_at>=${s} and k.marked_at<${e})
       order by u.name`,
   );
