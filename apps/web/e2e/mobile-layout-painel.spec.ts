@@ -79,12 +79,16 @@ async function conferirPainel(page: Page, largura: number, altura: number) {
 const titulo = (largura: number) =>
   `Painel comercial em ${largura} px: nada rola de lado e os blocos aparecem`;
 
-for (const [largura, altura] of [
-  [375, 812],
-  [768, 1024],
-] as const) {
-  test(titulo(largura), async ({ page }) => conferirPainel(page, largura, altura));
-}
+test(titulo(375), async ({ page }) => conferirPainel(page, 375, 812));
+
+// 768 é o tablet em pé: continua com toque e modo celular (as regras de `pointer: coarse` e o
+// trilho valem), mas com densidade 1. Na densidade 3 do iPhone 13 cada quadro tem 2304 × 3072 px;
+// no CI o WebKit levou 11 s para pintar 5 quadros e o clique no trilho nunca viu o link "parado".
+// A largura em CSS (o que o teste confere) não muda com a densidade.
+test.describe('Tablet em pé', () => {
+  test.use({ userAgent: devices['iPad (gen 7)'].userAgent, deviceScaleFactor: 1 });
+  test(titulo(768), async ({ page }) => conferirPainel(page, 768, 1024));
+});
 
 test.describe('Safari de computador', () => {
   test.use({
