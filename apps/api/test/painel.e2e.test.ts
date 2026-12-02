@@ -504,3 +504,86 @@ describe('quem vê e o mês pedido', () => {
     expect((await painel(head, { month: MES, sdrId: 'x' })).status).toBe(400);
   });
 });
+
+// Parte 4 (Gabriel, 01/12/2026, "6A", "2A"): a meta de ganhos da equipe, digitada por Head e Diretoria.
+describe('meta de ganhos do mês', () => {
+  const salvar = (cookie: string, body: Record<string, unknown>) =>
+    h.put('/api/reports/painel/meta', body, cookie);
+  beforeEach(async () => {
+    await owner`delete from comercial_metas`;
+    await owner`delete from audit_log where action = 'report.meta.set'`;
+  });
+  afterAll(async () => {
+    await owner`delete from comercial_metas`;
+  });
+
+  it('sem meta: nula e versão 0; o dia de hoje é o de Brasília', async () => {
+    const p = (await painel(head)).body;
+    expect(p.meta).toEqual({ ganhos: null, version: 0 });
+    expect(p.hoje).toBe(brasiliaDay());
+    // 01:30 UTC ainda é o dia anterior em Brasília.
+    expect((await direto(MES, new Date(`${SEGUINTE}-01T01:30:00Z`))).hoje).toBe(
+      `${MES}-${diasNoMes(MES)}`,
+    );
+  });
+
+  it('o Head digita, a Diretoria muda, e cada mês tem a sua', async () => {
+    const r = await salvar(head, { month: MES, ganhos: 70, version: 0 });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toEqual({ ganhos: 70, version: 1 });
+    expect((await painel(diretor)).body.meta).toEqual({ ganhos: 70, version: 1 });
+    expect((await salvar(diretor, { month: MES, ganhos: 75, version: 1 })).body).toEqual({
+      ganhos: 75,
+      version: 2,
+    });
+    expect((await painel(head)).body.meta).toEqual({ ganhos: 75, version: 2 });
+    expect((await painel(head, { month: ANTERIOR })).body.meta).toEqual({
+      ganhos: null,
+      version: 0,
+    });
+  });
+
+  it('versão velha e dois salvando ao mesmo tempo: um entra, o outro recebe 409', async () => {
+    const primeira = await Promise.all([
+      salvar(head, { month: MES, ganhos: 70, version: 0 }),
+      salvar(diretor, { month: MES, ganhos: 80, version: 0 }),
+    ]);
+    expect(primeira.map((r) => r.status).sort()).toEqual([200, 409]);
+    const perdeu = primeira.find((r) => r.status === 409)!;
+    expect(perdeu.body.code).toBe('VERSION_CONFLICT');
+    const segunda = await Promise.all([
+      salvar(head, { month: MES, ganhos: 71, version: 1 }),
+      salvar(diretor, { month: MES, ganhos: 81, version: 1 }),
+    ]);
+    expect(segunda.map((r) => r.status).sort()).toEqual([200, 409]);
+    const ficou = segunda.find((r) => r.status === 200)!.body;
+    expect((await painel(head)).body.meta).toEqual(ficou);
+    // Meta que não existe com versão de uma que existia: também é conflito.
+    expect((await salvar(head, { month: ANTERIOR, ganhos: 70, version: 3 })).status).toBe(409);
+  });
+
+  it('SDR, closer e Acompanhamento não gravam', async () => {
+    expect((await salvar(ale, { month: MES, ganhos: 70, version: 0 })).status).toBe(403);
+    expect((await salvar(sonia, { month: MES, ganhos: 70, version: 0 })).status).toBe(403);
+    const carla = await h.signIn('carla@npac.com.br');
+    expect((await salvar(carla, { month: MES, ganhos: 70, version: 0 })).status).toBe(404);
+    expect(await owner`select 1 from comercial_metas`).toHaveLength(0);
+  });
+
+  it('recusa meta fora de 1 a 9999, com vírgula, mês futuro ou inválido', async () => {
+    for (const ganhos of [0, -1, 10000, 7.5, '70', null])
+      expect((await salvar(head, { month: MES, ganhos, version: 0 })).status).toBe(400);
+    const futuro = await salvar(head, { month: somarMes(atual, 1), ganhos: 70, version: 0 });
+    expect(futuro.status).toBe(400);
+    expect(futuro.body.message).toBe('Escolha um mês que já passou');
+    expect((await salvar(head, { month: '2026-13', ganhos: 70, version: 0 })).status).toBe(400);
+    expect((await salvar(head, { ganhos: 70, version: 0 })).status).toBe(400);
+  });
+
+  it('a auditoria guarda só o mês', async () => {
+    await salvar(head, { month: MES, ganhos: 70, version: 0 });
+    const linhas = await owner<{ data: unknown; entity_id: string | null }[]>`
+      select data, entity_id from audit_log where action = 'report.meta.set'`;
+    expect(linhas).toEqual([{ data: { mes: MES }, entity_id: null }]);
+  });
+});
