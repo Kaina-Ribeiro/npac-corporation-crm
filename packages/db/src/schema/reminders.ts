@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   customType,
+  date,
   index,
   pgTable,
   primaryKey,
@@ -71,6 +72,16 @@ export const meetingRemindersSent = pgTable(
     check('meeting_reminders_step', sql`${t.step} in ('H1','M15','M1')`),
   ],
 );
+
+/**
+ * Dias em que a agenda das 9h já saiu para os closers (NPAC-103): uma linha por dia de Brasília, só
+ * por `closer_agenda_claim`. Dia sem reunião também marca, para a reunião marcada depois das 9h não
+ * gerar uma agenda atrasada.
+ */
+export const closerAgendaSent = pgTable('closer_agenda_sent', {
+  dia: date('dia').primaryKey(),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * Avisos do sino já enviados como push (NPAC-48, 17/11/2026). Fora do contador `app_revision`:
