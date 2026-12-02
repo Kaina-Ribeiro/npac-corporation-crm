@@ -12,7 +12,7 @@ const base = pathToFileURL(path.join(aqui, 'prototipo.html')).href;
 
 const TAM = { 375: [375, 812, 2], 768: [768, 1024, 1.5], 1024: [1024, 768, 1.5], 1440: [1440, 900, 1.5] };
 const fotos = [];
-for (const v of ['A', 'B', 'C']) {
+for (const v of ['A', 'B', 'C', 'D']) {
   for (const w of [1440, 375]) for (const tema of ['claro', 'escuro']) fotos.push({ v, w, tema });
   // Conferidas, fora do pedido: as duas larguras do meio, para ver que nada rola de lado.
   for (const w of [1024, 768]) fotos.push({ v, w, tema: 'claro' });

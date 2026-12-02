@@ -538,7 +538,7 @@ const tabPerfil = () => `
   <tbody>${D.porPerfil.map((p) => `<tr><td><span class="tier tier-${p.perfil}">${TIER[p.perfil]}</span></td><td data-r="Feitas" class="forte">${n0(p.feitas)}</td><td data-r="Ganhos">${n0(p.ganhos)}</td><td data-r="% Conversão">${barraTaxa(taxa(p.ganhos, p.feitas))}</td><td data-r="% das feitas">${barraTaxa(p.parte, true)}</td></tr>`).join('')}</tbody></table>`;
 
 /* ═════════ A: painel escuro ═════════ */
-function opcaoA() {
+function opcaoA(soHero) {
   const { atual: a, anterior: b } = D.resumo;
   const anel = ([rot, conta, f], neutro) => { const bps = f(a); const r = 50, comp = 2 * Math.PI * r; return `
     <div class="pa-anel${neutro ? ' neutro' : ''}">
@@ -547,8 +547,7 @@ function opcaoA() {
       <div class="pa-ant">Mês anterior <b>${pct(f(b))}</b>${chip(variacao(bps, f(b), true))}</div>
     </div>`; };
   const ant = (k) => `<div class="pa-ant">Mês anterior <b>${b[k]}</b>${chip(variacao(a[k], b[k]))}</div>`;
-  return `${topo()}<div class="pilha">
-  <section class="pa-hero" data-bloco="resumo">
+  const hero = `<section class="pa-hero" data-bloco="resumo">
     <div class="pa-cab"><h2>Resumo do mês</h2><div class="meses"><span>Mês analisado <b>${D.mes.toLowerCase()}</b></span><span>Mês anterior <b>${D.anterior.toLowerCase()}</b></span></div></div>
     <div class="pa-grade">
       <div class="pa-aneis">${anel(TAXAS[1])}${anel(TAXAS[0], true)}</div>
@@ -559,7 +558,9 @@ function opcaoA() {
         <div class="pa-cels">${[RESUMO[2], RESUMO[4], RESUMO[3], RESUMO[5], RESUMO[6]].map(([k, l]) => `<div class="pa-cel"><div class="rot"><i class="ponto p-${k}"></i>${l}</div><div class="v">${a[k]}</div>${ant(k)}</div>`).join('')}</div>
       </div>
     </div>
-  </section>
+  </section>`;
+  if (soHero) return hero;
+  return `${topo()}<div class="pilha">${hero}
   <section class="glass-card cartao" data-bloco="closer"><div class="pb-cab" style="margin-bottom:14px"><h2>Por closer</h2>${legenda()}</div>${tabCloser()}</section>
   ${emBreve('Por SDR')}
   <div class="duas"><section class="glass-card cartao"><div class="pb-cab" style="margin-bottom:14px"><h2>Por origem</h2>${legendaOrigem()}</div>${tabOrigem()}</section>${conferencia()}</div>
@@ -574,27 +575,43 @@ function opcaoB() {
   const regua = `<div class="pb-regua"><span class="th"></span><span class="th bar"></span><span class="th">Mês analisado</span><span class="th">Mês anterior</span><span class="th">Variação</span>
     ${RESUMO.map(([k, l]) => `<div class="lin"><span class="rot">${l}</span><span class="par"><i style="--w:${(100 * a[k]) / max}%"></i><i style="--w:${(100 * b[k]) / max}%"></i></span><span class="v">${a[k]}</span><span class="a">${b[k]}</span><span class="d">${chip(variacao(a[k], b[k]))}</span></div>`).join('')}</div>`;
   const taxas = `<div class="pb-taxas">${[TAXAS[1], TAXAS[0]].map(([rot, conta, f]) => `<div class="pb-taxa"><div class="rot">${rot} <small>${conta}</small></div><div class="v">${pct(f(a))}</div><span class="par"><i style="--w:${larg(f(a))}"></i><i style="--w:${larg(f(b))}"></i></span><div class="ant">Mês anterior <b>${pct(f(b))}</b>${chip(variacao(f(a), f(b), true))}</div></div>`).join('')}</div>`;
-  const closer = (c, i) => `<article class="pb-closer">
+  return montarB(a, b, regua, taxas);
+}
+/* Cartão do closer e ladrilhos de perfil da B (a D também usa). */
+const closer = (c, i) => `<article class="pb-closer">
     <header><div class="quem">${av(c.name, i, 'g')}${c.name}</div><div class="tot"><b>${c.marcadas}</b>Marcadas</div></header>
     ${fatias(c)}
     <div class="pb-nums"><div>${n0(c.feitas)}<span>Feitas</span></div>${FATIAS.map(([k, l]) => `<div>${n0(c[k])}<span><i class="ponto p-${k}"></i>${l}</span></div>`).join('')}</div>
     <div class="pb-taxas2"><div>${pct(noShow(c))}<span>% No Show</span></div><div>${pct(conversao(c))}<span>% Conversão</span></div></div>
     <div class="pb-funil">${FUNIL.map(([l, f]) => `<div><span>${l}</span><i style="--w:${larg(f(c))}"></i><b>${pct(f(c))}</b></div>`).join('')}</div>
   </article>`;
-  const maxO = Math.max(1, ...D.porOrigem.map((o) => o.marcadas));
-  const origens = `<div class="pb-origens"><span class="th"></span><span class="th"></span><span class="th">Marcadas</span><span class="th">Feitas</span><span class="th">Ganhos</span><span class="th">No Show</span><span class="th">% Conversão</span>
+const origensB = (maxO = Math.max(1, ...D.porOrigem.map((o) => o.marcadas))) => `<div class="pb-origens"><span class="th"></span><span class="th"></span><span class="th">Marcadas</span><span class="th">Feitas</span><span class="th">Ganhos</span><span class="th">No Show</span><span class="th">% Conversão</span>
     ${D.porOrigem.map((o) => `<div class="lin"><span class="nome">${o.origem}</span><span class="bar">${ninho(o, maxO)}</span><span class="n" data-r="Marcadas"><b>${n0(o.marcadas)}</b></span><span class="n" data-r="Feitas">${n0(o.feitas)}</span><span class="n" data-r="Ganhos">${n0(o.ganhos)}</span><span class="n" data-r="No Show">${n0(o.noShow)}</span><span class="n" data-r="% Conversão"><b>${pct(conversao(o))}</b></span></div>`).join('')}</div>
     ${legendaOrigem(' style="margin-top:12px"')}`;
-  const perfis = `<div class="pb-perfis">${D.porPerfil.map((p) => `<div class="pb-perfil"><span class="tier tier-${p.perfil}" style="align-self:flex-start">${TIER[p.perfil]}</span><div class="v">${pct(taxa(p.ganhos, p.feitas))}</div><div class="rot">% Conversão</div><dl><dt>Feitas</dt><dd>${n0(p.feitas)}</dd><dt>Ganhos</dt><dd>${n0(p.ganhos)}</dd><dt>% das feitas</dt><dd>${pct(p.parte)}</dd></dl><div class="parte" style="--w:${larg(p.parte)}"></div></div>`).join('')}</div>`;
+const perfisB = () => `<div class="pb-perfis">${D.porPerfil.map((p) => `<div class="pb-perfil"><span class="tier tier-${p.perfil}" style="align-self:flex-start">${TIER[p.perfil]}</span><div class="v">${pct(taxa(p.ganhos, p.feitas))}</div><div class="rot">% Conversão</div><dl><dt>Feitas</dt><dd>${n0(p.feitas)}</dd><dt>Ganhos</dt><dd>${n0(p.ganhos)}</dd><dt>% das feitas</dt><dd>${pct(p.parte)}</dd></dl><div class="parte" style="--w:${larg(p.parte)}"></div></div>`).join('')}</div>`;
+const closersB = () => `<section class="glass-card cartao" data-bloco="closer"><div class="pb-cab"><h2>Por closer</h2>${legenda()}</div><div class="pb-closers">${D.porCloser.map(closer).join('')}</div></section>`;
+function montarB(a, b, regua, taxas) {
+  const origens = origensB(), perfis = perfisB();
   return `${topo()}<div class="pilha">
   <section class="glass-card cartao" data-bloco="resumo">
     <div class="pb-cab"><h2>Resumo do mês</h2><div class="legenda"><span><i style="background:var(--pc-ganhos)"></i>Mês analisado</span><span><i style="background:var(--pc-anterior);height:5px"></i>Mês anterior</span></div></div>
     <div class="pb-resumo">${regua}${taxas}</div>
   </section>
-  <section class="glass-card cartao" data-bloco="closer"><div class="pb-cab"><h2>Por closer</h2>${legenda()}</div><div class="pb-closers">${D.porCloser.map(closer).join('')}</div></section>
+  ${closersB()}
   ${emBreve('Por SDR')}
   <div class="duas"><section class="glass-card cartao"><h2>Por origem</h2>${origens}</section>${conferencia()}</div>
   <div class="duas"><section class="glass-card cartao"><h2>Conversão por perfil</h2>${perfis}</section>${emBreve('Meta e ritmo do mês', true)}</div>
+  </div>`;
+}
+
+/* ═════════ D: mistura da A com a B (painel escuro da A; closers, origem e perfil da B) ═════════ */
+function opcaoD() {
+  return `${topo()}<div class="pilha">
+  ${opcaoA(true)}
+  ${closersB()}
+  ${emBreve('Por SDR')}
+  <div class="duas"><section class="glass-card cartao"><h2>Por origem</h2>${origensB()}</section>${conferencia()}</div>
+  <div class="duas"><section class="glass-card cartao"><h2>Conversão por perfil</h2>${perfisB()}</section>${emBreve('Meta e ritmo do mês', true)}</div>
   </div>`;
 }
 
@@ -646,7 +663,7 @@ const ic = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 document.getElementById('menu').innerHTML = [['dashboard', 'Dashboard'], ['hoje', 'Hoje'], ['pipeline', 'Pipeline'], ['leads', 'Leads'], ['relatorios', 'Relatórios'], ['chat', 'Chat'], ['equipe', 'Equipe'], ['playbook', 'Playbook'], ['admin', 'Admin']]
   .map(([k, l]) => `<a href="#"${k === 'relatorios' ? ' aria-current="page"' : ''}>${ic(k)}<span>${l}</span></a>`).join('');
 document.getElementById('barra').innerHTML = [['dashboard', 'Dashboard'], ['hoje', 'Hoje'], ['pipeline', 'Pipeline'], ['chat', 'Chat'], ['mais', 'Mais']].map(([k, l]) => `<a href="#">${ic(k)}${l}</a>`).join('');
-document.getElementById('app').innerHTML = { A: opcaoA, B: opcaoB, C: opcaoC }[V]();
+document.getElementById('app').innerHTML = { A: () => opcaoA(), B: opcaoB, C: opcaoC, D: opcaoD }[V]();
 </script>
 </body>
 </html>
