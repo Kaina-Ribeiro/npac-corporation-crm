@@ -1,5 +1,5 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { api, closeTestApp, createTestApp, owner, resetAuthState } from './helpers.js';
 
 let app: NestFastifyApplication;
@@ -89,4 +89,68 @@ it('conta follow-ups atrasados do próprio SDR', async () => {
   await owner`update leads set next_contact_at = now() - interval '3 days' where id = ${leadId}`;
   expect((await h.get('/api/notifications', ale)).body.overdue).toBe(1);
   expect((await h.get('/api/notifications', murilo)).body.overdue).toBe(0);
+});
+
+// NPAC-101 (Igor, 02/12/2026, "1A"): o SDR é avisado quando o closer do lead muda a etapa.
+describe('troca de etapa pelo closer', () => {
+  const avisos = async (who: string) =>
+    (await h.get('/api/notifications', who)).body.items.map((i: { kind: string }) => i.kind);
+  const mover = async (stageKey: string, who: string) => {
+    const [l] = await owner<{ version: number }[]>`select version from leads where id = ${leadId}`;
+    return h.patch(`/api/leads/${leadId}`, { version: l!.version, stageKey }, who);
+  };
+  const reuniao = async (closerId: string, horas = 1) => {
+    const m = await h.post(
+      '/api/meetings',
+      {
+        leadId,
+        closerId,
+        scheduledAt: new Date(Date.now() + horas * 3600_000).toISOString(),
+        origin: 'DIRETO',
+      },
+      ale,
+    );
+    expect(m.status).toBe(201);
+    return m.body as { id: string };
+  };
+
+  it('avisa o dono do lead e só ele', async () => {
+    await reuniao(ids.sonia!);
+    expect((await mover('EM_FOLLOW', sonia)).status).toBe(200);
+    expect(await avisos(ale)).toEqual(['lead.moved', 'lead.created']);
+    expect(await avisos(sonia)).toEqual(['meeting.scheduled']);
+  });
+
+  it('o dono mudando a própria etapa não avisa ninguém', async () => {
+    await reuniao(ids.sonia!);
+    expect((await mover('EM_FOLLOW', ale)).status).toBe(200);
+    expect(await avisos(ale)).toEqual(['lead.created']);
+    expect(await avisos(sonia)).toEqual(['meeting.scheduled']);
+  });
+
+  it('liderança só avisa quando é o closer daquele lead', async () => {
+    expect((await mover('EM_FOLLOW', head)).status).toBe(200);
+    expect(await avisos(ale)).toEqual(['lead.created']);
+    await reuniao(ids.ronaldo!);
+    expect((await mover('SONDAGEM', head)).status).toBe(200);
+    expect(await avisos(ale)).toEqual(['lead.moved', 'lead.created']);
+  });
+
+  it('no-show do closer dá um aviso só, mesmo mudando a etapa junto', async () => {
+    const m = await reuniao(ids.sonia!);
+    await owner`update meetings set scheduled_at = now() - interval '1 hour' where id = ${m.id}`;
+    const [v] = await owner<{ version: number }[]>`select version from meetings where id = ${m.id}`;
+    await owner`update leads set stage_id = (select id from pipeline_stages where key = 'AGENDADO_DIRETO') where id = ${leadId}`;
+    const r = await h.post(
+      `/api/meetings/${m.id}/outcome`,
+      { version: v!.version, outcome: 'NO_SHOW' },
+      sonia,
+    );
+    expect(r.status).toBeLessThan(300);
+    const [t] = await owner<
+      { n: number }[]
+    >`select count(*)::int as n from lead_timeline where lead_id = ${leadId} and kind = 'lead.moved'`;
+    expect(t!.n).toBe(1);
+    expect(await avisos(ale)).toEqual(['meeting.no_show', 'lead.created']);
+  });
 });

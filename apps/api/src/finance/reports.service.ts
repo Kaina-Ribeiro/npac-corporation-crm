@@ -117,7 +117,7 @@ function filtrosDoLead(q: ReportQuery) {
   return a;
 }
 /**
- * Reuniões e vendas do SDR que perdeu o lead (`sdr_reunioes_sem_lead`, `sdr_vendas_sem_lead`, 0105): entram só sem
+ * Reuniões e vendas do SDR que perdeu o lead (`sdr_reunioes_sem_lead`, `sdr_vendas_sem_lead`, 0107): entram só sem
  * filtro de perfil, origem ou etapa, porque esses são dados de um lead que saiu do acesso dele.
  */
 const semFiltroDoLead = (q: ReportQuery) => sql`${!(q.tier || q.source || q.stage)}::boolean`;

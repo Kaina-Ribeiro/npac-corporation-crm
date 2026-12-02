@@ -15,7 +15,7 @@ export const meetings = pgTable(
       .references(() => user.id),
     /**
      * SDR da reunião (NPAC-99): o dono do lead quando ela aconteceu. Só o banco grava (gatilhos
-     * `meetings_sdr` e `leads_meetings_sdr`, 0105); o valor enviado pela API é ignorado.
+     * `meetings_sdr` e `leads_meetings_sdr`, 0107); o valor enviado pela API é ignorado.
      */
     sdrId: text('sdr_id')
       .notNull()

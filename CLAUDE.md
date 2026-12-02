@@ -49,7 +49,8 @@ pnpm 12 + Turborepo, Node ≥22, Postgres 16 no Docker. Prefixos: `api/` = `apps
 sourceOther? }`; refaz a leitura na transação com os locks do cadastro, pula quem já existe, grava em Criando
   Relacionamento com o próximo contato às 23:59 de hoje para cair no Hoje, auditoria `lead.import` só com contagens),
   `POST /leads/import/planilha` (.xlsx em base64 → texto, `lead-import-planilha.ts`) e `GET /leads/import/modelo`
-  (modelo com a renda em lista); corpo até 6 MB (`app.setup.ts`). O histórico grava `lead.imported` (0101), que **não
+  ("Baixar planilha de exemplo": aba "Leads" para preencher, com a renda em lista, e aba "Exemplo" com três pessoas
+  inventadas; a importação só lê a 1ª aba); corpo até 6 MB (`app.setup.ts`). O histórico grava `lead.imported` (0101), que **não
   gera aviso** (o `notify_from_timeline` só avisa os tipos da lista dele): importar 500 leads não vira 500 pushes
 - **Resto da API:** reuniões `api/meetings/*` (`cancel.ts` = SQL restrito) · vendas/parcelas/estorno
   `api/finance/finance.service.ts` · relatórios/dashboard/CSV/feed `api/finance/reports.service.ts` ·
@@ -119,8 +120,8 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   da busca e do cookie em `lib/report-presets.ts` (`periodFilters`, `periodPrefs`). Mês escolhido: borda dourada, atalhos
   sem marca e os balões pretos sem o "Hoje" no fim da linha (`ateHoje`). Testes: `shared/test/dashboard-mes.test.ts`,
   `api/test/dashboard-mes.e2e.test.ts`, `e2e/dashboard-mes.spec.ts`, `e2e/mobile-layout-dashboard-mes.spec.ts`.
-- **Painel comercial** (NPAC-97, 01/12/2026; plano `docs/plans/npac-97-painel-comercial.md`, 5 partes; **Partes 1 (dados),
-  2 (tela), 3 (Por SDR) e 5 prontas**): as contas da planilha "CONTROLE COMERCIAL" do gestor, calculadas das reuniões do CRM.
+- **Painel comercial** (NPAC-97, 01/12/2026; plano `docs/plans/npac-97-painel-comercial.md`, 5 partes, **todas prontas
+  em 02/12/2026**): as contas da planilha "CONTROLE COMERCIAL" do gestor, calculadas das reuniões do CRM.
   **Tela** (Parte 2, 02/12/2026, opção D do protótipo `docs/prototipos/npac-97/prototipo.html?v=D`, Gabriel "mistura da
   A com a B"): `/relatorios/painel` (`app/(app)/(comercial)/relatorios/painel/page.tsx`, servidor; fora da liderança
   `notFound()`), **item próprio da sidebar** "Painel comercial" logo abaixo de Relatórios (Gabriel 02/12/2026; o botão
@@ -128,18 +129,18 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   dá a Relatórios `match: '/relatorios$'` (o `NavLink` testa `^<match>(/|$)`: com `$` no fim, aceso só em `/relatorios`,
   não em `/relatorios/painel`; sem campo novo porque o JS de `/leads` está no teto); o Ctrl+K vem do
   `navItems`; no celular fica na tela Mais (`mais/page.tsx`), a barra de baixo não muda. Seletor de mês
-  `components/painel-mes.tsx` (único cliente: `router.push('?mes=AAAA-MM')`; a lista vai do mês atual até o `first` de
+  `components/painel-mes.tsx` (cliente: `router.push('?mes=AAAA-MM')`; a lista vai do mês atual até o `first` de
   `GET /reports/months`; `?mes=` fora dela abre o mês atual). Blocos em `components/painel-comercial.tsx` (servidor):
   Resumo do mês num painel escuro nos dois temas (anéis de % Conversão e % No Show, marcadas e feitas grandes, barra das
   marcadas, as 5 células com "Mês anterior" e a variação), um cartão por closer, a tabela **Por SDR** (Parte 3, abaixo),
-  "Meta e ritmo do mês" como lugar reservado "Em breve" (Parte 4), Por origem (barras marcadas/feitas/ganhos) com a Conferência ao lado,
-  Conversão por perfil em ladrilhos. CSS **só da rota** em `relatorios/painel/painel.css` (classes `.pc-*`, tokens
+  **Meta e ritmo do mês** (Parte 4, abaixo), Por origem (barras marcadas/feitas/ganhos) com a Conferência ao lado,
+  Conversão por perfil em ladrilhos (2 por linha com a página ≥ 900 px, para acompanhar a altura da Meta). CSS **só da rota** em `relatorios/painel/painel.css` (classes `.pc-*`, tokens
   `--pc-*` em `.pc-pagina`), quebras por container query da página (899 px: uma coluna e linhas em cartão; 520 px:
-  celular). e2e `painel-comercial.spec.ts`, `mobile-layout-painel.spec.ts`; capturas
+  celular) e do cartão do closer (até 479 px, com 3 ou mais lado a lado: os números em 3 colunas). e2e `painel-comercial.spec.ts`, `mobile-layout-painel.spec.ts`; capturas
   `CAPTURAS=<pasta> … e2e/capturas-painel.spec.ts`.
   `POST /reports/painel` `{ month?: 'AAAA-MM' }` (`@Can('report:all')`: só Head e Diretoria; SDR e closer 403; sem mês = o
   atual; mês futuro 400 "Escolha um mês que já passou"; auditoria `report.painel` sem dados) devolve o `PainelDTO`: `resumo`
-  (`atual` × `anterior`), `porCloser`, `porSdr`, `porOrigem`, `porPerfil` (P0, P1, P2, DESCOBRINDO, sempre as quatro) e `conferencia`.
+  (`atual` × `anterior`), `porCloser`, `porSdr`, `porOrigem`, `porPerfil` (P0, P1, P2, DESCOBRINDO, sempre as quatro), `conferencia`, `meta` e `hoje`.
   Só contagens e nomes da equipe, nada do lead. **Consulta própria** em `api/finance/painel.ts` (`painelDados(tx, mes,
 agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Relatórios (`reports.service.ts` e
   `test/reports-legacy.ts` não mudam). Regras: uma linha por reunião **não cancelada** de lead não apagado, pela **data
@@ -164,6 +165,17 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   `somarSdrs` (linha Total), `custoPorVenda` = (a pagar + renda extra) ÷ ganhos (7B; `null` sem ganho), `participacao` =
   ganhos ÷ ganhos de todos os SDRs, `brl` ("-" para `null`). Tela: os rótulos da planilha, o mês anterior embaixo de cada
   número em cinza (`.pc-sdrs`/`.pc-sdr`); até 899 px cada SDR e o Total viram cartão.
+  **Meta e ritmo do mês** (Parte 4, 6A e 2A; fórmulas lidas na planilha em 02/12/2026): uma meta de ganhos da equipe por
+  mês em `comercial_metas` (0106: `mes` 'AAAA-MM', `ganhos` 1 a 9999, `version`; RLS `(select app_role()) = 'HEAD'`, sem
+  DELETE: a meta muda, não some), digitada pelo Head e pela Diretoria no próprio bloco (`components/painel-meta.tsx`,
+  cliente; salva ao sair do campo, com o "Salvo"). `PUT /reports/painel/meta { month, ganhos, version }` (`version` 0 =
+  ainda sem meta; `gravarMeta` faz uma escrita só, então de duas pessoas uma recebe 409 `VERSION_CONFLICT`, e a tela
+  mantém o número da outra e avisa; mês futuro 400; auditoria `report.meta.set` só com o mês). Contas em `ritmoDoMes`
+  (`sh/painel.ts`), com o `hoje` de Brasília que vem no DTO: **hoje conta como dia restante** (no dia 1º o ritmo atual e a
+  projeção são 0 e a Situação é "Atrasado"; mês fechado mostra "-"), ritmo atual = ganhos ÷ dias passados, ritmo
+  necessário = faltam ÷ dias restantes, projeção = ritmo atual sem arredondar × dias do mês, Situação "Defina a meta",
+  "No caminho" (projeção ≥ meta) ou "Atrasado" (o único vermelho do bloco). Sem meta as contas seguem com 0, como a
+  célula vazia. Testes: `db/test/comercial-metas.test.ts` e os do painel.
   **% No Show nas telas de hoje** (Parte 5, Gabriel 02/12/2026 "Sim, em tudo"): o `noShowBps` do Dashboard, de
   Relatórios (resumo e Por closer), do CSV do período e do Excel do SDR (`noShowRate`) é a conta do painel: no show ÷
   reuniões marcadas, as duas pela `scheduled_at` no período (`calls` traz `scheduled_at`; `metricsSql` e `people`), e
@@ -653,10 +665,10 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   lembrada). Testes: `shared/test/permissions.test.ts`, `cargos.test.ts`,
   `db/test/sdr-e-closer.test.ts`, `api/test/sdr-e-closer.e2e.test.ts`, `e2e/sdr-e-closer.spec.ts`.
 - **A reunião é do SDR da época** (NPAC-99, Igor 02/12/2026, "2B"; plano `docs/plans/npac-99-reuniao-do-sdr-da-epoca.md`):
-  `meetings.sdr_id` (0105) é gravado **só pelo banco** (o valor enviado é ignorado): na criação, o dono do lead; na troca
+  `meetings.sdr_id` (0107) é gravado **só pelo banco** (o valor enviado é ignorado): na criação, o dono do lead; na troca
   de dono (transferência no Admin ou num lead só; gatilho `leads_meetings_sdr`), só a futura em aberto vai para o novo; a
   que já passou, tem resultado ou foi cancelada fica com o antigo, e a antiga sem resultado remarcada para o futuro vai
-  para o dono atual (gatilho `meetings_sdr`). As reuniões de antes da 0105 ficaram com o dono de então. **Quem usa**: todas
+  para o dono atual (gatilho `meetings_sdr`). As reuniões de antes da 0107 ficaram com o dono de então. **Quem usa**: todas
   as contas de reunião por SDR (valor, marcadas, feitas, no-show, remarcadas) do Dashboard, Relatórios, CSV, Excel, Painel
   e Equipe. "Leads novos" e a conversão por perfil do Excel seguem o dono **atual**; lembretes, agenda, Hoje e avisos
   também. Nas CTEs de `baseCtes` (`reports.service.ts`): `scope` = leads do dono atual; `todos` = os mesmos filtros sem o
@@ -1255,8 +1267,9 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   que a reunião já tinha quando foi marcada (NPAC-89, Igor "16A"): `GET /meetings` traz `scheduledSetAt` (criação ou a
   última remarcação de horário, pela timeline `meeting.rescheduled` com `scheduledAt`) e `ConfirmationSteps`
   (`lead-detail.tsx`) esconde o lembrete cujo horário já tinha passado nessa hora.
-  O **closer da reunião** (`meetings.closer_id`, NPAC-48, 17/11/2026) recebe só o push de `M15` e `M1`
-  ("Reunião com X às HH:MM", `closerReminderPayload`), sem o pedido de confirmação; se for o próprio dono, um só.
+  O **closer da reunião** (`meetings.closer_id`, NPAC-48, 17/11/2026) recebe o push de `H1` (NPAC-100, Igor 02/12/2026,
+  "2A"), `M15` e `M1` ("Reunião com X às HH:MM", `closerReminderPayload`), sem o pedido de confirmação; se for o próprio
+  dono, um só.
   **Tocar no lembrete abre a ficha do lead** (NPAC-92, Gabriel 01/12/2026, "Sim, faz a ficha"): push e "Abrir no CRM" do
   Telegram levam a `/leads/<id>` (o `meeting_reminder_claim` devolve `lead_id` desde a 0100), e a ficha mostra ao dono do
   lead o mesmo cartão de Avisos e do Hoje (`MeetingReminder`, abaixo do WhatsApp), na janela do lembrete. Avisos e Hoje
@@ -1266,6 +1279,10 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   `meeting_reminder_claim` (advisory lock + `meeting_reminders_sent`; 0065 devolve `sdr_id` e `closer_id`,
   nulo se desativado): uma vez por etapa, só a mais recente se a API ficou parada. Sem polling. Testes
   trocam `PUSH_SENDER` e `REMINDER_CLOCK`.
+- **Troca de etapa pelo closer avisa o SDR** (NPAC-101, Igor 02/12/2026, "1A"; 0105): `lead.moved` cria aviso só para o dono do
+  lead, e só quando quem mudou é closer daquele lead (`leads.closer_id` ou reunião não cancelada), liderança que fecha
+  inclusive. Se a mesma ação já avisou o dono (no-show que leva para Em follow-up), não repete (`lead_timeline.at` igual =
+  mesma transação). Nota editada e tarefa seguem sem aviso.
 - **Push do sino** (NPAC-48, Igor 17/11/2026: "cada um recebe os avisos do seu acesso"): todo aviso que
   entra em `notifications` também vai como push às mesmas pessoas (a liderança não ganha os da equipe).
   Sem polling: gatilho `notifications_push` faz `pg_notify('npac_aviso', id)` (entregue no commit) e
@@ -1393,7 +1410,7 @@ IMMEDIATE` antes e `DEFERRED` depois (exemplo: 0094).
 - Apagar lead/usuário à mão (a foto `user_photos`, os vínculos `area_membros` e o Telegram `telegram_vinculos`/`telegram_codigos` saem em cascata): FKs em `form_responses`, `sdr_sale_marks`, `chat_reads`, `chat_*`, `payments`, `deals`, `lead_notes`,
   `lead_tasks`, `notifications`, `lead_timeline`, `meetings` (`meeting_confirmations` e
   `meeting_reminders_sent` em cascata), `lgpd_requests` (usuário: também `session`, `account`,
-  `push_subscriptions`). `truncate` de `meetings` nos testes lista as duas tabelas de lembretes.
+  `push_subscriptions`, `comercial_metas.updated_by`). `truncate` de `meetings` nos testes lista as duas tabelas de lembretes.
 
 ## Comandos
 

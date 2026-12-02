@@ -34,6 +34,8 @@ const MESES: [number, Linha[]][] = [
       ['ronaldo', 'YOUTUBE', 'R5_8K', 'PERDIDO', 'DONE', 2],
       ['ronaldo', 'CALCULADORA', 'R8_15K', 'EM_FOLLOW', 'RESCHEDULED', 3],
       ['ronaldo', 'BIO', 'R5_8K', 'EM_FOLLOW', 'NO_SHOW', 1],
+      // Terceiro closer: em 1440 os cartões ficam lado a lado e estreitos, com zeros.
+      ['ana', 'BIO', 'R8_15K', 'VENDA', 'DONE', 1],
     ],
   ],
   [
@@ -88,8 +90,11 @@ test.beforeAll(async () => {
           from "user" u where u.username = ${closer}`;
       }
   }
+  // Meta e ritmo (Parte 4): 11 ganhos no mês, meta 18 → "Atrasado".
+  await owner`insert into comercial_metas (mes, ganhos) values (${MES}, 18)`;
 });
 test.afterAll(async () => {
+  await owner`delete from comercial_metas`;
   await owner`delete from sdr_sale_marks where lead_id in (select id from leads where name like ${`Lead ${tag}%`})`;
   await owner`delete from meetings where lead_id in (select id from leads where name like ${`Lead ${tag}%`})`;
   await owner`delete from leads where name like ${`Lead ${tag}%`}`;
@@ -106,6 +111,21 @@ for (const tema of ['light', 'dark'] as const) {
       await page.getByRole('heading', { level: 1, name: 'Painel comercial' }).waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${PASTA}/painel-${largura}${sufixo}.png`, fullPage: true });
+      // O bloco Meta e ritmo do mês nos três estados da Situação.
+      const bloco = page.locator('.pc-meta');
+      await bloco.screenshot({ path: `${PASTA}/meta-${largura}${sufixo}-atrasado.png` });
+      for (const [estado, ganhos] of [
+        ['no-caminho', 10],
+        ['sem-meta', null],
+      ] as const) {
+        if (ganhos) await owner`update comercial_metas set ganhos = ${ganhos} where mes = ${MES}`;
+        else await owner`delete from comercial_metas where mes = ${MES}`;
+        await page.reload();
+        await bloco.waitFor();
+        await page.waitForTimeout(400);
+        await bloco.screenshot({ path: `${PASTA}/meta-${largura}${sufixo}-${estado}.png` });
+      }
+      await owner`insert into comercial_metas (mes, ganhos) values (${MES}, 18)`;
     });
   }
 }

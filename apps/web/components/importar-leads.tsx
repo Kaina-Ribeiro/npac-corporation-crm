@@ -153,6 +153,10 @@ export function ImportarLeads({
               Sem a renda, o lead entra como “Descobrindo renda”, em Criando Relacionamento, e
               aparece no Hoje do SDR para ele completar a ficha.
             </p>
+            <p>
+              Na planilha de exemplo, a aba <b className="text-ink">Exemplo</b> mostra como fica
+              preenchida; preencha a aba <b className="text-ink">Leads</b> e envie aqui.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <label className={`${button} toque cursor-pointer ${ocupado ? 'opacity-60' : ''}`}>
@@ -167,7 +171,7 @@ export function ImportarLeads({
               />
             </label>
             <a className={quietButton} href="/api/leads/import/modelo" download>
-              Baixar modelo
+              Baixar planilha de exemplo
             </a>
             <span className="text-sm text-ink2">Excel (.xlsx) ou CSV, até 2.000 linhas.</span>
           </div>

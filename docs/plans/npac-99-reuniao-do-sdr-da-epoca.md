@@ -2,8 +2,8 @@
 
 **Origem:** Igor pelo Gabriel, 02/12/2026, "2B": quando os leads de um SDR passam para outra pessoa, as reuniões
 "continuam com o SDR da época". Dúvida levantada pela auditoria da v0.33 (achado P2).
-**Estado:** ✅ código pronto na branch `feat/NPAC-99-reuniao-do-sdr-da-epoca` (02/12/2026, migration 0105). ⏳ Sem PR: espera a
-release depois da v0.33. Falta conferir no ITODEV com um login por cargo.
+**Estado:** ✅ código pronto na branch `feat/NPAC-99-reuniao-do-sdr-da-epoca` (02/12/2026, migration 0107), para a
+`release/v0.33`. Falta conferir no ITODEV com um login por cargo.
 
 ## O que muda para quem usa
 
@@ -56,7 +56,10 @@ dia. Só a reunião segue o dono atual do lead (`leads.sdr_id`).
 - A reunião futura vai para o novo dono (R2). Por isso "Agendamentos", que conta pelo dia em que a reunião foi **marcada**,
   pode diminuir no mês do SDR antigo e aumentar no do novo: só para reunião que ainda ia acontecer no dia da troca.
 - Com filtro de perfil, origem, etapa ou produto, a tela do SDR antigo não conta os leads que saíram do acesso dele.
-- S2 sem recuperação: as reuniões de antes ficam com o dono de hoje. A contagem de trocas em produção não foi feita.
+- S2 sem recuperação: as reuniões de antes ficam com o dono de hoje. **Resolvido em 02/12/2026**: leitura em
+  produção, só contagens, deu 0 leads com troca de SDR, 0 transferências em massa e 0 reuniões com resultado anteriores a
+  uma troca; o preenchimento com o dono de hoje fica certo para todas. Vale para esse dia: se alguém trocar o dono de um
+  lead antes do deploy, as reuniões daquele lead nascem com o dono novo.
 
 ## Pronto quando
 

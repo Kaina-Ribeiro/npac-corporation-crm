@@ -1,10 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
-import type { Tx } from '@npac/db';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { comercialMetas, type Tx } from '@npac/db';
 import { LEAD_SOURCES, spDayRange, TIERS } from '@npac/shared';
 import { somarMes } from '@npac/shared/dashboard-mes';
-import type { Contagem, PainelDTO, SdrMes } from '@npac/shared/painel';
+import type { Contagem, MetaDoMes, PainelDTO, SdrMes } from '@npac/shared/painel';
 import { brasiliaDay } from '@npac/shared/screen-prefs';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { sdrSaleBonus, valorReunioesPorSdr } from './reports.service.js';
 
 /**
@@ -147,7 +147,43 @@ export async function painelDados(tx: Tx, mes: string, agora: Date): Promise<Pai
       semResultado: inteiro(doMes?.semResultado),
       repetidas: inteiro(doMes?.repetidas),
     },
+    meta: await lerMeta(tx, mes),
+    hoje: brasiliaDay(agora),
   };
+}
+
+/** A meta de ganhos do mês (Parte 4); sem nenhuma gravada, nula e versão 0. */
+async function lerMeta(tx: Tx, mes: string): Promise<MetaDoMes> {
+  const [m] = await tx
+    .select({ ganhos: comercialMetas.ganhos, version: comercialMetas.version })
+    .from(comercialMetas)
+    .where(eq(comercialMetas.mes, mes));
+  return m ?? { ganhos: null, version: 0 };
+}
+
+/**
+ * Grava a meta por cima da `version` que a pessoa viu (0 = ainda não havia). Cada caminho é uma escrita só:
+ * de duas pessoas ao mesmo tempo, uma entra e a outra não acha a linha e recebe 409.
+ */
+export async function gravarMeta(
+  tx: Tx,
+  por: string,
+  { mes, ganhos, version }: { mes: string; ganhos: number; version: number },
+): Promise<MetaDoMes> {
+  const volta = { ganhos: comercialMetas.ganhos, version: comercialMetas.version };
+  const [m] = version
+    ? await tx
+        .update(comercialMetas)
+        .set({ ganhos, version: version + 1, updatedBy: por, updatedAt: new Date() })
+        .where(and(eq(comercialMetas.mes, mes), eq(comercialMetas.version, version)))
+        .returning(volta)
+    : await tx
+        .insert(comercialMetas)
+        .values({ mes, ganhos, updatedBy: por })
+        .onConflictDoNothing()
+        .returning(volta);
+  if (!m) throw new ConflictException({ code: 'VERSION_CONFLICT' });
+  return m;
 }
 
 /**

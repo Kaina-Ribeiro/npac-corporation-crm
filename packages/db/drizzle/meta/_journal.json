@@ -740,8 +740,22 @@
     {
       "idx": 105,
       "version": "7",
-      "when": 1796241410259,
-      "tag": "0105_reuniao_do_sdr_da_epoca",
+      "when": 1796241492663,
+      "tag": "0105_aviso_troca_de_etapa",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796245092663,
+      "tag": "0106_comercial_metas",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796248692663,
+      "tag": "0107_reuniao_do_sdr_da_epoca",
       "breakpoints": true
     }
   ]
