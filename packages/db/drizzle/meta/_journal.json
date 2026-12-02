@@ -750,6 +750,13 @@
       "when": 1796245092663,
       "tag": "0106_comercial_metas",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796244176642,
+      "tag": "0107_chat_editar_apagar",
+      "breakpoints": true
     }
   ]
 }
