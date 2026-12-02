@@ -34,6 +34,8 @@ const MESES: [number, Linha[]][] = [
       ['ronaldo', 'YOUTUBE', 'R5_8K', 'PERDIDO', 'DONE', 2],
       ['ronaldo', 'CALCULADORA', 'R8_15K', 'EM_FOLLOW', 'RESCHEDULED', 3],
       ['ronaldo', 'BIO', 'R5_8K', 'EM_FOLLOW', 'NO_SHOW', 1],
+      // Terceiro closer: em 1440 os cartões ficam lado a lado e estreitos, com zeros.
+      ['ana', 'BIO', 'R8_15K', 'VENDA', 'DONE', 1],
     ],
   ],
   [

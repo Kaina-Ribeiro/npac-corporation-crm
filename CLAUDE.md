@@ -135,7 +135,7 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   **Meta e ritmo do mês** (Parte 4, abaixo), Por origem (barras marcadas/feitas/ganhos) com a Conferência ao lado,
   Conversão por perfil em ladrilhos (2 por linha com a página ≥ 900 px, para acompanhar a altura da Meta). CSS **só da rota** em `relatorios/painel/painel.css` (classes `.pc-*`, tokens
   `--pc-*` em `.pc-pagina`), quebras por container query da página (899 px: uma coluna e linhas em cartão; 520 px:
-  celular). e2e `painel-comercial.spec.ts`, `mobile-layout-painel.spec.ts`; capturas
+  celular) e do cartão do closer (até 479 px, com 3 ou mais lado a lado: os números em 3 colunas). e2e `painel-comercial.spec.ts`, `mobile-layout-painel.spec.ts`; capturas
   `CAPTURAS=<pasta> … e2e/capturas-painel.spec.ts`.
   `POST /reports/painel` `{ month?: 'AAAA-MM' }` (`@Can('report:all')`: só Head e Diretoria; SDR e closer 403; sem mês = o
   atual; mês futuro 400 "Escolha um mês que já passou"; auditoria `report.painel` sem dados) devolve o `PainelDTO`: `resumo`
