@@ -62,9 +62,13 @@ function window(q: ReportQuery) {
     prevEnd: start,
   };
 }
-function scope(q: ReportQuery) {
+/**
+ * NPAC-99 (Igor, 02/12/2026, "2B"): a reunião e a venda são do SDR da época (`m.sdr_id`, `d.sdr_id`); o dono atual do
+ * lead só vale em "Leads novos". `donoAtual = false` = os filtros do lead sem o SDR.
+ */
+function scope(q: ReportQuery, donoAtual = true) {
   const a: SQL[] = [sql`l.deleted_at is null`];
-  if (q.sdrId) a.push(sql`l.sdr_id=${q.sdrId}`);
+  if (q.sdrId && donoAtual) a.push(sql`l.sdr_id=${q.sdrId}`);
   if (q.closerId)
     a.push(
       sql`(exists(select 1 from meetings m where m.lead_id=l.id and m.closer_id=${q.closerId} and m.canceled_at is null) or exists(select 1 from deals d where d.lead_id=l.id and d.closer_id=${q.closerId}))`,
@@ -91,7 +95,7 @@ function numeric(row: Record<string, unknown>) {
 }
 /** Valor da reunião realizada pelo perfil atual do lead (`l` = alias do lead). */
 // NPAC-98: o SDR que é o closer do próprio lead não ganha pela reunião.
-const meetingValue = sql`case when m.closer_id=l.sdr_id then 0 else case l.tier::text ${sql.join(
+const meetingValue = sql`case when m.closer_id=m.sdr_id then 0 else case l.tier::text ${sql.join(
   TIERS.map((t) => sql`when ${t} then ${MEETING_VALUE_CENTS[t]}::int`),
   sql` `,
 )} else 0 end end`;
@@ -116,14 +120,15 @@ export class LegacyReportsService {
       u.id,
       async (tx) => {
         const base = sql`with scope as(select l.* from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q)}),
-    sales as(select d.* from deals d where d.lead_id in(select id from scope) and d.reversed_at is null and d.closed_at>=${start.toISOString()} and d.closed_at<${end.toISOString()}
+    todos as(select l.* from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q, false)}),
+    sales as(select d.* from deals d where d.lead_id in(select id from todos) and d.reversed_at is null and d.closed_at>=${start.toISOString()} and d.closed_at<${end.toISOString()}
       and (${q.sdrId ?? null}::text is null or d.sdr_id=${q.sdrId ?? null}) and (${q.closerId ?? null}::text is null or d.closer_id=${q.closerId ?? null}) and (${q.productId ?? null}::uuid is null or d.product_id=${q.productId ?? null}::uuid)),
-    first_done as(select distinct on (m.lead_id) m.id from meetings m where m.lead_id in(select id from scope) and m.canceled_at is null and m.outcome='DONE' order by m.lead_id,m.scheduled_at,m.id),
-    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,m.canceled_at,m.scheduled_at,
+    first_done as(select distinct on (m.lead_id) m.id from meetings m where m.lead_id in(select id from todos) and m.canceled_at is null and m.outcome='DONE' order by m.lead_id,m.scheduled_at,m.id),
+    calls as(select m.lead_id,m.sdr_id,m.closer_id,m.origin,m.created_at,m.canceled_at,m.scheduled_at,
       case when m.outcome='DONE' and f.id is null then null else m.outcome end as outcome,
       case when m.outcome='DONE' and f.id is null then null when m.outcome in('DONE','NO_SHOW') then m.scheduled_at else m.outcome_at end as outcome_at
-      from meetings m left join first_done f on f.id=m.id where m.lead_id in(select id from scope) and m.canceled_at is null and (${q.closerId ?? null}::text is null or m.closer_id=${q.closerId ?? null})),
-    paid as(select p.amount_cents, p.paid_at from payments p join deals d on d.id=p.deal_id where d.lead_id in(select id from scope) and d.reversed_at is null and (${q.sdrId ?? null}::text is null or d.sdr_id=${q.sdrId ?? null}) and (${q.closerId ?? null}::text is null or d.closer_id=${q.closerId ?? null}) and (${q.productId ?? null}::uuid is null or d.product_id=${q.productId ?? null}::uuid) and p.paid_at>=${start.toISOString()} and p.paid_at<${end.toISOString()})`;
+      from meetings m left join first_done f on f.id=m.id where m.lead_id in(select id from todos) and m.canceled_at is null and (${q.sdrId ?? null}::text is null or m.sdr_id=${q.sdrId ?? null}) and (${q.closerId ?? null}::text is null or m.closer_id=${q.closerId ?? null})),
+    paid as(select p.amount_cents, p.paid_at from payments p join deals d on d.id=p.deal_id where d.lead_id in(select id from todos) and d.reversed_at is null and (${q.sdrId ?? null}::text is null or d.sdr_id=${q.sdrId ?? null}) and (${q.closerId ?? null}::text is null or d.closer_id=${q.closerId ?? null}) and (${q.productId ?? null}::uuid is null or d.product_id=${q.productId ?? null}::uuid) and p.paid_at>=${start.toISOString()} and p.paid_at<${end.toISOString()})`;
         const metrics = await tx.execute<Record<string, unknown>>(sql`${base} select
    (select count(*) from scope where created_at>=${start.toISOString()} and created_at<${end.toISOString()}) as "leads",
    (select count(*) from scope where tier='P0' and created_at>=${start.toISOString()} and created_at<${end.toISOString()}) as "p0",
@@ -136,9 +141,9 @@ export class LegacyReportsService {
    (select count(*) from calls where true and outcome='DONE' and outcome_at>=${start.toISOString()} and outcome_at<${end.toISOString()} and canceled_at is null) as "done",
    (select count(*) from calls where true and outcome='NO_SHOW' and outcome_at>=${start.toISOString()} and outcome_at<${end.toISOString()} and canceled_at is null) as "noShow",
    (select count(*) from calls where true and outcome='RESCHEDULED' and outcome_at>=${start.toISOString()} and outcome_at<${end.toISOString()}) as "rescheduled",
-   (select coalesce(sum(${meetingValue}),0) from calls m join scope l on l.id=m.lead_id where m.outcome='DONE' and m.outcome_at>=${start.toISOString()} and m.outcome_at<${end.toISOString()}) as "meetingValueCents",
+   (select coalesce(sum(${meetingValue}),0) from calls m join todos l on l.id=m.lead_id where m.outcome='DONE' and m.outcome_at>=${start.toISOString()} and m.outcome_at<${end.toISOString()}) as "meetingValueCents",
    (select count(*) from sales) as "sales",(select coalesce(sum(total_cents),0) from sales) as "soldCents",
-   (select coalesce(sum(p.amount_cents),0) from payments p join deals d on d.id=p.deal_id where d.lead_id in(select id from scope) and d.reversed_at is null and (${q.sdrId ?? null}::text is null or d.sdr_id=${q.sdrId ?? null}) and (${q.closerId ?? null}::text is null or d.closer_id=${q.closerId ?? null}) and (${q.productId ?? null}::uuid is null or d.product_id=${q.productId ?? null}::uuid) and p.paid_at>=${start.toISOString()} and p.paid_at<${end.toISOString()}) as "receivedCents",
+   (select coalesce(sum(p.amount_cents),0) from payments p join deals d on d.id=p.deal_id where d.lead_id in(select id from todos) and d.reversed_at is null and (${q.sdrId ?? null}::text is null or d.sdr_id=${q.sdrId ?? null}) and (${q.closerId ?? null}::text is null or d.closer_id=${q.closerId ?? null}) and (${q.productId ?? null}::uuid is null or d.product_id=${q.productId ?? null}::uuid) and p.paid_at>=${start.toISOString()} and p.paid_at<${end.toISOString()}) as "receivedCents",
    (select coalesce(sum(p.amount_cents),0) from payments p join sales d on d.id=p.deal_id where p.paid_at is null) as "outstandingCents"`);
         const conversion = await tx.execute<Record<string, unknown>>(
           sql`${base} select coalesce(round(10000.0*(select count(*) from sales)/nullif((select count(*) from calls where true and outcome='DONE' and outcome_at>=${start.toISOString()} and outcome_at<${end.toISOString()} and canceled_at is null),0)),0) as "conversionBps"`,
@@ -152,11 +157,11 @@ export class LegacyReportsService {
         );
         const bySdr = await tx.execute<Record<string, unknown>>(
           sql`${base}, a as(select sdr_id as id,count(*) as leads,count(*) filter(where tier='P0') as p0,count(*) filter(where tier='P1') as p1,count(*) filter(where tier='P2') as p2,count(*) filter(where tier::text='DESCOBRINDO') as descobrindo from scope where created_at>=${start.toISOString()} and created_at<${end.toISOString()} group by sdr_id),
-        b as(select l.sdr_id as id,count(*) filter(where m.created_at>=${start.toISOString()} and m.created_at<${end.toISOString()}) as meetings,
+        b as(select m.sdr_id as id,count(*) filter(where m.created_at>=${start.toISOString()} and m.created_at<${end.toISOString()}) as meetings,
           count(*) filter(where m.origin='DIRETO' and m.created_at>=${start.toISOString()} and m.created_at<${end.toISOString()}) as direct,count(*) filter(where m.origin='FOLLOW' and m.created_at>=${start.toISOString()} and m.created_at<${end.toISOString()}) as follow,
           count(*) filter(where m.outcome='DONE' and m.outcome_at>=${start.toISOString()} and m.outcome_at<${end.toISOString()}) as done,
           count(*) filter(where m.outcome='NO_SHOW' and m.outcome_at>=${start.toISOString()} and m.outcome_at<${end.toISOString()}) as no_show
-          from calls m join scope l on l.id=m.lead_id where (m.created_at>=${start.toISOString()} and m.created_at<${end.toISOString()}) or (m.outcome_at>=${start.toISOString()} and m.outcome_at<${end.toISOString()}) group by l.sdr_id),
+          from calls m join todos l on l.id=m.lead_id where (m.created_at>=${start.toISOString()} and m.created_at<${end.toISOString()}) or (m.outcome_at>=${start.toISOString()} and m.outcome_at<${end.toISOString()}) group by m.sdr_id),
         c as(select sdr_id as id,count(*) as sales,sum(total_cents) as cents from sales group by sdr_id), actors as(select id from a union select id from b union select id from c)
         select u.id,u.name,coalesce(a.leads,0) as leads,coalesce(a.p0,0) as p0,coalesce(a.p1,0) as p1,coalesce(a.p2,0) as p2,coalesce(a.descobrindo,0) as descobrindo,coalesce(b.direct,0) as direct,coalesce(b.follow,0) as follow,coalesce(b.meetings,0) as meetings,coalesce(b.done,0) as done,coalesce(b.no_show,0) as "noShow",coalesce(c.sales,0) as sales,coalesce(c.cents,0) as "soldCents"
         from actors x join "user" u on u.id=x.id left join a on a.id=x.id left join b on b.id=x.id left join c on c.id=x.id order by coalesce(c.cents,0) desc,u.name`,
@@ -181,13 +186,13 @@ export class LegacyReportsService {
             (select count(*) from calls where (created_at at time zone 'America/Sao_Paulo')::date = x.day and created_at>=${start.toISOString()} and created_at<${end.toISOString()}) as meetings,
             (select coalesce(sum(total_cents),0) from sales where (closed_at at time zone 'America/Sao_Paulo')::date = x.day) as "soldCents",
             (select coalesce(sum(amount_cents),0) from paid where (paid_at at time zone 'America/Sao_Paulo')::date = x.day) as "receivedCents",
-            (select coalesce(sum(${meetingValue}),0) from calls m join scope l on l.id=m.lead_id where m.outcome='DONE' and (m.outcome_at at time zone 'America/Sao_Paulo')::date = x.day and m.outcome_at>=${start.toISOString()} and m.outcome_at<${end.toISOString()}) as "meetingValueCents"
+            (select coalesce(sum(${meetingValue}),0) from calls m join todos l on l.id=m.lead_id where m.outcome='DONE' and (m.outcome_at at time zone 'America/Sao_Paulo')::date = x.day and m.outcome_at>=${start.toISOString()} and m.outcome_at<${end.toISOString()}) as "meetingValueCents"
           from days x order by x.day`,
         );
         // Vendido por dia no período anterior equivalente (mesmo escopo e filtros).
         const previousDaily = await tx.execute<Record<string, unknown>>(
-          sql`with scope as(select l.* from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q)}),
-          prev as(select d.* from deals d where d.lead_id in(select id from scope) and d.reversed_at is null and d.closed_at>=${prevStart.toISOString()} and d.closed_at<${prevEnd.toISOString()}
+          sql`with todos as(select l.* from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q, false)}),
+          prev as(select d.* from deals d where d.lead_id in(select id from todos) and d.reversed_at is null and d.closed_at>=${prevStart.toISOString()} and d.closed_at<${prevEnd.toISOString()}
             and (${q.sdrId ?? null}::text is null or d.sdr_id=${q.sdrId ?? null}) and (${q.closerId ?? null}::text is null or d.closer_id=${q.closerId ?? null}) and (${q.productId ?? null}::uuid is null or d.product_id=${q.productId ?? null}::uuid)),
           days as(select generate_series(0, ${daily.length - 1}) as i)
           select to_char((${prevStart.toISOString()}::timestamptz at time zone 'America/Sao_Paulo')::date + x.i, 'YYYY-MM-DD') as date,

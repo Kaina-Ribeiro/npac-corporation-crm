@@ -175,7 +175,7 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   `feitasPorMarcadas`, `ganhosPorMarcadas`, `conversaoFechada` = ganhos ÷ (ganhos + perdas), `variacao` ("+12", "-15",
   "+6,8 pp"). Testes: `shared/test/painel.test.ts`, `api/test/painel.e2e.test.ts` (o cenário chama `painelDados` com um
   "agora" fixo; a rota usa o relógio de verdade).
-  **Por SDR** (Parte 3, Igor 02/12/2026, "1B, 2A"): uma linha por dono do lead (`leads.sdr_id`) com `atual` e `anterior`
+  **Por SDR** (Parte 3, Igor 02/12/2026, "1B, 2A"): uma linha por SDR da reunião (`meetings.sdr_id`, NPAC-99) com `atual` e `anterior`
   (`SdrMes`: as contagens, Feitas P0/P1/P2 pelo perfil atual, `aPagarCents`, `rendaExtraCents`); entra quem teve reunião
   ou renda extra no mês ou no anterior. **Não há conta paralela de pagamento**: o "A pagar" vem de `valorReunioesPorSdr`
   (`reports.service.ts`: os mesmos `baseCtes`/`calls` e a expressão `valorReunioes` do `metricsSql`, que o Dashboard, os
@@ -667,9 +667,9 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   (`common/sdr-filtro.ts`, 403 "Neste lead você é o closer…") na ação rápida, marcar venda, concluir tarefa com o
   próximo passo, `POST /meetings` e `/meetings/done`; `resolveStageFields` recebe `papel`. Hoje e Pipeline marcam
   `comoCloser` nos itens dos outros SDRs (só para quem faz as duas). Dashboard e Relatórios: a tela do closer + a
-  renda extra dele e `asSdr` (reuniões realizadas e valor só dos leads de que é dono). **Do próprio lead não ganha**
+  renda extra dele e `asSdr` (reuniões realizadas e valor só das reuniões em que é o SDR). **Do próprio lead não ganha**
   (NPAC-98, Igor 02/12/2026, "1B", "1C, 2B"; muda o "2A" de 30/11 e o "A" de 01/12; vale para qualquer dono, sem data de
-  corte): reunião realizada com `meetings.closer_id = leads.sdr_id` conta como feita e vale R$ 0 (`proprioLead` dentro do
+  corte): reunião realizada com `meetings.closer_id = meetings.sdr_id` conta como feita e vale R$ 0 (`proprioLead` dentro do
   `meetingValue` de `reports.service.ts`, a conta única do Dashboard, Relatórios, Excel e Painel); venda em que o SDR é o
   closer não dá renda extra (0103: `sdr_sale_marks.closer_id` = o closer da venda registrada ou, a registrar, o do lead,
   sem ele o da reunião; só os gatilhos gravam; igual a `sdr_id`, `bonus_cents` = 0 e fora do `sdrSaleBonus`). A marcação
@@ -684,6 +684,23 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   novidade abre `/admin?aba=usuarios` (`abaDaUrl` em `lib/admin-tabs.ts`: a aba do link vence a lembrada e vira a
   lembrada). Testes: `shared/test/permissions.test.ts`, `cargos.test.ts`,
   `db/test/sdr-e-closer.test.ts`, `api/test/sdr-e-closer.e2e.test.ts`, `e2e/sdr-e-closer.spec.ts`.
+- **A reunião é do SDR da época** (NPAC-99, Igor 02/12/2026, "2B"; plano `docs/plans/npac-99-reuniao-do-sdr-da-epoca.md`):
+  `meetings.sdr_id` (0107) é gravado **só pelo banco** (o valor enviado é ignorado): na criação, o dono do lead; na troca
+  de dono (transferência no Admin ou num lead só; gatilho `leads_meetings_sdr`), só a futura em aberto vai para o novo; a
+  que já passou, tem resultado ou foi cancelada fica com o antigo, e a antiga sem resultado remarcada para o futuro vai
+  para o dono atual (gatilho `meetings_sdr`). As reuniões de antes da 0107 ficaram com o dono de então. **Quem usa**: todas
+  as contas de reunião por SDR (valor, marcadas, feitas, no-show, remarcadas) do Dashboard, Relatórios, CSV, Excel, Painel
+  e Equipe. "Leads novos" e a conversão por perfil do Excel seguem o dono **atual**; lembretes, agenda, Hoje e avisos
+  também. Nas CTEs de `baseCtes` (`reports.service.ts`): `scope` = leads do dono atual; `todos` = os mesmos filtros sem o
+  SDR, de onde saem `reunioes`/`calls` (filtro por `m.sdr_id`), `sales` e `paid` (por `d.sdr_id`: o filtro de SDR da
+  liderança não perde mais a venda do lead que mudou de dono). Conta nova de reunião por SDR: `m.sdr_id`, nunca
+  `l.sdr_id`. **SDR que perdeu o lead** (S1): as políticas de `leads`, `meetings` e `deals` não mudaram (ele recebe 404);
+  `sdr_reunioes_sem_lead()` e `sdr_vendas_sem_lead()` (SECURITY DEFINER, sem parâmetro, só de quem está logado e atua como
+  SDR, vazias para a liderança) devolvem o que a conta usa, sem nome, contato, origem, etapa nem R$ de venda; no Excel a
+  linha sai "Lead fora do seu acesso". Com filtro de perfil, origem, etapa ou produto, essas reuniões ficam fora da conta
+  dele (são dados do lead). Quem **recebeu** o lead e é SDR e Closer não soma na própria tela o que é do tempo do outro
+  (`daPessoa`). Testes: `db/test/reuniao-do-sdr-da-epoca.test.ts`, `api/test/reuniao-do-sdr-da-epoca.e2e.test.ts` (o mês
+  fechado inteiro, por cargo, antes e depois da troca).
 - **Filtro de SDR fixo no próprio SDR** (NPAC-66, Igor 23/11/2026): para o papel SDR, a API troca qualquer
   `sdrId` pelo id dele (`sdrDoFiltro` em `api/common/sdr-filtro.ts`, em `reports.service.ts` `search`/`csv` e
   `leads.service.ts` `list`/`csv`; o Pipeline passa pelo `list`): pedir outro SDR devolve os dados dele, sem

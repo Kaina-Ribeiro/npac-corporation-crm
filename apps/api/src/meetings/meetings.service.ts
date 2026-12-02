@@ -169,6 +169,8 @@ export class MeetingsService {
         : [];
       return rows.map((m) => ({
         ...m,
+        // Das contas (NPAC-99): a ficha mostra o dono atual do lead.
+        sdrId: undefined,
         scheduledSetAt: reschedules.find((r) => r.meetingId === m.id)?.at ?? m.createdAt,
         confirmations: confirmed
           .filter(

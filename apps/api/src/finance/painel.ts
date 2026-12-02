@@ -81,7 +81,7 @@ export async function painelDados(tx: Tx, mes: string, agora: Date): Promise<Pai
   const ate = inicio(somarMes(mes, 1));
   const linhas = await tx.execute<Linha>(sql`
     with janela as(
-      select m.id,m.lead_id,m.closer_id,l.sdr_id,m.scheduled_at,m.outcome,l.source::text as origem,l.tier::text as perfil,s.key as etapa
+      select m.id,m.lead_id,m.closer_id,m.sdr_id,m.scheduled_at,m.outcome,l.source::text as origem,l.tier::text as perfil,s.key as etapa
       from meetings m join leads l on l.id=m.lead_id join pipeline_stages s on s.id=l.stage_id
       where m.canceled_at is null and l.deleted_at is null
         and m.scheduled_at>=${de}::timestamptz and m.scheduled_at<${ate}::timestamptz),
@@ -187,7 +187,7 @@ export async function gravarMeta(
 }
 
 /**
- * Por SDR (Parte 3): as contagens pelo dono do lead e, do que ele recebe, as contas que o Dashboard e o
+ * Por SDR (Parte 3): as contagens pelo SDR da reunião, o da época (NPAC-99), e, do que ele recebe, as contas que o Dashboard e o
  * Excel do SDR já fazem (`valorReunioesPorSdr`, `sdrSaleBonus`), para o painel seguir sozinho quando elas
  * mudarem. Entra quem teve reunião ou renda extra no mês ou no anterior.
  */
