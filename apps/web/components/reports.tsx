@@ -208,12 +208,18 @@ export function Reports({
   initialFilters = {},
   months = [],
   photos,
+  comoSdr = false,
+  soSdr = false,
 }: {
   initial: ReportDTO;
   catalog: LeadCatalog;
   products: ProductDTO[];
   head: boolean;
   role: Role;
+  /** Quem atua como SDR (também o SDR e Closer, NPAC-90): baixa o próprio relatório em Excel (NPAC-95). */
+  comoSdr?: boolean;
+  /** Só SDR (sem "Atua como Closer"): o Excel substitui o CSV do período. */
+  soSdr?: boolean;
   dashboard?: boolean;
   /** Primeiro nome para a saudação do dashboard. */
   name?: string;
@@ -284,6 +290,25 @@ export function Reports({
     setError('');
     try {
       await downloadCsv('/api/reports/export', selected(), 'npac-relatorio-periodo.csv');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  // Relatório do SDR em Excel (NPAC-95): a liderança baixa o do SDR escolhido ou o da equipe; o SDR, o dele.
+  const relatorioSdr = head
+    ? filters.sdrId
+      ? 'Exportar relatório do SDR (Excel)'
+      : 'Exportar relatório da equipe (Excel)'
+    : comoSdr
+      ? 'Exportar meu relatório (Excel)'
+      : null;
+  async function exportSdr() {
+    setBusy(true);
+    setError('');
+    try {
+      await downloadCsv('/api/reports/sdr-xlsx', selected(), 'relatorio-sdr.xlsx');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -862,14 +887,27 @@ export function Reports({
                 Limpar filtros
               </button>
             )}
-            <button
-              type="button"
-              className={quietButton}
-              disabled={busy}
-              onClick={() => void exportPeriod()}
-            >
-              Exportar relatório do período
-            </button>
+            {relatorioSdr && (
+              <button
+                type="button"
+                className={quietButton}
+                disabled={busy}
+                onClick={() => void exportSdr()}
+              >
+                {relatorioSdr}
+              </button>
+            )}
+            {/* O só SDR tem tudo isso (e mais) no relatório em Excel; liderança e closer seguem com o CSV. */}
+            {!soSdr && (
+              <button
+                type="button"
+                className={quietButton}
+                disabled={busy}
+                onClick={() => void exportPeriod()}
+              >
+                Exportar relatório do período
+              </button>
+            )}
             <button
               type="button"
               className={quietButton}

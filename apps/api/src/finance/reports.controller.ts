@@ -8,6 +8,7 @@ import { CurrentUser, type SessionUser } from '../auth/current-user.decorator.js
 import { csvHeaders } from '../common/csv.js';
 import { validate } from '../common/validate.js';
 import { ReportsService } from './reports.service.js';
+import { SdrReportService, XLSX } from './sdr-report.service.js';
 const query = z
   .object({
     period: z.enum(['TODAY', 'MONTH', 'RANGE']).default('MONTH'),
@@ -32,7 +33,10 @@ const csvQuery = query.extend({
 @Controller('reports')
 @Can('report:view')
 export class ReportsController {
-  constructor(private readonly reports: ReportsService) {}
+  constructor(
+    private readonly reports: ReportsService,
+    private readonly sdrReport: SdrReportService,
+  ) {}
   @Get('activity') @Can('audit:view') activity(@CurrentUser() u: SessionUser) {
     return this.reports.activity(u);
   }
@@ -61,6 +65,20 @@ export class ReportsController {
     const body = await this.reports.exportReport(u, validate(query, b));
     csvHeaders(reply, 'npac-relatorio-periodo.csv');
     return body;
+  }
+  /** Relatório do SDR em Excel (NPAC-95): o SDR escolhido, a equipe toda (liderança) ou o próprio (SDR). */
+  @Post('sdr-xlsx')
+  @HttpCode(200)
+  @Can('export:whatsapp')
+  async sdrXlsx(
+    @CurrentUser() u: SessionUser,
+    @Body() b: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const { buffer, filename } = await this.sdrReport.xlsx(u, validate(query, b));
+    reply.header('Content-Type', XLSX);
+    reply.header('Content-Disposition', `attachment; filename="${filename}"`);
+    return buffer;
   }
   @Post('csv')
   @HttpCode(200)

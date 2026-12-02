@@ -433,6 +433,16 @@ grave em tabela vigiada ao recarregar (laço de avisos); se precisar, só quando
 `reports.e2e.test.ts`; mexeu na busca, esse teste diz se algum número mudou (mudança de número pedida: altere a
 cópia no mesmo PR). `GET /team` usa `peopleOfMonth(tx)` (só por
 SDR e por closer). Índices só com plano que os use (`explain` no `npac_e2e_perf`): 0063.
+**Relatório do SDR em Excel** (NPAC-95, Igor 01/12/2026, "1A, 2A, 3A, 4A, 5B"; plano `docs/plans/npac-95-relatorio-sdr.md`):
+`POST /reports/sdr-xlsx` (mesmo corpo da busca; usa só período e SDR) em `api/finance/sdr-report.service.ts`. Liderança:
+o SDR escolhido ou, sem SDR, a equipe toda (aba "Equipe" + uma aba por SDR + "Conferência dos ganhos" com a coluna SDR);
+quem atua como SDR (também o SDR e Closer): sempre o dele; só Closer 403. Os números saem das **mesmas consultas da
+tela** (`baseCtes`, `metricsSql`, `people`, `sdrSales`, `sdrSaleBonus`, exportadas de `reports.service.ts`) em
+`api/finance/sdr-report.ts`; venda do SDR = a que ele marcou ou a registrada sem marcação (3A); bloco financeiro e
+faturamento por closer só para a liderança; desconto = `catalog_price_cents − total_cents`; conversão por perfil = turma
+dos leads recebidos no período até hoje. Excel (cores, R$, %, A4) em `api/finance/sdr-report-xlsx.ts` (`exceljs`). Na
+tela, "Exportar relatório do SDR/da equipe/meu relatório (Excel)" (`components/reports.tsx`); o só SDR não tem mais o CSV
+do período. Testes `api/test/relatorio-sdr.e2e.test.ts` (confere com `/reports/search` e a soma da conferência).
 
 Next 16 tem APIs incompatíveis: em dúvida, `web/node_modules/next/dist/docs/`. Valor exportado de
 módulo `'use client'` não é legível em server component: constantes compartilhadas ficam em arquivo

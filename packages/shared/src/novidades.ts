@@ -76,6 +76,18 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-95-relatorio-sdr',
+    data: '2026-12-01',
+    para: ['sdr'],
+    tipo: 'novo',
+    icone: 'chart',
+    titulo: 'Relatório do SDR em Excel',
+    texto:
+      'Em Relatórios, “Exportar meu relatório (Excel)” baixa o mês em blocos: resumo, leads por perfil, reuniões, vendas por produto, conversão e o que você tem a receber. A aba “Conferência dos ganhos” mostra cada reunião e cada venda que entrou no valor. A liderança baixa o de um SDR ou o da equipe toda.',
+    onde: 'Relatórios → “Exportar relatório”',
+    href: '/relatorios',
+  },
+  {
     id: 'npac-92-lembrete-abre-lead',
     data: '2026-12-01',
     para: ['comercial'],
