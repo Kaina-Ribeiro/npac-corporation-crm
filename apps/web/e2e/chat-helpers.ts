@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /** Chat (redesign A1): "Nova conversa" é o ícone de escrever, que abre a folha com as pessoas. */
 export async function novaConversa(page: Page, nome: string) {
@@ -20,5 +20,44 @@ export async function buscarLead(page: Page, termo: string) {
 }
 
 /** Texto dentro da conversa aberta (a lista também mostra a prévia da última mensagem). */
-export const naConversa = (page: Page, texto: string, opcoes?: { exact?: boolean }) =>
+export const naConversa = (page: Page, texto: string | RegExp, opcoes?: { exact?: boolean }) =>
   page.getByRole('region', { name: /^Conversa / }).getByText(texto, opcoes);
+
+/** A mensagem inteira (a bolha) com aquele texto na conversa aberta (NPAC-102). */
+export const bolha = (page: Page, texto: string) =>
+  page
+    .getByRole('region', { name: /^Conversa / })
+    .getByRole('listitem')
+    .filter({ hasText: texto });
+
+export const menuDaMensagem = (page: Page) =>
+  page.getByRole('menu', { name: 'Opções da mensagem' });
+
+/** Passa o mouse na mensagem e abre o menu pelo "…". */
+export async function abrirMenu(page: Page, texto: string) {
+  const alvo = bolha(page, texto);
+  await alvo.hover();
+  await alvo.getByRole('button', { name: 'Opções da mensagem' }).click();
+  await menuDaMensagem(page).waitFor();
+}
+
+/** Segura o dedo na mensagem até o menu abrir, e solta. */
+export async function segurar(alvo: Locator) {
+  const dedo = (tipo: string) =>
+    alvo.evaluate((el, tipo) => {
+      const r = el.getBoundingClientRect();
+      el.dispatchEvent(
+        new PointerEvent(tipo, {
+          pointerType: 'touch',
+          isPrimary: true,
+          bubbles: true,
+          cancelable: true,
+          clientX: r.left + 20,
+          clientY: r.top + 12,
+        }),
+      );
+    }, tipo);
+  await dedo('pointerdown');
+  await menuDaMensagem(alvo.page()).waitFor();
+  await dedo('pointerup');
+}
