@@ -236,13 +236,21 @@ export function Chat({
     }
     ancora.current = { noFim: el.scrollHeight - el.scrollTop - el.clientHeight < 2, vistas };
   }, []);
-  /** Mensagem em edição acima da cápsula, mesmo com o teclado aberto. */
-  const mostrarEditando = useCallback(() => {
+  /**
+   * A área da conversa mudou de altura (teclado, cápsula): quem estava no fim continua no fim. A
+   * mensagem em edição fica sempre à vista, entre o topo e a cápsula.
+   */
+  const acertarRolagem = useCallback(() => {
     const [el, form] = [rola.current, escreve.current];
-    const li = el?.querySelector('[data-editando]');
-    if (!el || !form || !li) return;
-    const sobra = li.getBoundingClientRect().bottom + 28 - form.getBoundingClientRect().top;
-    if (sobra > 0) el.scrollTop += sobra;
+    if (!el || !form) return;
+    if (colado.current) el.scrollTop = el.scrollHeight;
+    const li = el.querySelector('[data-editando]')?.getBoundingClientRect();
+    if (!li) return;
+    const cima = el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).paddingTop);
+    const baixo = form.getBoundingClientRect().top - 28;
+    // Mais alta que o espaço: aparece o começo dela.
+    if (li.bottom > baixo) el.scrollTop += Math.min(li.bottom - baixo, li.top - cima);
+    else if (li.top < cima) el.scrollTop -= cima - li.top;
   }, []);
 
   /** Abre a conversa; no celular, ganha um passo no histórico para o "voltar" do aparelho. */
@@ -361,12 +369,11 @@ export function Chat({
     if (!form || !pane) return;
     const obs = new ResizeObserver(() => {
       pane.style.setProperty('--ch-escreve', `${form.offsetHeight}px`);
-      if (colado.current && rola.current) rola.current.scrollTop = rola.current.scrollHeight;
-      else mostrarEditando();
+      acertarRolagem();
     });
     obs.observe(form);
     return () => obs.disconnect();
-  }, [naTela, mostrarEditando]);
+  }, [naTela, acertarRolagem]);
 
   // Celular com o teclado aberto: a conversa ocupa só a área visível (iPhone não encolhe a tela).
   useEffect(() => {
@@ -377,8 +384,7 @@ export function Chat({
       pane.style.top = `${vv.offsetTop}px`;
       pane.style.height = `${vv.height}px`;
       pane.style.bottom = 'auto';
-      if (colado.current && rola.current) rola.current.scrollTop = rola.current.scrollHeight;
-      else mostrarEditando();
+      acertarRolagem();
     };
     ajustar();
     vv.addEventListener('resize', ajustar);
@@ -390,7 +396,7 @@ export function Chat({
       pane.style.removeProperty('height');
       pane.style.removeProperty('bottom');
     };
-  }, [largo, open, mostrarEditando]);
+  }, [largo, open, acertarRolagem]);
 
   useCrmRefresh(async () => {
     const list = await loadChannels();
@@ -439,7 +445,7 @@ export function Chat({
       porNoCampo(m.body, m.lead, true);
     });
     campo.current?.focus({ preventScroll: true });
-    mostrarEditando();
+    acertarRolagem();
   }
   /** Sai da edição (salva, cancelada ou trocando de conversa) e devolve o rascunho ao campo. */
   function sairDaEdicao(focar = true) {

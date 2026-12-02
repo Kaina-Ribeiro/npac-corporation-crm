@@ -98,6 +98,26 @@ sourceOther? }`; refaz a leitura na transação com os locks do cadastro, pula q
 variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`. e2e `chat-redesign.spec.ts`,
   `chat-celular.spec.ts`, ajudantes `e2e/chat-helpers.ts` (`novaConversa`, `buscarLead`, `naConversa`); capturas
   `CAPTURAS=<pasta> … e2e/capturas-chat.spec.ts` (mesmas telas do protótipo)
+- **Editar e apagar no Chat** (NPAC-102, Parte 1, 0109; Igor 02/12/2026: "editar msg, ter um tempo pra apagar, anexar
+  print, vídeo, etc, parecido com telegram"; Gabriel "1A, 2A, 3B"; plano `docs/plans/npac-102-chat.md`, desenho
+  `docs/prototipos/npac-102/`; Partes 2 (foto, PDF e **vídeo só por link do Google Drive**, não sobe) e 3 (responder e
+  reagir) em sessões próprias). Quem escreveu edita e apaga até **48 h** do envio (`CHAT_PRAZO_MS` em `sh/chat.ts`,
+  `@npac/shared/chat` = `chat_prazo()` no banco; mudou um, mude o outro); editar não renova o prazo. A apagada **some sem
+  deixar nada**: texto e menção saem do banco, fica a linha vazia com `deleted_at`. Head e Diretoria apagam qualquer mensagem
+  do **Geral**, sem prazo; nas privadas, nunca. O `npac_app` segue só com SELECT e INSERT: escrita por `chat_editar(id,
+texto, lead)` e `chat_apagar(id)` (SECURITY DEFINER; invisível, de outro ou já apagada = não acha, 404; fora do prazo
+  `CHAT_PRAZO`, 409). **`rev`** = número da mudança por conversa (`chat_channels.rev`, gravado em `chat_messages.rev`): sobe a
+  cada edição ou exclusão, nunca com mensagem nova. `GET /chat/channels` traz o `rev`; a tela só rebusca quando ele difere do
+  dela (edição em outra conversa não busca nada) e manda `?rev=`, que devolve `changed`, `removed` e `reset` (mais de 200
+  mudanças). `PATCH`/`DELETE /chat/messages/:id` → 200 `{ rev }`. Editar e apagar não geram push, Telegram nem não lida;
+  apagada sai da prévia, das não lidas e do `chatUnread`. Auditoria `chat.message.edited`/`deleted` só com `{ kind, own }`.
+  Tela: `components/chat-bolha.tsx` (gesto de segurar 450 ms, "…" e botão direito), `chat-menu.tsx` (`popover` na camada de
+  cima, posição calculada pela bolha; véu liso no toque), `chat-apagar.tsx` (foco no "Cancelar"), regras puras
+  `lib/chat-mensagem.ts`. A edição acontece na cápsula (faixa "Editando mensagem", Enter salva, Esc devolve o rascunho, seta
+  para cima com o campo vazio edita a última). Rolagem: `marcarPonto()` antes de trocar as mensagens guarda o ponto de
+  leitura (`overflow-anchor: none`), e `acertarRolagem()` mantém a mensagem em edição à vista com o teclado aberto. Testes:
+  `db/test/chat-mensagens.test.ts`, `api/test/chat-editar-apagar.e2e.test.ts`, `e2e/chat-mensagem.spec.ts` (puro),
+  `e2e/chat-editar-apagar.spec.ts`, `e2e/mobile-layout-chat.spec.ts` (`segurar`, `abrirMenu`, `bolha` em `chat-helpers.ts`)
 - **Telas:** leads `components/leads-browser.tsx`, `lead-filters.tsx` · ficha/venda `lead-detail.tsx`,
   `sale-flow.tsx`, `finance-panel.tsx` · `pipeline.tsx`, `today.tsx`, `reports.tsx`, `dashboard-*.tsx`
   (cards reordenáveis: `dashboard-board.tsx`, `lib/dashboard-layout.ts`, `lib/board-motion.ts`) ·
@@ -879,7 +899,8 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
 - Timeline append-only: tipo, IDs e nomes de campos, **nunca valores**. Auditoria sem e-mail nem nome.
 - API com `Cache-Control: no-store` (o gancho de `app.setup.ts` só não sobrescreve rota que define o próprio: hoje só
   a foto do perfil, com a versão na URL). SSE só manda `{ type }`.
-- Chat: DM privada por RLS mesmo para liderança; mensagens append-only.
+- Chat: DM privada por RLS mesmo para liderança; a mensagem só muda por `chat_editar` e `chat_apagar` (NPAC-102), sem
+  guardar o texto antigo.
 - LGPD: eliminação só via `lgpd_anonymize_lead`; nada de outro caminho que apague fato financeiro.
 - CSV com contato: liderança e, na planilha de Leads, o SDR com os leads dele (NPAC-80); auditado, fórmulas neutralizadas.
 
@@ -1241,7 +1262,7 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   de 768 px a lista e a conversa são telas separadas, e a conversa só busca as mensagens e só grava o "lido até" quando
   está na tela (`naTela`), e só grava havendo não lidas. Tocar na conversa já selecionada não a esvazia. O aviso ao
   vivo (qualquer escrita do CRM) confere a lista (`GET /chat/channels`) e só rebusca as mensagens se a conversa aberta
-  tem não lidas ou outra mensagem mais nova (`lastMessageAt` × `vistoAte`). e2e `e2e/chat-celular.spec.ts`; capturas
+  tem não lidas, outra mensagem mais nova (`lastMessageAt` × `vistoAte`) ou outro `rev` (edição ou exclusão, NPAC-102). e2e `e2e/chat-celular.spec.ts`; capturas
   em `docs/capturas/npac-72/`. Redesign do Chat: pedido à parte.
 - Lembretes do dono do lead (`leads.sdr_id`): `H1` (60 min) e `M15` (15 min) com
   "Confirmação enviada" (`POST /meetings/:id/confirm`, `meeting_confirmations` por horário, timeline

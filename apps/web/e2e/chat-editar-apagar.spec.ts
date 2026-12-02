@@ -136,6 +136,7 @@ test('seta para cima edita a última; a menção também se troca e se tira', as
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(bolha(page, 'a última').getByRole('link', { name: nome })).toBeVisible();
   await expect(bolha(page, 'a última')).toContainText('editada');
+  await expect(page.getByText('Editando mensagem')).toHaveCount(0);
 
   await campo(page).press('ArrowUp');
   await page.getByRole('button', { name: 'Remover menção' }).click();

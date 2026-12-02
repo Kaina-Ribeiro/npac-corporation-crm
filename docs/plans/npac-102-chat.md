@@ -8,14 +8,14 @@ vídeo, etc, parecido com telegram". Detalhe em `docs/pedidos/caixa.md` (NPAC-10
 | Parte | O quê | Status |
 |---|---|---|
 | Desenho | Telas em 375, 768, 1024 e 1440, claro e escuro (`docs/prototipos/npac-102/`) | ✅ aprovado pelo Gabriel em 02/12/2026 |
-| 1 | Editar e apagar a própria mensagem | 🚧 em andamento desde 02/12/2026 |
+| 1 | Editar e apagar a própria mensagem | ✅ pronta em 02/12/2026 (PR contra a `release/v0.34`) |
 | 2 | Foto, PDF, print colado e link de vídeo do Drive | ⏳ não começou (sessão própria, depois da 1) |
 | 3 | Responder uma mensagem e reagir | ⏳ não começou (sessão própria, depois da 2) |
 
 **Objetivo:** quem usa o Chat conserta uma mensagem errada, manda um print com Ctrl+V e responde a uma mensagem certa, sem
 sair do CRM e sem deixar o Chat pesado no iPhone (NPAC-72).
 
-**Como trabalhar:** uma sessão nova por parte, um PR por parte contra a `release/v0.33` (o merge é da sessão dos PRs)
+**Como trabalhar:** uma sessão nova por parte, um PR por parte contra a release aberta (a 1 foi contra a `release/v0.34`; o merge é da sessão dos PRs)
 (`feat/NPAC-102-chat-telegram`, `feat/NPAC-102-chat-anexos`, `feat/NPAC-102-chat-respostas`). Cada parte sobe sozinha e
 fica útil sozinha. Teste que falha antes do código.
 
@@ -75,8 +75,8 @@ novo; vira a base do CSS de cada parte), `fotografar.mjs`, `pranchas.mjs` e `LEI
 
 ### Banco (migration com o próximo número livre e `when` maior que o da última da release)
 
-As `0105`, `0106` e `0107` já têm dono (02/12/2026). A migration do Chat é criada por último, e o número é pedido à sessão
-que cuida dos PRs e releases **antes** de abrir o PR. Conferir `_journal.json` na hora.
+Ficou `0109_chat_editar_apagar`. O número de uma migration nova é pedido à sessão que cuida dos PRs e releases **antes** de
+abrir o PR. Conferir `_journal.json` na hora.
 
 - `chat_messages`: `edited_at timestamptz`, `deleted_at timestamptz`, `rev bigint not null default 0`.
 - `chat_channels`: `rev bigint not null default 0`: sobe 1 a cada edição ou exclusão na conversa. Mensagem nova não mexe.
@@ -99,7 +99,7 @@ que cuida dos PRs e releases **antes** de abrir o PR. Conferir `_journal.json` n
 | Rota | Corpo | Respostas |
 |---|---|---|
 | `PATCH /chat/messages/:id` | `{ body, leadId: uuid ou null }` | 200 `{ rev }` · 400 lead indisponível · 404 invisível, de outro ou apagada · 409 `CHAT_PRAZO` "Passou de 48 horas: não dá mais para editar." |
-| `DELETE /chat/messages/:id` | — | 204 · 404 · 409 `CHAT_PRAZO` "Passou de 48 horas: não dá mais para apagar." |
+| `DELETE /chat/messages/:id` | — | 200 `{ rev }` · 404 · 409 `CHAT_PRAZO` "Passou de 48 horas: não dá mais para apagar." |
 
 - `GET /chat/channels`: cada conversa ganha `rev`; não lidas e prévia ignoram as apagadas (conversa em que tudo foi apagado
   fica sem prévia). O mesmo filtro no `chatUnread` de `GET /notifications` (`notifications.ts`), senão o selo não zera.
@@ -135,6 +135,17 @@ que cuida dos PRs e releases **antes** de abrir o PR. Conferir `_journal.json` n
 - `mobile-layout` do Chat em 375, 390, 768 e 1024; capturas reais nas 4 larguras, claro e escuro, lado a lado com as
   pranchas (`capturas-chat.spec.ts`); contraste 4,5:1; JS de `/leads` < 150 KB.
 - Os testes atuais do Chat (`collab`, `chat-celular`, `chat-redesign`) seguem passando.
+
+### O que mudou em relação a este plano
+
+- O `DELETE` responde 200 `{ rev }` (era 204): com o número, quem apagou não precisa buscar a conversa de novo.
+- Menu e confirmação são importados direto (era `next/dynamic`): só entram no pacote da rota do Chat e abrem na hora.
+- Editar aparece na hora na bolha. Apagar espera a resposta com a janela aberta, e a frase do erro sai nela: voltar com uma
+  mensagem que sumiu seria pior que esperar meio segundo.
+- A auditoria guarda o tipo da conversa e se a mensagem era de quem mexeu (`{ kind, own }`), para o caso 3B ficar claro.
+- A política de INSERT do Chat foi refeita: mensagem nova nasce sem edição, sem exclusão e sem `rev`.
+- A mensagem em edição fica sempre à vista, também quando o teclado do celular abre (`acertarRolagem` em `chat.tsx`).
+- Pergunta de apagar mensagem de outra pessoa (3B) mostra o nome de quem escreveu.
 
 ### Junto no PR
 

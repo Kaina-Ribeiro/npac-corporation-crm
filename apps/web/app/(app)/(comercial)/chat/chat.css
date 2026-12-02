@@ -724,8 +724,6 @@
   border: 0;
   border-radius: 20px;
   background: var(--chat-menu);
-  -webkit-backdrop-filter: blur(18px) saturate(1.8);
-  backdrop-filter: blur(18px) saturate(1.8);
   box-shadow:
     var(--chat-vidro-sombra),
     0 24px 60px -20px rgba(0, 0, 0, 0.38);
@@ -738,13 +736,6 @@
   from {
     opacity: 0;
     scale: 0.94;
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .ch-acoes {
-    background: var(--chat-vidro-solido);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 .ch-acoes button {
@@ -772,7 +763,7 @@
   color: var(--ink2);
 }
 .ch-acoes :is(.perigo, .perigo svg) {
-  color: var(--danger);
+  color: var(--chat-perigo);
 }
 /* Apagar fica separado: a linha e o respiro moram no próprio botão. */
 .ch-acoes .perigo {
@@ -876,12 +867,12 @@
   overflow: hidden;
   font-size: 14px;
   line-height: 18px;
-  color: var(--ink2);
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ch-faixa .ch-tx .ch-erro {
-  color: var(--danger);
+  color: var(--chat-perigo);
   white-space: normal;
 }
 .ch-faixa button {

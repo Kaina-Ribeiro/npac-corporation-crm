@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /** Chat (redesign A1): "Nova conversa" é o ícone de escrever, que abre a folha com as pessoas. */
 export async function novaConversa(page: Page, nome: string) {
@@ -39,4 +39,25 @@ export async function abrirMenu(page: Page, texto: string) {
   await alvo.hover();
   await alvo.getByRole('button', { name: 'Opções da mensagem' }).click();
   await menuDaMensagem(page).waitFor();
+}
+
+/** Segura o dedo na mensagem até o menu abrir, e solta. */
+export async function segurar(alvo: Locator) {
+  const dedo = (tipo: string) =>
+    alvo.evaluate((el, tipo) => {
+      const r = el.getBoundingClientRect();
+      el.dispatchEvent(
+        new PointerEvent(tipo, {
+          pointerType: 'touch',
+          isPrimary: true,
+          bubbles: true,
+          cancelable: true,
+          clientX: r.left + 20,
+          clientY: r.top + 12,
+        }),
+      );
+    }, tipo);
+  await dedo('pointerdown');
+  await menuDaMensagem(alvo.page()).waitFor();
+  await dedo('pointerup');
 }
