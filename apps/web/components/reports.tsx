@@ -143,12 +143,15 @@ const SP = 'America/Sao_Paulo';
  */
 function SaleBonusHero({
   bonus,
+  vendas,
   daily,
   team,
   monthly,
   ateHoje,
 }: {
   bonus: NonNullable<ReportDTO['saleBonus']>;
+  /** Vendas do período, também as que não pagam: boleto (NPAC-96) e o próprio lead (NPAC-98). */
+  vendas: number;
   daily: ReportDTO['daily'];
   team: boolean;
   monthly: boolean;
@@ -173,6 +176,8 @@ function SaleBonusHero({
             {parts.join(' · ')} · {bonus.count}{' '}
             {bonus.count === 1 ? 'venda feita' : 'vendas feitas'}
           </>
+        ) : vendas ? (
+          'Nenhuma venda com valor a receber no período'
         ) : (
           'Nenhuma venda feita no período'
         )
@@ -425,6 +430,7 @@ export function Reports({
     ? data.daily.map((d) => ({ ...d, meetingValueCents: ganhoDia.get(d.date) ?? 0 }))
     : data.daily;
   const realizadas = asSdr ? asSdr.done : (m.done ?? 0);
+  const valorReunioes = (asSdr ?? m).meetingValueCents;
   const bonus = data.saleBonus ?? { cents: 0, count: 0, byProduct: [], daily: [] };
   /** Mês fechado (NPAC-88): os balões mostram o mês inteiro, sem o "Hoje" no fim da linha. */
   const fechado = mesFechado(periodo);
@@ -537,6 +543,7 @@ export function Reports({
                   P0 R$ 9 · P1 R$ 7 · P2 R$ 5 · Descobrindo renda R$ 0 por reunião realizada ·{' '}
                   {realizadas} {realizadas === 1 ? 'realizada' : 'realizadas'}
                   {asSdr && ' nos seus leads'}
+                  {realizadas > 0 && !valorReunioes && ', sem valor a receber'}
                 </>
               }
             />
@@ -549,6 +556,7 @@ export function Reports({
           node: (
             <SaleBonusHero
               bonus={bonus}
+              vendas={m.sales ?? 0}
               daily={data.daily}
               team={head && !sdrId}
               monthly={mensal}
