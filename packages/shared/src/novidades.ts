@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-99-reuniao-do-sdr-da-epoca',
+    data: '2026-12-02',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'calendar',
+    titulo: 'A reunião fica com o SDR que cuidava do lead',
+    texto:
+      'Quando um lead passa para outro SDR, as reuniões que já aconteceram e o valor delas continuam com quem cuidava do lead na época. Os meses fechados não mudam mais de pessoa. A reunião que ainda vai acontecer vai junto com o lead, para o novo SDR. Quem passou o lead continua vendo o próprio valor, sem o nome do lead. Trocas feitas antes desta atualização ficam como estão.',
+    onde: 'Dashboard, Relatórios, Painel comercial e planilhas exportadas',
+  },
+  {
     id: 'npac-98-no-show-dia-da-reuniao',
     data: '2026-12-02',
     para: ['comercial'],

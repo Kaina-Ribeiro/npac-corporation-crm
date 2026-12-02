@@ -299,7 +299,7 @@ function Par({ atual, anterior }: { atual: number | string; anterior: number | s
 }
 
 /**
- * Por SDR (Parte 3): pelo dono do lead, com o que ele recebe. O "A pagar" e a renda extra são as contas
+ * Por SDR (Parte 3): pelo SDR da reunião (NPAC-99), com o que ele recebe. O "A pagar" e a renda extra são as contas
  * do Dashboard e do Excel do SDR; aqui só se divide e soma.
  */
 function Sdrs({

@@ -736,6 +736,13 @@
       "when": 1796230517674,
       "tag": "0104_closer_da_marcacao",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796241410259,
+      "tag": "0105_reuniao_do_sdr_da_epoca",
+      "breakpoints": true
     }
   ]
 }
