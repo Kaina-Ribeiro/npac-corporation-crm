@@ -4,7 +4,7 @@ Pedido encaminhado pelo Gabriel em 01/12/2026: a planilha "CONTROLE COMERCIAL" (
 Ronaldo (Head). "É exatamente o que usamos e precisamos hoje." Respostas e detalhe em `docs/pedidos/caixa.md` (NPAC-97).
 
 **Status:** as 5 partes ✅ prontas em 02/12/2026: 1 (contas e dados), 2 (tela, opção D), 3 (Por SDR), 4 (Meta e ritmo) e
-5 (% no show das marcadas). A 4 está na branch `feat/NPAC-97-meta-e-ritmo`, sem PR: entra na release depois da v0.33.
+5 (% no show das marcadas). A 4 entra pela `feat/NPAC-97-meta-e-ritmo` na v0.33.
 
 **Objetivo:** a liderança abre Relatórios → "Painel comercial", escolhe o mês e vê os 7 blocos do Painel da planilha e
 os 4 do Resumo Geral, com as contas e os rótulos de lá, calculados das reuniões do CRM, sem ninguém digitar de novo.
@@ -84,7 +84,7 @@ Divisor zero mostra `-` (como a planilha), nunca `0%`. Conferido contra novembro
 | 1 | Contas e dados: blocos 1, 2, 4, 5 e 6 (shared + API) | nada | ✅ 02/12 |
 | 2 | Tela "Painel comercial" (liderança) com esses blocos | Parte 1 | ✅ 02/12 |
 | 3 | Por SDR com A pagar, custo por venda e participação (bloco 3) | Parte 1 + perguntas 1 e 2 (Igor, 02/12: "1B, 2A") | ✅ 02/12 |
-| 4 | Meta e ritmo (bloco 7) | Parte 2 + fórmulas da planilha (lidas em 02/12) | ✅ 02/12 (branch, sem PR) |
+| 4 | Meta e ritmo (bloco 7) | Parte 2 + fórmulas da planilha (lidas em 02/12) | ✅ 02/12 |
 | 5 | % No Show = no show ÷ marcadas no Dashboard, Relatórios e exportações | nada (Gabriel, 02/12: "Sim, em tudo") | ✅ 02/12 |
 
 ### Parte 1 — Contas e dados
@@ -251,8 +251,7 @@ atual 1,4, projeção 41, "Atrasado".
       o teste-guarda do `rls-por-consulta` varre as políticas novas.
 - [x] API, tela, e2e (Head digita 70 → recarrega → continua 70; 409 com duas pessoas; SDR e closer não veem), novidade
       `npac-97-meta-e-ritmo`, `CLAUDE.md`.
-- [ ] PR na release depois da v0.33 (a sessão do NPAC-99 também cria uma 0105: quem entrar por último renumera e refaz o
-      `when`) e conferência no ITODEV.
+- [ ] Conferência no ITODEV, depois do merge na `release/v0.33`.
 
 **Como ficou:**
 - O bloco fica no lugar reservado do desenho aprovado (ao lado de Conversão por perfil): o arco dourado com a "% da meta",
