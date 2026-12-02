@@ -7,6 +7,7 @@ import { Can } from '../auth/can.decorator.js';
 import { CurrentUser, type SessionUser } from '../auth/current-user.decorator.js';
 import { csvHeaders } from '../common/csv.js';
 import { validate } from '../common/validate.js';
+import { PainelService } from './painel.service.js';
 import { ReportsService } from './reports.service.js';
 import { SdrReportService, XLSX } from './sdr-report.service.js';
 const query = z
@@ -30,12 +31,15 @@ const query = z
 const csvQuery = query.extend({
   period: z.enum(['TODAY', 'MONTH', 'RANGE', 'ALL']).default('MONTH'),
 });
+/** Painel comercial (NPAC-97): só o mês; sem ele, o atual. */
+const painelQuery = z.object({ month: z.string().regex(MES_RE).optional() }).strict();
 @Controller('reports')
 @Can('report:view')
 export class ReportsController {
   constructor(
     private readonly reports: ReportsService,
     private readonly sdrReport: SdrReportService,
+    private readonly painelService: PainelService,
   ) {}
   @Get('activity') @Can('audit:view') activity(@CurrentUser() u: SessionUser) {
     return this.reports.activity(u);
@@ -43,6 +47,13 @@ export class ReportsController {
   /** Primeiro mês com dado que a pessoa enxerga: a lista de meses do Dashboard (NPAC-88, 1A). */
   @Get('months') months(@CurrentUser() u: SessionUser) {
     return this.reports.firstMonth(u);
+  }
+  /** Painel comercial (NPAC-97): contas da planilha do gestor, só para a liderança. */
+  @Post('painel') @HttpCode(200) @Can('report:all') painel(
+    @CurrentUser() u: SessionUser,
+    @Body() b: unknown,
+  ) {
+    return this.painelService.painel(u, validate(painelQuery, b).month);
   }
   @Post('search') @HttpCode(200) search(@CurrentUser() u: SessionUser, @Body() b: unknown) {
     return this.reports.search(u, validate(query, b));
