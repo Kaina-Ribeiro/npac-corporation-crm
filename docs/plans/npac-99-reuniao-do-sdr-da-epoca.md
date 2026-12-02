@@ -61,6 +61,16 @@ dia. Só a reunião segue o dono atual do lead (`leads.sdr_id`).
   uma troca; o preenchimento com o dono de hoje fica certo para todas. Vale para esse dia: se alguém trocar o dono de um
   lead antes do deploy, as reuniões daquele lead nascem com o dono novo.
 
+## Velocidade (02/12/2026, depois do #254)
+
+- O #254 deixou lenta toda consulta de relatório com filtro de SDR (busca da liderança: 82 ms → 4,2 s com 11.651 reuniões;
+  Excel da equipe: 0,6 s → 14,3 s). Causa: a junção de `reunioes` com a CTE `first_done` virava laço, porque o Postgres
+  esperava 1 reunião depois do filtro e achava milhares (25 milhões de comparações por consulta).
+- Conserto: `reunioes` traz a coluna `primeira`, por `row_number()`, numa passada só. Busca com filtro: 118 ms. Respostas
+  idênticas às do #254 em todos os cargos, com e sem leads trocados.
+- Fica como estava, de antes do NPAC-99: a busca com **filtro de closer** leva ~5 s nesse volume (o `exists … or exists` de
+  `filtrosDoLead`).
+
 ## Pronto quando
 
 - Testes: transferência em massa e troca num lead só; reunião passada, futura e passada sem resultado; mês fechado igual
