@@ -76,6 +76,18 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-103-agenda-do-dia-9h',
+    data: '2026-12-02',
+    para: ['closer'],
+    tipo: 'novo',
+    icone: 'calendar',
+    titulo: 'As reuniões do dia, às 9h da manhã',
+    texto:
+      'Todo dia às 9h, o closer recebe um aviso só com a hora e o nome de cada reunião dele no dia. Dia sem reunião não tem aviso, e os avisos de 1 hora, 15 minutos e 1 minuto antes continuam. Para receber no celular, toque em “Conectar Telegram” no seu perfil ou ative os avisos no aparelho.',
+    onde: 'Meu perfil → “Avisos pelo Telegram” ou “Avisos neste aparelho”',
+    href: '/conta/perfil',
+  },
+  {
     id: 'npac-99-reuniao-do-sdr-da-epoca',
     data: '2026-12-02',
     para: ['sdr'],

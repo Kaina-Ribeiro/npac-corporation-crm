@@ -1300,6 +1300,13 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   `meeting_reminder_claim` (advisory lock + `meeting_reminders_sent`; 0065 devolve `sdr_id` e `closer_id`,
   nulo se desativado): uma vez por etapa, só a mais recente se a API ficou parada. Sem polling. Testes
   trocam `PUSH_SENDER` e `REMINDER_CLOCK`.
+- **Agenda do dia do closer, às 9h** (NPAC-103, Igor 02/12/2026: "avisar o closer de todas as reuniões do dia, as 09h da
+  manhã"): `AgendaCloser` (`api/push/agenda-closer.ts`), um timer próprio para as próximas 9h de Brasília (não usa o
+  `ReminderScheduler`: marcar ou remarcar reunião não mexe nele). Um aviso por closer (push + Telegram): "Você tem N reuniões
+  hoje" e, no corpo, hora e nome de cada uma (até 15, depois "e mais N"); tocar abre o Hoje. `closer_agenda_claim(agora)` (0108)
+  marca o dia em `closer_agenda_sent` (uma linha por dia, também sem reunião, para a marcada depois das 9h não gerar agenda
+  atrasada) e devolve as reuniões em aberto que ainda faltam hoje, dos closers ativos. API parada às 9h: manda ao voltar, até o
+  meio-dia. Banco com erro: tenta de novo em 1 min. Testes: `db/test/reminders.test.ts`, `api/test/agenda-do-closer.e2e.test.ts`.
 - **Troca de etapa pelo closer avisa o SDR** (NPAC-101, Igor 02/12/2026, "1A"; 0105): `lead.moved` cria aviso só para o dono do
   lead, e só quando quem mudou é closer daquele lead (`leads.closer_id` ou reunião não cancelada), liderança que fecha
   inclusive. Se a mesma ação já avisou o dono (no-show que leva para Em follow-up), não repete (`lead_timeline.at` igual =
