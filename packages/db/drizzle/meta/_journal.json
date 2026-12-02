@@ -680,6 +680,48 @@
       "when": 1796068923447,
       "tag": "0096_etapas_da_lideranca",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796082812839,
+      "tag": "0097_sdr_e_closer",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796149928306,
+      "tag": "0098_push_todos_os_aparelhos",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796152181035,
+      "tag": "0099_no_show_resultado",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796158200000,
+      "tag": "0100_lembrete_abre_lead",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796174966409,
+      "tag": "0101_lead_importado",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796175566409,
+      "tag": "0102_boleto_sem_renda_extra",
+      "breakpoints": true
     }
   ]
 }

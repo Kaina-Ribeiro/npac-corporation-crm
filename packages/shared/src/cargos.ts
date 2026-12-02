@@ -127,18 +127,29 @@ export function cargoDe(role: Role, perfil: Perfil | null | undefined): Cargo | 
   return perfil ?? null;
 }
 
-/** Só Head e Diretoria escolhem "Atua como SDR/Closer" (C3). */
-export const temCaixas = (role: Role) => isLeader(role);
-
 type Caixas = { canProspect: boolean; canClose: boolean };
+type Caixa = keyof Caixas;
 
-/** Caixas que o próprio cargo define (C4); `null` = liderança, que escolhe. */
-export function caixasFixas(role: Role): Caixas | null {
-  if (role === 'SDR') return { canProspect: true, canClose: false };
-  if (role === 'CLOSER') return { canProspect: false, canClose: true };
-  if (role === 'ACOMPANHAMENTO') return { canProspect: false, canClose: false };
-  return null;
+/**
+ * Caixas "Atua como" que o cargo deixa escolher. Head e Diretoria, as duas (C3). SDR e Closer, só a
+ * da outra função (NPAC-90, Igor 30/11/2026: "colocar o murilo como closer também"): o SDR já
+ * prospecta e o Closer já fecha, pelo cargo. Acompanhamento, nenhuma.
+ */
+export function caixasDoCargo(role: Role): Caixa[] {
+  if (isLeader(role)) return ['canProspect', 'canClose'];
+  if (role === 'SDR') return ['canClose'];
+  if (role === 'CLOSER') return ['canProspect'];
+  return [];
 }
+
+export const temCaixas = (role: Role) => caixasDoCargo(role).length > 0;
+
+/** O que o cargo marca e não sai (C4): o SDR prospecta, o Closer fecha; o Acompanhamento, nada. */
+const FIXAS: Partial<Record<Role, Caixas>> = {
+  SDR: { canProspect: true, canClose: false },
+  CLOSER: { canProspect: false, canClose: true },
+  ACOMPANHAMENTO: { canProspect: false, canClose: false },
+};
 
 export type CargoPedido = {
   role: Role;
@@ -167,20 +178,20 @@ export function resolverCargo(pedido: CargoPedido, atual?: CargoGravado): CargoR
   if (!acomp && (pedido.perfil !== undefined || pedido.moduloAdmin !== undefined))
     return { ok: false, erro: 'OPCAO_INVALIDA' };
 
-  const fixas = caixasFixas(role);
-  let caixas: Caixas;
-  if (fixas) {
-    if (
-      (pedido.canProspect !== undefined && pedido.canProspect !== fixas.canProspect) ||
-      (pedido.canClose !== undefined && pedido.canClose !== fixas.canClose)
-    )
-      return { ok: false, erro: 'OPCAO_INVALIDA' };
-    caixas = fixas;
-  } else {
-    caixas = {
-      canProspect: pedido.canProspect ?? atual?.canProspect ?? false,
-      canClose: pedido.canClose ?? atual?.canClose ?? false,
-    };
+  const escolhe = caixasDoCargo(role);
+  const caixas: Caixas = { canProspect: false, canClose: false };
+  for (const c of ['canProspect', 'canClose'] as const) {
+    if (escolhe.includes(c)) {
+      // Sem vir no pedido: a liderança mantém o que a pessoa tinha (C3); no SDR e no Closer a
+      // caixa extra só fica no mesmo cargo (trocar de cargo volta ao padrão do novo, NPAC-90).
+      const antes = isLeader(role) || atual?.role === role ? atual?.[c] : undefined;
+      caixas[c] = pedido[c] ?? antes ?? false;
+    } else {
+      const fixa = FIXAS[role]?.[c] ?? false;
+      if (pedido[c] !== undefined && pedido[c] !== fixa)
+        return { ok: false, erro: 'OPCAO_INVALIDA' };
+      caixas[c] = fixa;
+    }
   }
 
   if (!acomp) return { ok: true, valor: { role, ...caixas, perfil: null, moduloAdmin: false } };

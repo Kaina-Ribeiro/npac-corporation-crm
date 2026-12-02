@@ -76,6 +76,111 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-96-boleto-sem-renda',
+    data: '2026-12-02',
+    para: ['sdr', 'closer'],
+    tipo: 'melhorou',
+    icone: 'cash',
+    titulo: 'Venda no boleto não dá renda extra',
+    texto:
+      'Ao marcar a venda, escolha a “Forma de pagamento”. No boleto, a venda conta, mas sem a renda extra do SDR (fica o valor da reunião realizada); quando o closer registra a venda, vale a forma que ele escolher. As vendas no boleto já registradas saíram do “Valor a receber por venda feita”.',
+    onde: 'Ficha do lead → “Marcar venda”',
+  },
+  {
+    id: 'npac-94-importar-leads',
+    data: '2026-12-01',
+    para: ['sdr'],
+    tipo: 'novo',
+    icone: 'list',
+    titulo: 'Importar leads de uma planilha',
+    texto:
+      'Em Leads, toque em “Importar” e escolha a planilha (Excel ou CSV): só Nome e Telefone são obrigatórios. Antes de entrar, o CRM mostra quantos são novos e quantos já estão no CRM. Os leads vão para Criando Relacionamento e aparecem no seu Hoje. “Baixar modelo” traz a planilha pronta.',
+    onde: 'Leads → “Importar”',
+    href: '/leads/importar',
+  },
+  {
+    id: 'npac-95-relatorio-sdr',
+    data: '2026-12-01',
+    para: ['sdr'],
+    tipo: 'novo',
+    icone: 'chart',
+    titulo: 'Relatório do SDR em Excel',
+    texto:
+      'Em Relatórios, “Exportar meu relatório (Excel)” baixa o mês em blocos: resumo, leads por perfil, reuniões, vendas por produto, conversão e o que você tem a receber. A aba “Conferência dos ganhos” mostra cada reunião e cada venda que entrou no valor. A liderança baixa o de um SDR ou o da equipe toda.',
+    onde: 'Relatórios → “Exportar relatório”',
+    href: '/relatorios',
+  },
+  {
+    id: 'npac-92-lembrete-abre-lead',
+    data: '2026-12-01',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'bell',
+    titulo: 'Lembrete de reunião abre o lead',
+    texto:
+      'Tocar no lembrete de reunião, no celular ou em “Abrir no CRM” no Telegram, agora abre a ficha do lead. No topo estão o “WhatsApp”, para mandar a confirmação, e o “Confirmação enviada”, para registrar.',
+    onde: 'Lembrete de reunião → ficha do lead',
+  },
+  {
+    id: 'npac-91-no-show',
+    data: '2026-12-01',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'calendar',
+    titulo: 'No-show pede o próximo passo',
+    texto:
+      'Ao marcar “No-show”, escolha o que vem agora: “Novo follow-up” (com a data), “Remarcar reunião” ou “Lead perdido”, e o lead vai para a etapa certa. A coluna No-show saiu do Pipeline: quem estava nela foi para Em follow-up, e o card mostra “No-show” com o dia. Depois de “Realizada”, o “Mover para” já abre.',
+    onde: 'Ficha do lead → Reuniões e Hoje',
+  },
+  {
+    id: 'npac-92-abrir-no-crm',
+    data: '2026-12-01',
+    para: ['todos'],
+    tipo: 'corrigido',
+    icone: 'send',
+    titulo: '“Abrir no CRM” do Telegram leva ao aviso',
+    texto:
+      'O botão “Abrir no CRM” dos avisos no Telegram agora leva à tela do aviso. Se pedir o login, entre uma vez: depois dele, você cai direto no aviso, e não mais na tela inicial.',
+    onde: 'Telegram → “Abrir no CRM”',
+  },
+  {
+    id: 'npac-93-todos-aparelhos',
+    data: '2026-12-01',
+    para: ['todos'],
+    tipo: 'corrigido',
+    icone: 'bell',
+    titulo: 'Avisos em todos os seus aparelhos',
+    texto:
+      'Os avisos agora chegam em todos os celulares e computadores em que você ativou, também em dois iPhones. Se um aparelho parou de receber, abra o CRM nele e toque em “Ativar avisos”.',
+    onde: 'Meu perfil → Avisos neste aparelho',
+    href: '/conta/avisos',
+  },
+  {
+    id: 'npac-90-sdr-e-closer',
+    data: '2026-11-30',
+    para: ['comercial'],
+    cargos: ['HEAD'],
+    tipo: 'novo',
+    icone: 'user',
+    titulo: 'SDR e Closer na mesma pessoa',
+    texto:
+      'Em Admin → Usuários, o SDR agora tem a caixa “Atua como Closer” e o Closer, “Atua como SDR”. Marcada, a pessoa cadastra e agenda nos leads dela, faz reuniões e registra as vendas dela, sem virar Head nem ver os leads dos outros. Nos leads dela, ganha como SDR a reunião realizada e a renda extra da venda.',
+    onde: 'Admin → Usuários',
+    href: '/admin?aba=usuarios',
+  },
+  {
+    id: 'npac-83-primeira-reuniao',
+    data: '2026-11-30',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'chart',
+    titulo: 'Reunião realizada conta uma vez por lead',
+    texto:
+      'O valor por reunião realizada e o número de “Reuniões realizadas” contam só a primeira reunião realizada de cada lead, no dia da reunião, também nos meses que já passaram. Se o lead tem reunião que já passou sem resultado, “A reunião já aconteceu” pede para marcar essa reunião antes.',
+    onde: 'Dashboard, Relatórios e ficha do lead → Reuniões',
+    href: '/dashboard',
+  },
+  {
     id: 'npac-89-selo-confirmacao',
     data: '2026-11-30',
     para: ['comercial'],

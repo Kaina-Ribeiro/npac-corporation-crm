@@ -166,8 +166,10 @@ it('não aceita duas reuniões do mesmo lead no mesmo minuto (NPAC-82)', async (
 });
 it('"a reunião já aconteceu" no minuto de outra reunião do lead é recusada (NPAC-82)', async () => {
   const id = await schedule();
+  // Com resultado (no-show), para não cair no aviso de reunião sem resultado (NPAC-83).
   const [m] = await owner<{ at: Date }[]>`
-    update meetings set scheduled_at = date_trunc('minute', now()) - interval '2 hours'
+    update meetings set scheduled_at = date_trunc('minute', now()) - interval '2 hours',
+      outcome = 'NO_SHOW', outcome_at = now()
     where id = ${id} returning scheduled_at as at`;
   const res = await h.post(
     '/api/meetings/done',
@@ -179,6 +181,28 @@ it('"a reunião já aconteceu" no minuto de outra reunião do lead é recusada (
   const [n] = await owner<{ n: number }[]>`select count(*)::int as n from meetings`;
   expect(n!.n).toBe(1);
 });
+// NPAC-83 (Igor, 27/11/2026, "1A"): com reunião passada sem resultado, "a reunião já aconteceu" não cria
+// outra: avisa qual marcar.
+it('"a reunião já aconteceu" com reunião passada sem resultado é recusada (NPAC-83)', async () => {
+  const id = await schedule();
+  await owner`update meetings set scheduled_at = '2026-11-27T17:00:00Z' where id = ${id}`;
+  const quando = new Date(Date.now() - 3_600_000).toISOString();
+  const res = await h.post('/api/meetings/done', { ...body(), scheduledAt: quando }, ale);
+  expect(res.status).toBe(409);
+  expect(res.body).toMatchObject({
+    code: 'MEETING_PENDING',
+    message:
+      'Esse lead já tem uma reunião de 27/11 às 14:00 sem resultado. Marque ela como realizada.',
+  });
+  // Reunião futura não conta; depois do resultado, lança.
+  expect(
+    (await h.post(`/api/meetings/${id}/outcome`, { version: 1, outcome: 'NO_SHOW' }, sonia)).status,
+  ).toBe(200);
+  await h.post('/api/meetings', body(), ale);
+  expect((await h.post('/api/meetings/done', { ...body(), scheduledAt: quando }, ale)).status).toBe(
+    201,
+  );
+});
 it('a liderança corrige o resultado sem mudar o dia do ganho; o mesmo resultado de novo é recusado (NPAC-82)', async () => {
   const id = await schedule();
   await owner`update meetings set scheduled_at = now() - interval '1 hour' where id = ${id}`;
@@ -189,8 +213,16 @@ it('a liderança corrige o resultado sem mudar o dia do ganho; o mesmo resultado
   const same = await h.post(`/api/meetings/${id}/outcome`, { version: 2, outcome: 'DONE' }, head);
   expect(same.status).toBe(409);
   expect(same.body.message).toBe('A reunião já está com esse resultado');
+  // NPAC-91 (3A): a correção para No-show também escolhe o próximo passo.
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
   expect(
-    (await h.post(`/api/meetings/${id}/outcome`, { version: 2, outcome: 'NO_SHOW' }, head)).status,
+    (
+      await h.post(
+        `/api/meetings/${id}/outcome`,
+        { version: 2, outcome: 'NO_SHOW', next: 'FOLLOW_UP', at: tomorrow },
+        head,
+      )
+    ).status,
   ).toBe(200);
   const [m] = await owner<
     { outcome: string; at: Date }[]

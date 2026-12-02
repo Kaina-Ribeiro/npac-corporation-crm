@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Can } from '../auth/can.decorator.js';
 import { CurrentUser, type SessionUser } from '../auth/current-user.decorator.js';
 import { entityId, validate } from '../common/validate.js';
+import { NO_SHOW_NEXT_STEPS } from '../leads/next-step.js';
 import { MeetingsService } from './meetings.service.js';
 
 const future = z.iso
@@ -27,6 +28,35 @@ const schedule = z
   })
   .strict();
 const done = schedule.extend({ scheduledAt: past }).strict();
+/**
+ * Resultado da reunião; o No-show leva o próximo passo (NPAC-91, Igor 01/12/2026): Novo follow-up (data),
+ * Remarcar reunião (data e closer) ou Lead perdido. A data futura é conferida no serviço.
+ */
+const outcomeBody = version
+  .extend({
+    outcome: z.enum(MEETING_OUTCOMES),
+    next: z.enum(NO_SHOW_NEXT_STEPS).optional(),
+    at: z.iso
+      .datetime({ offset: true })
+      .transform((s) => new Date(s))
+      .optional(),
+    closerId: z.string().min(1).max(64).optional(),
+  })
+  .strict()
+  .refine((v) => v.next !== 'LOST' || (!v.at && !v.closerId), 'Lead perdido não leva data')
+  .refine((v) => !v.next || v.next === 'LOST' || v.at, 'Escolha a data')
+  .refine((v) => (v.next === 'MEETING') === Boolean(v.closerId), 'Escolha o closer da reunião.')
+  .transform(({ version, outcome, next, at, closerId }) => ({
+    version,
+    outcome,
+    next: !next
+      ? undefined
+      : next === 'LOST'
+        ? { next }
+        : next === 'MEETING'
+          ? { next, at: at!, closerId: closerId! }
+          : { next, at: at! },
+  }));
 const change = version
   .extend({ scheduledAt: future.optional(), closerId: z.string().min(1).optional() })
   .strict()
@@ -77,10 +107,6 @@ export class MeetingsController {
   @HttpCode(200)
   @Can('meeting:outcome')
   outcome(@CurrentUser() u: SessionUser, @Param('id') id: string, @Body() body: unknown) {
-    return this.meetings.update(
-      u,
-      entityId(id),
-      validate(version.extend({ outcome: z.enum(MEETING_OUTCOMES) }).strict(), body),
-    );
+    return this.meetings.update(u, entityId(id), validate(outcomeBody, body));
   }
 }

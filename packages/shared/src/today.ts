@@ -7,6 +7,8 @@ type TodayTask = {
   name: string | null;
   dueAt: string | null;
   version: number;
+  /** Quem é SDR e Closer (NPAC-90), num lead de outro SDR: age como closer (conclui direto). */
+  comoCloser?: true;
 };
 
 export type TodayDTO = {
@@ -23,7 +25,14 @@ export type TodayDTO = {
     product: string | null;
     closer: { id: string; name: string } | null;
   }[];
-  overdue: { id: string; name: string; nextContactAt: string | null; version: number }[];
+  /** `comoCloser`: quem é SDR e Closer (NPAC-90), num lead de outro SDR: sem a ação rápida. */
+  overdue: {
+    id: string;
+    name: string;
+    nextContactAt: string | null;
+    version: number;
+    comoCloser?: true;
+  }[];
   /** Reuniões que já passaram sem resultado, de qualquer data e em qualquer etapa do lead. */
   overdueMeetings: {
     id: string;
@@ -32,10 +41,18 @@ export type TodayDTO = {
     scheduledAt: string;
     version: number;
     closer: { id: string; name: string };
+    /** NPAC-91: a pessoa é o closer neste lead (marca o No-show sem o próximo passo). */
+    comoCloser?: true;
   }[];
   /** Tarefas com prazo vencido; não aparecem em `tasks`. */
   overdueTasks: TodayTask[];
-  contacts: { id: string; name: string; nextContactAt: string | null; version: number }[];
+  contacts: {
+    id: string;
+    name: string;
+    nextContactAt: string | null;
+    version: number;
+    comoCloser?: true;
+  }[];
   meetings: {
     id: string;
     leadId: string;
@@ -46,6 +63,8 @@ export type TodayDTO = {
     closer: { id: string; name: string };
     /** Só para o dono do lead (SDR): etapas já confirmadas no horário atual. */
     reminders: { confirmed: ReminderStepConfirm[] } | null;
+    /** NPAC-91: a pessoa é o closer neste lead (marca o No-show sem o próximo passo). */
+    comoCloser?: true;
   }[];
   tasks: TodayTask[];
 };

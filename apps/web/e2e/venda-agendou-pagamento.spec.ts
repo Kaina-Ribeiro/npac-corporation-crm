@@ -112,6 +112,7 @@ test('SDR marca a venda do lead que pagou e a closer do pagamento vê no Hoje', 
   expect(labels).not.toContain('Mentoria RDV');
   expect(labels.join(' ')).not.toContain('R$');
   await expect(form.getByText('Sônia recebe o aviso para registrar o valor.')).toBeVisible();
+  await form.getByLabel('Forma de pagamento', { exact: true }).selectOption('PIX');
   await shots(page, 'venda-pagou-marcar');
   await form.getByRole('button', { name: 'Marcar venda', exact: true }).click();
 

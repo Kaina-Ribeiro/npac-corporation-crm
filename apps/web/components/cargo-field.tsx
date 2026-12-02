@@ -8,15 +8,15 @@ import {
   CARGOS,
   CARGOS_POR_AREA,
   MODULO_ADMIN_LABEL,
-  temCaixas,
+  caixasDoCargo,
   type Cargo,
   type CargoPedido,
 } from '@npac/shared/cargos';
 
 /**
  * Campo Cargo (spec 2026-11-11-cargos-design), igual no Convidar, na Equipe e no pedido de acesso:
- * um `<select>` agrupado por área, as caixas "Atua como…" só para Head/Diretoria e o selo
- * "Admin do Acompanhamento" só para os cargos do módulo.
+ * um `<select>` agrupado por área, as caixas "Atua como…" (Head/Diretoria as duas; SDR e Closer, a
+ * da outra função, NPAC-90) e o selo "Admin do Acompanhamento" só para os cargos do módulo.
  */
 
 /** Mesma regra da API: o Head só dá SDR e Closer; liderança e Acompanhamento, só a Diretoria. */
@@ -30,9 +30,11 @@ export const SEM_EXTRAS: Extras = { canProspect: false, canClose: false, moduloA
 export function pedidoDoCargo(cargo: Cargo, extras: Extras): CargoPedido {
   const info = CARGO_INFO[cargo];
   if (info.perfil) return { role: info.role, perfil: info.perfil, moduloAdmin: extras.moduloAdmin };
-  if (temCaixas(info.role))
-    return { role: info.role, canProspect: extras.canProspect, canClose: extras.canClose };
-  return { role: info.role };
+  // Só as caixas que o cargo deixa escolher (o resto o cargo define).
+  return Object.fromEntries([
+    ['role', info.role],
+    ...caixasDoCargo(info.role).map((c) => [c, extras[c]]),
+  ]) as CargoPedido;
 }
 
 export function CargoSelect({
@@ -131,11 +133,11 @@ export function CargoExtras({
       </span>
     </label>
   );
-  if (temCaixas(info.role))
+  const caixas = caixasDoCargo(info.role);
+  if (caixas.length)
     return (
       <div className={compacto ? 'flex flex-wrap gap-3' : 'grid gap-2'}>
-        {item('canProspect', ATUA_COMO.canProspect.label, ATUA_COMO.canProspect.dica)}
-        {item('canClose', ATUA_COMO.canClose.label, ATUA_COMO.canClose.dica)}
+        {caixas.map((c) => item(c, ATUA_COMO[c].label, ATUA_COMO[c].dica))}
       </div>
     );
   if (info.perfil)

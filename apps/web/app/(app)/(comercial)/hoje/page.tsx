@@ -1,4 +1,5 @@
 import { isLeader } from '@npac/shared/enums';
+import { soCloser, soSdr } from '@npac/shared/permissions';
 import type { LeadCatalog, TodayDTO } from '@npac/shared';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -30,8 +31,8 @@ export default async function HojePage() {
         catalog={catalog}
         name={me.name}
         head={head}
-        quick={me.role !== 'CLOSER'}
-        charges={me.role !== 'SDR'}
+        quick={!soCloser(me)}
+        charges={!soSdr(me)}
         canCreate={head || me.canProspect}
         cookie={cookie}
         initialFilters={filters}

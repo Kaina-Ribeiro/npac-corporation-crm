@@ -1,6 +1,14 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { withUser, type Db, type Tx } from '@npac/db';
-import { isLeader, spDayRange, TIER_LABELS, TIERS, type AuthUser, type Tier } from '@npac/shared';
+import {
+  isLeader,
+  soSdr,
+  spDayRange,
+  TIER_LABELS,
+  TIERS,
+  type AuthUser,
+  type Tier,
+} from '@npac/shared';
 import { somarMes } from '@npac/shared/dashboard-mes';
 import { MEETING_VALUE_CENTS } from '@npac/shared/money';
 import { sql, type SQL } from 'drizzle-orm';
@@ -25,7 +33,7 @@ export type ReportQuery = {
   stage?: string;
   productId?: string;
 };
-function window(q: ReportQuery) {
+export function window(q: ReportQuery) {
   if (q.month !== undefined && q.period !== 'MONTH')
     throw new BadRequestException('O mês só vale com o período do mês');
   const today = spDayRange(new Date());
@@ -82,7 +90,7 @@ function window(q: ReportQuery) {
     wholeMonth: false,
   };
 }
-function scope(q: ReportQuery) {
+export function scope(q: ReportQuery) {
   const a: SQL[] = [sql`l.deleted_at is null`];
   if (q.sdrId) a.push(sql`l.sdr_id=${q.sdrId}`);
   if (q.closerId)
@@ -98,7 +106,7 @@ function scope(q: ReportQuery) {
     );
   return sql.join(a, sql` and `);
 }
-function numeric(row: Record<string, unknown>) {
+export function numeric(row: Record<string, unknown>) {
   return Object.fromEntries(
     Object.entries(row).map(([k, v]) => {
       if (k === 'name' || k === 'id' || k === 'date') return [k, v];
@@ -109,7 +117,7 @@ function numeric(row: Record<string, unknown>) {
   );
 }
 /** Valor da reunião realizada pelo perfil atual do lead (`l` = alias do lead). */
-const meetingValue = sql`case l.tier::text ${sql.join(
+export const meetingValue = sql`case l.tier::text ${sql.join(
   TIERS.map((t) => sql`when ${t} then ${MEETING_VALUE_CENTS[t]}::int`),
   sql` `,
 )} else 0 end`;
@@ -128,8 +136,11 @@ const dropSales = <T extends Record<string, unknown>>(o: T) =>
 /**
  * CTEs comuns da busca. `scope` leva só as colunas que as métricas usam (antes era `l.*`, e cada
  * consulta relia a linha inteira de todos os leads); `calls` e `sales` idem.
+ * Realizada (NPAC-83, Igor 27 e 30/11/2026, "1B, 2B"): em `calls`, só a primeira realizada do lead
+ * (`first_done`, pelo horário, qualquer closer) fica DONE, e o dia dela é o da reunião (`scheduled_at`);
+ * as seguintes saem sem resultado. Valor e número de realizadas contam uma vez por lead, também no passado.
  */
-function baseCtes(q: ReportQuery, start: Date, end: Date) {
+export function baseCtes(q: ReportQuery, start: Date, end: Date) {
   const s = start.toISOString();
   const e = end.toISOString();
   const sdr = q.sdrId ?? null;
@@ -138,12 +149,16 @@ function baseCtes(q: ReportQuery, start: Date, end: Date) {
   return sql`with scope as(select l.id,l.sdr_id,l.tier,l.created_at from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q)}),
     sales as(select d.id,d.sdr_id,d.closer_id,d.product_id,d.total_cents,d.closed_at from deals d where d.lead_id in(select id from scope) and d.reversed_at is null and d.closed_at>=${s} and d.closed_at<${e}
       and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid)),
-    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,m.outcome,m.outcome_at from meetings m where m.lead_id in(select id from scope) and m.canceled_at is null and (${closer}::text is null or m.closer_id=${closer})),
+    first_done as(select distinct on (m.lead_id) m.id from meetings m where m.lead_id in(select id from scope) and m.canceled_at is null and m.outcome='DONE' order by m.lead_id,m.scheduled_at,m.id),
+    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,
+      case when m.outcome='DONE' and f.id is null then null else m.outcome end as outcome,
+      case when m.outcome='DONE' then case when f.id is null then null else m.scheduled_at end else m.outcome_at end as outcome_at
+      from meetings m left join first_done f on f.id=m.id where m.lead_id in(select id from scope) and m.canceled_at is null and (${closer}::text is null or m.closer_id=${closer})),
     paid as(select p.amount_cents, p.paid_at from payments p join deals d on d.id=p.deal_id where d.lead_id in(select id from scope) and d.reversed_at is null and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid) and p.paid_at>=${s} and p.paid_at<${e})`;
 }
 
 /** Métricas, conversão e taxas numa consulta só (cada CTE é lido uma vez, com `filter`). */
-function metricsSql(base: SQL, start: Date, end: Date) {
+export function metricsSql(base: SQL, start: Date, end: Date) {
   const s = start.toISOString();
   const e = end.toISOString();
   return sql`${base},
@@ -169,7 +184,7 @@ function metricsSql(base: SQL, start: Date, end: Date) {
 }
 
 /** Linhas por SDR e por closer (busca e `GET /team`). */
-async function people(tx: Tx, base: SQL, start: Date, end: Date) {
+export async function people(tx: Tx, base: SQL, start: Date, end: Date) {
   const s = start.toISOString();
   const e = end.toISOString();
   const bySdr = await tx.execute<Record<string, unknown>>(
@@ -254,9 +269,35 @@ type BonusRow = { id: string; name: string; count: number; cents: number };
  * valor do catálogo naquele dia. Por produto com o nome atual, como o relatório de vendas. O SDR
  * vê a dele; a liderança, a de todos (Gabriel, 17/11/2026), com o filtro de SDR e a linha por SDR.
  */
-async function sdrSaleBonus(tx: Tx, sdrId: string | null, start: Date, end: Date, team: boolean) {
+/**
+ * Ganho como SDR de quem também é closer (NPAC-90): reuniões realizadas e o valor delas só nos leads
+ * de que é o dono (`q.sdrId` = ele), com as mesmas consultas do relatório.
+ */
+async function ganhosComoSdr(tx: Tx, q: ReportQuery, w: ReturnType<typeof window>) {
+  const base = baseCtes(q, w.start, w.end);
+  const [m] = await tx.execute<Record<string, unknown>>(metricsSql(base, w.start, w.end));
+  const days = await tx.execute<Record<string, unknown>>(dailySql(base, q, w));
+  return {
+    done: Number(m!.done ?? 0),
+    meetingValueCents: Number(m!.meetingValueCents ?? 0),
+    daily: days.map((d) => ({
+      date: d.date as string,
+      meetingValueCents: Number(d.meetingValueCents ?? 0),
+    })),
+  };
+}
+
+export async function sdrSaleBonus(
+  tx: Tx,
+  sdrId: string | null,
+  start: Date,
+  end: Date,
+  team: boolean,
+) {
+  // Venda no boleto não dá renda extra (NPAC-96): fica fora do balão (valor, contagem e produtos); a
+  // venda continua contando em Vendas.
   const where = sql`k.canceled_at is null and k.marked_at>=${start.toISOString()} and k.marked_at<${end.toISOString()}
-      and (${sdrId}::text is null or k.sdr_id=${sdrId})`;
+      and (${sdrId}::text is null or k.sdr_id=${sdrId}) and k.method is distinct from 'BANK_SLIP'`;
   const byProduct = (
     await tx.execute<Record<string, unknown>>(
       sql`select p.id,p.name,count(*) as count,sum(k.bonus_cents) as cents from sdr_sale_marks k join products p on p.id=k.product_id
@@ -296,7 +337,7 @@ type SoldRow = { kind: 'sdr' | 'closer'; id: string; name: string; sales: number
  * reunião da marcação ou, na venda direta (NPAC-65, sem reunião), o do lead; na registrada, o da
  * venda. Mesmos filtros do relatório.
  */
-async function sdrSales(tx: Tx, q: ReportQuery, start: Date, end: Date) {
+export async function sdrSales(tx: Tx, q: ReportQuery, start: Date, end: Date) {
   const s = start.toISOString();
   const e = end.toISOString();
   const sdr = q.sdrId ?? null;
@@ -392,16 +433,23 @@ export class ReportsService {
         const days = await tx.execute<Record<string, unknown>>(dailySql(base, q, w));
         // O SDR não recebe a comparação de venda: no mês fechado, nem calcula.
         const prevDays =
-          w.wholeMonth && u.role !== 'SDR'
+          w.wholeMonth && !soSdr(u)
             ? await tx.execute<Record<string, unknown>>(prevMonthSql(base, q, w))
             : undefined;
-        const saleBonus =
-          u.role === 'SDR'
+        // Renda extra: a liderança vê a de todos; quem atua como SDR (também o SDR e Closer,
+        // NPAC-90), a dele; o só Closer não recebe.
+        const saleBonus = isLeader(u.role)
+          ? await sdrSaleBonus(tx, q.sdrId ?? null, start, end, true)
+          : u.canProspect
             ? await sdrSaleBonus(tx, u.id, start, end, false)
-            : isLeader(u.role)
-              ? await sdrSaleBonus(tx, q.sdrId ?? null, start, end, true)
-              : undefined;
-        const sold = u.role === 'SDR' ? await sdrSales(tx, q, start, end) : undefined;
+            : undefined;
+        const sold = soSdr(u) ? await sdrSales(tx, q, start, end) : undefined;
+        // Quem é SDR e Closer (NPAC-90, "2A") ganha pelas reuniões realizadas dos leads de que é o
+        // dono, com a mesma conta do SDR; o resto da tela é a do closer (que cobre outros leads).
+        const asSdr =
+          !isLeader(u.role) && !soSdr(u) && u.canProspect
+            ? await ganhosComoSdr(tx, { ...q, sdrId: u.id }, w)
+            : undefined;
         const rows = await tx.execute<{ id: string; name: string; stage: string; tier: string }>(
           sql`select l.id,l.name,s.label as stage,l.tier from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q)} and l.created_at>=${start.toISOString()} and l.created_at<${end.toISOString()} order by l.created_at desc,l.id limit ${q.pageSize ?? 20} offset ${((q.page ?? 1) - 1) * (q.pageSize ?? 20)}`,
         );
@@ -432,6 +480,7 @@ export class ReportsService {
           to: end.toISOString(),
           saleBonus,
           sold,
+          asSdr,
         };
       },
       { isolationLevel: 'repeatable read' },
@@ -443,10 +492,12 @@ export class ReportsService {
         entityType: 'report',
         data: { ids: result.leads.map((r) => r.id) },
       });
-    const { saleBonus, sold, ...rest } = result;
+    const { saleBonus, sold, asSdr, ...rest } = result;
     // Renda extra (NPAC-48): o SDR vê a dele e a liderança a de todos; o closer não recebe.
     if (isLeader(u.role)) return { ...rest, saleBonus };
-    if (u.role !== 'SDR' || !sold) return rest;
+    // SDR e Closer (NPAC-90): a tela do closer, com a renda extra e as reuniões dele como SDR.
+    if (asSdr) return { ...rest, saleBonus, asSdr };
+    if (!soSdr(u) || !sold) return rest;
     // Vendas do SDR (NPAC-51, "1A"): contam ao marcar; liderança e closer, só a venda registrada.
     const sdrRows = sold.filter((r) => r.kind === 'sdr');
     const closerRows = sold.filter((r) => r.kind === 'closer');
@@ -556,7 +607,7 @@ export class ReportsService {
     // No CSV do SDR entra o valor a receber pelas vendas que ele marcou (NPAC-51).
     const m: Record<string, unknown> = {
       ...r.metrics,
-      ...(u.role === 'SDR' && 'saleBonus' in r ? { saleBonusCents: r.saleBonus?.cents ?? 0 } : {}),
+      ...(!isLeader(u.role) && 'saleBonus' in r ? { saleBonusCents: r.saleBonus?.cents ?? 0 } : {}),
     };
     const indicators: [string, string][] = [
       ['leads', 'Leads novos'],
@@ -616,7 +667,7 @@ export class ReportsService {
       ...indicators.filter(([k]) => m[k] !== undefined).map(([k, label]) => [label, fmt(k, m[k])]),
       ...table('Por SDR', r.bySdr, people),
       ...table('Por closer', r.byCloser, people),
-      ...(u.role === 'SDR' ? [] : table('Por produto', r.byProduct, people)),
+      ...(soSdr(u) ? [] : table('Por produto', r.byProduct, people)),
     ]);
   }
   async summary(u: AuthUser, q: ReportQuery) {
@@ -631,7 +682,7 @@ export class ReportsService {
       action: 'report.export.summary',
       entityType: 'report',
     });
-    if (u.role === 'SDR')
+    if (soSdr(u))
       return {
         // Vendas do SDR (NPAC-51): as que ele marcou e o valor a receber por elas, nunca o R$ da venda.
         text: `NPAC Corporation\nLeads: ${m.leads}\nReuniões: ${m.meetings}\nReuniões realizadas: ${m.done}\nNo-show / Remarcados: ${Number(m.noShow) + Number(m.rescheduled)}\nValor a receber por reunião realizada: ${money(m.meetingValueCents)}\nVendas: ${m.sales}\nValor a receber por venda feita: ${money(('saleBonus' in r && r.saleBonus?.cents) || 0)}`,

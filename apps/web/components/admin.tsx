@@ -7,7 +7,6 @@ import {
   cargoDe,
   CARGO_INFO,
   MODULO_ADMIN_LABEL,
-  temCaixas,
   type Cargo,
 } from '@npac/shared/cargos';
 import { entrouHa } from '@npac/shared/acessos';
@@ -167,11 +166,14 @@ export function Admin({
   meId,
   meRole,
   prefs,
+  abaDoLink = false,
   initialTab = 'Usuários',
   initialArea,
   acessos,
   agora,
 }: {
+  /** A aba veio do link (`?aba=`): vence a lembrada e vira a lembrada. */
+  abaDoLink?: boolean;
   initial: AdminData;
   meId: string;
   meRole: Role;
@@ -233,8 +235,12 @@ export function Admin({
     rememberPrefs('admin', prefs.cookie, writePrefs({ tab: t, area: a }, ADMIN_TAB_RULE));
     if (t === 'Auditoria' && !audit) void loadAudit(1);
   }
-  // Ao montar: aba do cookie (voltar do navegador traz a página antiga) e Auditoria já aberta.
-  useLatestPrefs(prefs.cookie, prefs.value, (saved) => {
+  // Ao montar: aba do cookie (voltar do navegador traz a página antiga) e Auditoria já aberta. Com a
+  // aba do link, o cookie não a troca: ela é gravada como a lembrada.
+  useEffect(() => {
+    if (abaDoLink) rememberPrefs('admin', prefs.cookie, prefs.value);
+  }, []);
+  useLatestPrefs(abaDoLink ? '' : prefs.cookie, prefs.value, (saved) => {
     const lido = readPrefs(saved, ADMIN_TAB_RULE);
     const a = diretor ? (lido.area as FiltroArea) : undefined;
     setArea(a);
@@ -503,7 +509,7 @@ export function Admin({
                   )}
                   {u.id !== meId && podeAlterar(u) && (
                     <div className="flex flex-wrap items-center gap-2">
-                      {/* SDR, Closer e Acompanhamento não têm caixa: o cargo define (C4). */}
+                      {/* SDR e Closer: a caixa da outra função (NPAC-90); Acompanhamento: o selo. */}
                       <CargoExtras
                         compacto
                         nome={u.name}
@@ -568,8 +574,9 @@ export function Admin({
                             )
                               return;
                             // Quem deixa de atuar como SDR fica com os leads (a liderança vê); avisa.
+                            // Trocar de cargo tira a caixa extra do SDR e do Closer (NPAC-90).
                             const atuaSdr =
-                              info.role === 'SDR' || (temCaixas(info.role) && u.canProspect);
+                              info.role === 'SDR' || (isLeader(info.role) && u.canProspect);
                             if (!atuaSdr && !confirmarLeads(u)) return;
                             void run(
                               () =>

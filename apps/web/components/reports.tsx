@@ -208,12 +208,18 @@ export function Reports({
   initialFilters = {},
   months = [],
   photos,
+  comoSdr = false,
+  soSdr = false,
 }: {
   initial: ReportDTO;
   catalog: LeadCatalog;
   products: ProductDTO[];
   head: boolean;
   role: Role;
+  /** Quem atua como SDR (também o SDR e Closer, NPAC-90): baixa o próprio relatório em Excel (NPAC-95). */
+  comoSdr?: boolean;
+  /** Só SDR (sem "Atua como Closer"): o Excel substitui o CSV do período. */
+  soSdr?: boolean;
   dashboard?: boolean;
   /** Primeiro nome para a saudação do dashboard. */
   name?: string;
@@ -284,6 +290,25 @@ export function Reports({
     setError('');
     try {
       await downloadCsv('/api/reports/export', selected(), 'npac-relatorio-periodo.csv');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  // Relatório do SDR em Excel (NPAC-95): a liderança baixa o do SDR escolhido ou o da equipe; o SDR, o dele.
+  const relatorioSdr = head
+    ? filters.sdrId
+      ? 'Exportar relatório do SDR (Excel)'
+      : 'Exportar relatório da equipe (Excel)'
+    : comoSdr
+      ? 'Exportar meu relatório (Excel)'
+      : null;
+  async function exportSdr() {
+    setBusy(true);
+    setError('');
+    try {
+      await downloadCsv('/api/reports/sdr-xlsx', selected(), 'relatorio-sdr.xlsx');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -372,15 +397,25 @@ export function Reports({
   }
   const m = data.metrics;
   // Pedido do cliente (04/11): SDR vê comparecimento, não venda; Closer segue igual; liderança vê os dois.
-  const sdr = role === 'SDR';
+  // Quem é SDR e Closer (NPAC-90) vê a tela do closer e o que ganha como SDR (`asSdr`, só dele).
+  const asSdr = data.asSdr;
+  const sdr = role === 'SDR' && !asSdr;
   const hiddenCards = new Set<string>(
     sdr
       ? ['kpi-sold', 'kpi-received', 'revenue', 'products']
-      : role === 'CLOSER'
-        ? // Renda extra (NPAC-48): o SDR vê a dele e a liderança a de todos; o closer não.
-          ['kpi-done', 'kpi-missed', 'meeting-value', 'sale-bonus']
-        : [],
+      : asSdr
+        ? ['kpi-done', 'kpi-missed']
+        : role === 'CLOSER'
+          ? // Renda extra (NPAC-48): o SDR vê a dele e a liderança a de todos; o closer não.
+            ['kpi-done', 'kpi-missed', 'meeting-value', 'sale-bonus']
+          : [],
   );
+  // Valor por reunião realizada: o do relatório, ou só o dos leads dele para quem é SDR e Closer.
+  const ganhoDia = new Map(asSdr?.daily.map((d) => [d.date, d.meetingValueCents]));
+  const meetingDaily = asSdr
+    ? data.daily.map((d) => ({ ...d, meetingValueCents: ganhoDia.get(d.date) ?? 0 }))
+    : data.daily;
+  const realizadas = asSdr ? asSdr.done : (m.done ?? 0);
   const bonus = data.saleBonus ?? { cents: 0, count: 0, byProduct: [], daily: [] };
   /** Mês fechado (NPAC-88): os balões mostram o mês inteiro, sem o "Hoje" no fim da linha. */
   const fechado = mesFechado(periodo);
@@ -481,7 +516,7 @@ export function Reports({
           size: 'wide',
           node: (
             <RevenueHero
-              daily={data.daily}
+              daily={meetingDaily}
               previous={[]}
               monthly={mensal}
               ateHoje={!fechado}
@@ -491,7 +526,8 @@ export function Reports({
               foot={
                 <>
                   P0 R$ 9 · P1 R$ 7 · P2 R$ 5 · Descobrindo renda R$ 0 por reunião realizada ·{' '}
-                  {m.done ?? 0} {(m.done ?? 0) === 1 ? 'realizada' : 'realizadas'}
+                  {realizadas} {realizadas === 1 ? 'realizada' : 'realizadas'}
+                  {asSdr && ' nos seus leads'}
                 </>
               }
             />
@@ -626,6 +662,12 @@ export function Reports({
         ['Vendido', money(m.soldCents ?? 0)],
         ['Recebido no período', money(m.receivedCents ?? 0)],
         ['A receber das vendas do período', money(m.outstandingCents ?? 0)],
+        ...(asSdr
+          ? [
+              ['Valor a receber por reunião realizada', money(asSdr.meetingValueCents)],
+              ['Valor a receber por venda feita', money(bonus.cents)],
+            ]
+          : []),
       ];
   const page = (
     <div className="flex w-full flex-col gap-5">
@@ -845,14 +887,27 @@ export function Reports({
                 Limpar filtros
               </button>
             )}
-            <button
-              type="button"
-              className={quietButton}
-              disabled={busy}
-              onClick={() => void exportPeriod()}
-            >
-              Exportar relatório do período
-            </button>
+            {relatorioSdr && (
+              <button
+                type="button"
+                className={quietButton}
+                disabled={busy}
+                onClick={() => void exportSdr()}
+              >
+                {relatorioSdr}
+              </button>
+            )}
+            {/* O só SDR tem tudo isso (e mais) no relatório em Excel; liderança e closer seguem com o CSV. */}
+            {!soSdr && (
+              <button
+                type="button"
+                className={quietButton}
+                disabled={busy}
+                onClick={() => void exportPeriod()}
+              >
+                Exportar relatório do período
+              </button>
+            )}
             <button
               type="button"
               className={quietButton}

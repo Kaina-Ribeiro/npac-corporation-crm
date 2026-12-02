@@ -1,5 +1,5 @@
 import type { Role } from '@npac/shared';
-import { ATUA_COMO, temCaixas } from '@npac/shared/cargos';
+import { ATUA_COMO, caixasDoCargo } from '@npac/shared/cargos';
 import { money } from '@npac/shared/money';
 import { apiGet } from '@/lib/api';
 import { Avatar, AVATAR_OUTRO } from '@/components/avatar';
@@ -46,13 +46,11 @@ export default async function EquipePage() {
                 <h2 className="font-bold">{m.name}</h2>
                 <p className="mt-1 flex items-center gap-1.5 text-xs text-ink2">
                   <RoleTag role={m.role} />
-                  {temCaixas(m.role) &&
-                    [
-                      m.canProspect && ATUA_COMO.canProspect.label,
-                      m.canClose && ATUA_COMO.canClose.label,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                  {/* Caixas que o cargo escolhe e estão marcadas (no SDR, "Atua como Closer"). */}
+                  {caixasDoCargo(m.role)
+                    .filter((c) => m[c])
+                    .map((c) => ATUA_COMO[c].label)
+                    .join(' · ')}
                 </p>
               </div>
             </div>

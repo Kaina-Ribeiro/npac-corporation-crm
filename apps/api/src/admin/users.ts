@@ -350,15 +350,22 @@ export class AdminUsersService {
             await removerMembro(tx, r, id, unica.area);
           }
         }
-        // "Atua como SDR/Closer": só Head e Diretoria têm, logo só a Diretoria marca (a própria
-        // também: não é cargo). Nos demais cargos o banco já acertou as caixas.
-        const caixas = cargo.canProspect !== antes.canProspect || cargo.canClose !== antes.canClose;
-        if (temCaixas(cargo.role) && caixas) {
-          if (!eu.mestre) aplicar({ ...base, acao: 'CARGO', ...novo });
-          await tx
-            .update(user)
-            .set({ canProspect: cargo.canProspect, canClose: cargo.canClose })
+        // "Atua como SDR/Closer": Head e Diretoria marcam as duas (só a Diretoria mexe nelas, a
+        // própria também: não é cargo); SDR e Closer, a da outra função (NPAC-90), por quem gerencia
+        // a conta. Compara com o que está gravado agora: trocando de cargo, o banco já voltou às
+        // caixas do cargo novo. No Acompanhamento o banco acerta sozinho.
+        if (temCaixas(cargo.role)) {
+          const [agora] = await tx
+            .select({ canProspect: user.canProspect, canClose: user.canClose })
+            .from(user)
             .where(eq(user.id, id));
+          if (agora!.canProspect !== cargo.canProspect || agora!.canClose !== cargo.canClose) {
+            if (!eu.mestre) aplicar({ ...base, acao: 'CARGO', ...novo });
+            await tx
+              .update(user)
+              .set({ canProspect: cargo.canProspect, canClose: cargo.canClose })
+              .where(eq(user.id, id));
+          }
         }
         fields.push('canProspect', 'canClose');
         const era = antes.role === 'ACOMPANHAMENTO';

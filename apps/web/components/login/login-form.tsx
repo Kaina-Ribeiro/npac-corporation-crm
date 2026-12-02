@@ -15,11 +15,15 @@ const GENERIC_ERROR = 'Usuário ou senha inválidos';
 export function LoginForm({
   lastUser,
   area = 'COMERCIAL',
+  destino: pedido,
 }: {
   lastUser?: string;
   area?: AccessArea;
+  /** Tela que a pessoa abriu sem sessão (NPAC-92), já conferida no servidor. */
+  destino?: string;
 }) {
   const tela = LOGIN_AREA[area];
+  const destino = pedido ?? tela.destino;
   const [remembered, setRemembered] = useState(lastUser);
   const [suggest, setSuggest] = useState(false);
   const userRef = useRef<HTMLInputElement>(null);
@@ -65,7 +69,7 @@ export function LoginForm({
     // Segue "Entrando…" até a navegação trocar a tela: nada de liberar o botão antes.
     // Carga completa: o servidor manda cada cargo para a sua tela inicial (Acompanhamento → módulo;
     // pela tela do Acompanhamento, quem vê os dois cai na Fila).
-    window.location.replace(tela.destino);
+    window.location.replace(destino);
   }
 
   async function onTotp(e: FormEvent<HTMLFormElement>) {
@@ -74,7 +78,7 @@ export function LoginForm({
     if (!start()) return; // envio automático + clique não mandam o código duas vezes
     const { error: err } = await authClient.twoFactor.verifyTotp({ code });
     if (err) return fail('Código inválido. Tente de novo.');
-    window.location.replace(tela.destino);
+    window.location.replace(destino);
   }
 
   if (step === 'totp') {

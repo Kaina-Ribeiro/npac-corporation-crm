@@ -23,17 +23,19 @@ import {
   TIER_BY_INCOME_BAND,
   isLeader,
   isLegacyLeadSource,
+  papelNoLead,
   type AuthUser,
   type LeadUpdateInput,
 } from '@npac/shared';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { DB } from '../common/db/db.module.js';
+import { exigirSdrDoLead } from '../common/sdr-filtro.js';
 import { FieldCrypto } from '../common/crypto/field-crypto.js';
 import { logDoneMeeting, scheduleMeeting } from '../meetings/meetings.service.js';
 import { ReminderScheduler } from '../push/reminders.js';
 import { recordActivity } from './activity.js';
 import { LeadsRepository } from './leads.repository.js';
-import { recordSaleMark } from './sale-mark.js';
+import { directSalePartial, recordSaleMark, type SaleMethodKey } from './sale-mark.js';
 import type { RequestMeta } from './leads.service.js';
 import {
   assertIncomeStage,
@@ -98,6 +100,8 @@ export class LeadMutationsService {
     ];
     const result = await withUser(this.db, u.id, async (tx) => {
       const old = await lockLead(tx, id, input.version);
+      // No lead dos outros SDRs, quem é SDR e Closer age como closer (NPAC-90).
+      const comoCloser = papelNoLead(u, old) === 'CLOSER';
       const [current] = await tx
         .select({ key: pipelineStages.key })
         .from(pipelineStages)
@@ -125,7 +129,7 @@ export class LeadMutationsService {
         input.paymentAmountCents !== undefined &&
         keys.every((k) => (PAYMENT_COMPLETION_FIELDS as readonly string[]).includes(k));
       if (
-        u.role === 'CLOSER' &&
+        comoCloser &&
         !completing &&
         keys.some(
           (k) =>
@@ -197,7 +201,7 @@ export class LeadMutationsService {
         changed: stageChanged,
         input,
         old: old as StageState,
-        role: u.role,
+        papel: papelNoLead(u, old),
         closerId: old.closerId,
         leavingPayment: stageChanged && current!.key === 'AGENDOU_PAGAMENTO',
       });
@@ -230,11 +234,11 @@ export class LeadMutationsService {
             : 'lead.updated';
       // Closer sem reunião perde o lead ao tirá-lo de Agendou Pagamento, e a timeline só aceita
       // lead visível: ele registra antes. Os demais depois, para o aviso ir ao dono novo.
-      if (u.role === 'CLOSER') await recordActivity(tx, u, id, kind, fields, undefined, meta);
+      if (comoCloser) await recordActivity(tx, u, id, kind, fields, undefined, meta);
       // Agendou Pagamento sem reunião realizada (NPAC-65): a que já aconteceu entra antes da troca.
       if (stage.meetingDone) await logDoneMeeting(tx, u, old, stage.meetingDone);
       await tx.update(leads).set(patch).where(eq(leads.id, id));
-      if (u.role !== 'CLOSER') await recordActivity(tx, u, id, kind, fields, undefined, meta);
+      if (!comoCloser) await recordActivity(tx, u, id, kind, fields, undefined, meta);
       if (stage.notifyCloser)
         await recordActivity(tx, u, id, 'payment.pending', [], undefined, meta);
       // Mesma transação: se a reunião falhar, a etapa não muda.
@@ -256,8 +260,10 @@ export class LeadMutationsService {
       throw new BadRequestException('Informe a próxima ação');
     return withUser(this.db, u.id, async (tx) => {
       const old = await lockLead(tx, id, input.version);
-      // A data do pagamento combinado é do closer e da liderança (item 13).
-      if (u.role === 'SDR') {
+      exigirSdrDoLead(u, old);
+      // A data do pagamento combinado é do closer e da liderança (item 13); quem é SDR e Closer
+      // marca a data quando o closer do pagamento é ele (NPAC-90).
+      if (papelNoLead(u, old) === 'SDR' && old.closerId !== u.id) {
         const [stage] = await tx
           .select({ key: pipelineStages.key })
           .from(pipelineStages)
@@ -307,15 +313,24 @@ export class LeadMutationsService {
    * do pagamento (`leads.closer_id`), e o produto, um dele; a reunião realizada continua obrigatória.
    * Venda direta (NPAC-65, Igor 23/11/2026, "4.1A, 2.1A"): sem reunião realizada e fora de Agendou
    * Pagamento, o SDR escolhe o closer (`directSale.closerId`); a marcação fica sem reunião.
+   * Forma de pagamento (NPAC-96, Igor 01/12/2026, "1C"): no boleto, a renda extra vale R$ 0; quando o
+   * closer registrar, vale a forma dele. Venda direta não é Parcial (NPAC-65).
    */
   async markSale(
     u: AuthUser,
     id: string,
-    input: { version: number; productId: string; directSale?: { closerId: string } },
+    input: {
+      version: number;
+      productId: string;
+      method: SaleMethodKey;
+      directSale?: { closerId: string };
+    },
     meta: RequestMeta,
   ) {
+    if (input.directSale && input.method === 'PARTIAL') throw directSalePartial();
     return withUser(this.db, u.id, async (tx) => {
       const old = await lockLead(tx, id, input.version);
+      exigirSdrDoLead(u, old);
       const [current] = await tx
         .select({ key: pipelineStages.key })
         .from(pipelineStages)
@@ -381,7 +396,7 @@ export class LeadMutationsService {
         changed: true,
         input: {},
         old: old as StageState,
-        role: u.role,
+        papel: papelNoLead(u, old),
         closerId: old.closerId,
         leavingPayment,
       });
@@ -401,6 +416,7 @@ export class LeadMutationsService {
         sdrId: old.sdrId,
         productId: product.id,
         meetingId: meeting?.id ?? null,
+        method: input.method,
       });
       const fields = ['stageKey'];
       if (closerId !== old.closerId) fields.push('closerId');

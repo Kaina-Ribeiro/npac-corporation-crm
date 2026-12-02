@@ -34,12 +34,13 @@ test('HEAD convida usuário, vê auditoria e registra pedido LGPD', async ({ pag
   await page.getByLabel('Nome', { exact: true }).fill('Pessoa Convidada');
   await page.getByLabel('E-mail', { exact: true }).fill('convidada@npac.test');
   await page.getByLabel('Usuário', { exact: true }).fill('convidada');
-  // Head só dá SDR e Closer, sem o grupo do Acompanhamento; SDR não tem caixa (o cargo define).
+  // Head só dá SDR e Closer, sem o grupo do Acompanhamento; o SDR só tem "Atua como Closer" (NPAC-90).
   const cargo = page.getByLabel('Cargo', { exact: true });
   await expect(cargo.locator('option')).toHaveText(['SDR', 'Closer']);
   await expect(cargo.locator('optgroup')).toHaveAttribute('label', 'Comercial');
   await expect(page.getByText('Não vê valores de venda.')).toBeVisible();
   await expect(page.getByLabel('Atua como SDR', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Atua como Closer', { exact: true })).not.toBeChecked();
   await page.getByRole('button', { name: 'Convidar', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Senha temporária' })).toBeVisible();
   await expect(
@@ -52,8 +53,9 @@ test('HEAD convida usuário, vê auditoria e registra pedido LGPD', async ({ pag
   await expect(page.getByText('Ale agora é Closer')).toBeVisible();
   await page.getByLabel('Cargo de Ale').selectOption('SDR');
   await expect(page.getByText('Ale agora é SDR')).toBeVisible();
-  // SDR e Closer não têm caixa: o cargo define.
-  await expect(page.getByLabel('Atua como Closer para Ale')).toHaveCount(0);
+  // SDR e Closer têm só a caixa da outra função (NPAC-90).
+  await expect(page.getByLabel('Atua como Closer para Ale')).not.toBeChecked();
+  await expect(page.getByLabel('Atua como SDR para Ale')).toHaveCount(0);
   await expect(
     page
       .getByRole('listitem')
@@ -85,7 +87,7 @@ test('Diretoria convida Operação, que entra direto no módulo; caixas só na l
   await page.waitForURL(/\/dashboard/);
   await page.goto('/admin');
   page.on('dialog', (d) => void d.accept());
-  // "Atua como…" só em Head e Diretoria; Ronaldo é Head.
+  // As duas caixas em Head e Diretoria; Ronaldo é Head. O SDR só tem a de Closer (NPAC-90).
   const ronaldo = page.getByLabel('Atua como SDR para Ronaldo');
   await expect(ronaldo).not.toBeChecked();
   await ronaldo.check();
@@ -166,7 +168,6 @@ test.describe('colunas do pipeline', () => {
       'EM_FOLLOW',
       'AGENDADO_FOLLOW',
       'AGENDOU_PAGAMENTO',
-      'NO_SHOW',
       'VENDA',
       'PERDIDO',
     ].entries())

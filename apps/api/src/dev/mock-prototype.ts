@@ -226,7 +226,7 @@ const LEADS: Mock[] = [
     id: 'l12',
     nome: 'Renata Duarte',
     tier: 'P0',
-    stage: 'NO_SHOW',
+    stage: 'EM_FOLLOW',
     sdr: 'Ana',
     closer: 'Ronaldo',
     renda: 55000,
@@ -242,7 +242,7 @@ const LEADS: Mock[] = [
     id: 'l13',
     nome: 'Gustavo Paiva',
     tier: 'P2',
-    stage: 'NO_SHOW',
+    stage: 'EM_FOLLOW',
     sdr: 'Murilo',
     closer: 'Sônia',
     renda: 6500,
@@ -418,7 +418,7 @@ function bulk(): Mock[] {
       l.stage = l.ag === 'D' ? 'AGENDADO_DIRETO' : 'AGENDADO_FOLLOW';
     } else if (rnd() < 0.27) {
       l.call = { dia: callDia, hora, res: 'noshow' };
-      l.stage = 'NO_SHOW';
+      l.stage = 'EM_FOLLOW';
     } else {
       l.call = { dia: callDia, hora, res: 'feita' };
       if (rnd() < 0.5) {

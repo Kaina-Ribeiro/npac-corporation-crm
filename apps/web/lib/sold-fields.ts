@@ -39,6 +39,8 @@ export type SoldBody = {
   directSale?: { closerId: string };
   /** Sem a venda agora (NPAC-41): o produto vendido; o closer põe os valores depois. */
   soldProductId?: string;
+  /** Sem a venda agora (NPAC-96): a forma de pagamento; no boleto, sem renda extra do SDR. */
+  soldMethod?: SaleMethod;
   sale?: {
     closedOn: string;
     productId: string;
@@ -69,14 +71,16 @@ export function readSoldFields(form: FormData, requestKey: string): SoldBody {
   }
   const productId = get(SOLD.product);
   if (!productId) throw new Error('Escolha o produto vendido.');
-  if (form.get(SOLD.register) !== 'on') return { ...body, soldProductId: productId };
+  const method = get(SOLD.method) as SaleMethod;
+  if (!method) throw new Error('Escolha a forma de pagamento.');
+  if (direct && method === 'PARTIAL')
+    throw new Error('Venda direta é à vista, no cartão ou no boleto, sem entrada.');
+  if (form.get(SOLD.register) !== 'on')
+    return { ...body, soldProductId: productId, soldMethod: method };
 
   const closedOn = get(SOLD.closedOn);
   if (!closedOn) throw new Error('Informe a data da venda.');
   if (closedOn > spToday()) throw new Error('A data da venda não pode ser futura.');
-  const method = get(SOLD.method) as SaleMethod;
-  if (direct && method === 'PARTIAL')
-    throw new Error('Venda direta é à vista, no cartão ou no boleto, sem entrada.');
   const totalCents = parseCents(get(SOLD.total));
   const deferred = deferredMethod(method);
   const entryCents = method === 'PARTIAL' ? parseCents(get(SOLD.entry)) : 0;

@@ -17,6 +17,8 @@ export type LeadDTO = {
   tier: Tier;
   stageKey: StageKey;
   sdr: { id: string; name: string };
+  /** Quem é SDR e Closer (NPAC-90), num lead de outro SDR: age como closer (só sai para ele). */
+  comoCloser?: true;
   closer: { id: string; name: string } | null;
   nextContactAt: string | null;
   summary: string | null;
@@ -36,6 +38,10 @@ export type LeadDTO = {
   saleToRegister: boolean;
   /** Produto vendido informado no cadastro da venda a registrar (NPAC-41); pré-preenche a venda. */
   soldProductId: string | null;
+  /** NPAC-91: horário do último no-show do lead; a marca "No-show DD/MM" fica para sempre (3B). */
+  ultimoNoShow: string | null;
+  /** NPAC-91: no Agendado, o horário da última reunião se ela foi realizada (aviso do card, 2A). */
+  reuniaoRealizada: string | null;
   version: number;
   createdAt: string;
 };
@@ -111,6 +117,9 @@ export type PipelineLead = Pick<
   | 'nextContactAt'
   | 'saleToRegister'
   | 'paymentToComplete'
+  | 'ultimoNoShow'
+  | 'reuniaoRealizada'
+  | 'comoCloser'
 >;
 export type PipelineDTO = {
   stage: LeadCatalog['stages'][number];

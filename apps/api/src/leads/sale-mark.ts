@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { deals, meetings, pipelineStages, products, sdrSaleMarks, type Tx } from '@npac/db';
-import type { AuthUser } from '@npac/shared';
+import { deals, meetings, pipelineStages, products, sdrSaleMarks, user, type Tx } from '@npac/db';
+import { sdrECloser, type AuthUser } from '@npac/shared';
 import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 
 /** Venda direta do SDR (NPAC-65, Igor 23/11/2026): só à vista, no cartão ou no boleto, sem entrada. */
@@ -17,11 +17,18 @@ export async function assertDirectSaleMethod(tx: Tx, leadId: string, method: str
   if (row?.direct) throw directSalePartial();
 }
 
+/** Formas de pagamento da venda (as mesmas de `deals.method`). */
+export const SALE_METHOD_KEYS = ['PIX', 'CARD', 'BANK_SLIP', 'PARTIAL'] as const;
+export type SaleMethodKey = (typeof SALE_METHOD_KEYS)[number];
+
 /**
  * Venda marcada pelo SDR (NPAC-48): grava a renda extra do SDR do lead com o valor do catálogo de
  * hoje (1A). Vale para "Marcar venda" na ficha, para o cadastro em Venda Fechada e para a venda
  * registrada de um lead em Agendou Pagamento (NPAC-59). A saída (lead deixa a Venda, venda
  * estornada) é por gatilho no banco (0066).
+ * Forma de pagamento (NPAC-96, Igor 01/12/2026, "1C"): no boleto, a renda vale R$ 0. Quem decide é o
+ * gatilho `sdr_sale_marks_bonus` (0102): com a venda já registrada, vale a forma do registro; sem
+ * ela, a que o SDR escolheu (`method`), trocada pela do closer quando ele registrar.
  */
 export async function recordSaleMark(
   tx: Tx,
@@ -33,13 +40,22 @@ export async function recordSaleMark(
     /** Nulo = venda direta, sem reunião (NPAC-65). */
     meetingId: string | null;
     markedAt?: Date;
+    /** A que o SDR escolheu; sem ela (venda já registrada), o banco usa a do registro. */
+    method?: SaleMethodKey;
   },
 ) {
   const [p] = await tx
     .select({ bonusCents: products.sdrBonusCents })
     .from(products)
     .where(eq(products.id, mark.productId));
-  await tx.insert(sdrSaleMarks).values({ ...mark, bonusCents: p?.bonusCents ?? 0, markedBy: u.id });
+  const catalogo = p?.bonusCents ?? 0;
+  await tx.insert(sdrSaleMarks).values({
+    ...mark,
+    method: mark.method ?? null,
+    catalogBonusCents: catalogo,
+    bonusCents: catalogo,
+    markedBy: u.id,
+  });
 }
 
 /**
@@ -79,6 +95,47 @@ export async function recordPaymentSaleMark(
     sdrId: lead.sdrId,
     productId: lead.paymentProductId,
     meetingId: meeting.id,
+  });
+}
+
+/**
+ * NPAC-90 (Igor, 01/12/2026, "A"): quem é SDR e Closer ganha a renda extra de SDR sempre que vende um
+ * lead dele, mesmo sem "Marcar venda". Venda registrada com ele de closer, no lead em que ele é o SDR
+ * e atua como SDR: marcação com o produto da venda, ligada à reunião realizada mais recente (sem ela,
+ * nula, como a venda direta), na data do registro. Quem é só Closer não ganha, e a liderança segue
+ * como antes (a pergunta foi sobre o Murilo); com marcação ativa (já marcou, ou veio de Agendou
+ * Pagamento), nada muda.
+ */
+export async function recordOwnLeadSaleMark(
+  tx: Tx,
+  u: AuthUser,
+  lead: { id: string; sdrId: string },
+  sale: { closerId: string; productId: string },
+) {
+  if (lead.sdrId !== sale.closerId) return;
+  const [dono] = await tx
+    .select({ role: user.role, canProspect: user.canProspect, canClose: user.canClose })
+    .from(user)
+    .where(and(eq(user.id, lead.sdrId), eq(user.active, true)));
+  if (!dono || !sdrECloser(dono)) return;
+  const [active] = await tx
+    .select({ id: sdrSaleMarks.id })
+    .from(sdrSaleMarks)
+    .where(and(eq(sdrSaleMarks.leadId, lead.id), isNull(sdrSaleMarks.canceledAt)));
+  if (active) return;
+  const [meeting] = await tx
+    .select({ id: meetings.id })
+    .from(meetings)
+    .where(
+      and(eq(meetings.leadId, lead.id), eq(meetings.outcome, 'DONE'), isNull(meetings.canceledAt)),
+    )
+    .orderBy(desc(meetings.scheduledAt), desc(meetings.id))
+    .limit(1);
+  await recordSaleMark(tx, u, {
+    leadId: lead.id,
+    sdrId: lead.sdrId,
+    productId: sale.productId,
+    meetingId: meeting?.id ?? null,
   });
 }
 

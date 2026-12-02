@@ -87,14 +87,19 @@ describe('convite', () => {
     }
   });
 
-  it('Acompanhamento sem perfil, caixa contrária ou perfil em outro cargo: 400', async () => {
+  it('Acompanhamento sem perfil, tirar a função do cargo ou perfil em outro cargo: 400', async () => {
     const semPerfil = await convidar(diretor, { role: 'ACOMPANHAMENTO' });
     expect(semPerfil.status).toBe(400);
     expect(semPerfil.body.message).toBe('Escolha o perfil do Acompanhamento');
-    const contraria = await convidar(diretor, { role: 'SDR', canClose: true });
-    expect(contraria.status).toBe(400);
-    expect(contraria.body.message).toBe('Esse cargo não aceita essa opção');
-    expect((await convidar(diretor, { role: 'CLOSER', canProspect: true })).status).toBe(400);
+    // Desde o NPAC-90 o SDR pode atuar como Closer e o Closer como SDR; a função do cargo não sai.
+    const semFuncao = await convidar(diretor, { role: 'SDR', canProspect: false });
+    expect(semFuncao.status).toBe(400);
+    expect(semFuncao.body.message).toBe('Esse cargo não aceita essa opção');
+    expect((await convidar(diretor, { role: 'CLOSER', canClose: false })).status).toBe(400);
+    expect(
+      (await convidar(diretor, { role: 'ACOMPANHAMENTO', perfil: 'MENTOR', canClose: true }))
+        .status,
+    ).toBe(400);
     expect((await convidar(diretor, { role: 'SDR', perfil: 'OPERACAO' })).status).toBe(400);
     expect((await owner`select 1 from "user" where email like '%@cargo.test'`).length).toBe(0);
   });
@@ -146,10 +151,18 @@ describe('troca de cargo', () => {
     expect(await gravado(ids.ale!)).toMatchObject({ can_prospect: true, can_close: false });
   });
 
-  it('caixa contrária ao cargo atual é recusada', async () => {
-    const r = await patch(ids.ale!, { canClose: true }, head);
+  it('a função do cargo não sai; a caixa da outra função o Head marca (NPAC-90)', async () => {
+    const r = await patch(ids.ale!, { canProspect: false }, head);
     expect(r.status).toBe(400);
     expect(r.body.message).toBe('Esse cargo não aceita essa opção');
+    expect((await patch(ids.ale!, { canClose: true }, head)).status).toBe(200);
+    expect(await gravado(ids.ale!)).toMatchObject({
+      role: 'SDR',
+      can_prospect: true,
+      can_close: true,
+    });
+    expect((await patch(ids.ale!, { canClose: false }, head)).status).toBe(200);
+    expect(await gravado(ids.ale!)).toMatchObject({ can_prospect: true, can_close: false });
   });
 
   it('virar Acompanhamento exige perfil e grava junto; sair apaga o perfil', async () => {
@@ -251,12 +264,12 @@ describe('pedido de acesso', () => {
     });
   });
 
-  it('aprovar sem perfil ou com caixa contrária é recusado e o pedido fica', async () => {
+  it('aprovar sem perfil ou tirando a função do cargo é recusado e o pedido fica', async () => {
     await pedir();
     const id = await pedidoId();
     const url = `/api/admin/access-requests/${id}/approve`;
     expect((await h.post(url, { role: 'ACOMPANHAMENTO' }, diretor)).status).toBe(400);
-    expect((await h.post(url, { role: 'CLOSER', canProspect: true }, head)).status).toBe(400);
+    expect((await h.post(url, { role: 'CLOSER', canClose: false }, head)).status).toBe(400);
     expect((await h.post(url, { role: 'ACOMPANHAMENTO', perfil: 'MENTOR' }, head)).status).toBe(
       403,
     );

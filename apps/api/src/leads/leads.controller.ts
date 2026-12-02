@@ -29,6 +29,7 @@ import { Can } from '../auth/can.decorator.js';
 import { CurrentUser, type SessionUser } from '../auth/current-user.decorator.js';
 import { LeadsService, type RequestMeta } from './leads.service.js';
 import { LeadMutationsService } from './lead-mutations.service.js';
+import { SALE_METHOD_KEYS } from './sale-mark.js';
 
 const MAX_PAGE_SIZE = 100;
 
@@ -80,6 +81,8 @@ const saleMarkSchema = z
   .object({
     version: z.number().int().positive(),
     productId: z.uuid(),
+    // Forma de pagamento (NPAC-96, "1C"): no boleto, a venda não dá a renda extra do SDR.
+    method: z.enum(SALE_METHOD_KEYS, { error: 'Escolha a forma de pagamento' }),
     // Venda direta (NPAC-65): sem reunião, o SDR escolhe o closer que põe o valor.
     directSale: z
       .object({ closerId: z.string().min(1) })

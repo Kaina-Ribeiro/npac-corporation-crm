@@ -62,9 +62,17 @@
       "types": "./dist/dashboard-mes.d.ts",
       "default": "./dist/dashboard-mes.js"
     },
+    "./painel": {
+      "types": "./dist/painel.d.ts",
+      "default": "./dist/painel.js"
+    },
     "./profile": {
       "types": "./dist/profile.d.ts",
       "default": "./dist/profile.js"
+    },
+    "./volta": {
+      "types": "./dist/volta.d.ts",
+      "default": "./dist/volta.js"
     },
     "./novidades": {
       "types": "./dist/novidades.d.ts",
@@ -77,6 +85,10 @@
     "./acessos": {
       "types": "./dist/acessos.d.ts",
       "default": "./dist/acessos.js"
+    },
+    "./leads-importacao": {
+      "types": "./dist/leads-importacao.d.ts",
+      "default": "./dist/leads-importacao.js"
     }
   },
   "scripts": {

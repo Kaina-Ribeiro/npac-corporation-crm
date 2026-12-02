@@ -95,6 +95,7 @@ test('SDR marca a venda só com o produto, closer põe o valor, renda no Dashboa
   expect(labels.join(' ')).not.toContain('R$');
   await expect(form.getByText('Sônia recebe o aviso para registrar o valor.')).toBeVisible();
   await product.selectOption({ label: 'Nação Padrão' });
+  await form.getByLabel('Forma de pagamento', { exact: true }).selectOption('PIX');
   await form.scrollIntoViewIfNeeded();
   await shots(page, 'venda-sdr-marcar');
   await form.getByRole('button', { name: 'Marcar venda', exact: true }).click();

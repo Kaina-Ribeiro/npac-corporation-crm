@@ -18,12 +18,16 @@ import {
   type Db,
   type Tx,
 } from '@npac/db';
-import type { AuthUser } from '@npac/shared';
+import { isLeader, soSdr, type AuthUser } from '@npac/shared';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { DB } from '../common/db/db.module.js';
 import { recordActivity } from '../leads/activity.js';
 import { lockLead } from '../leads/lead-mutations.service.js';
-import { assertDirectSaleMethod, recordPaymentSaleMark } from '../leads/sale-mark.js';
+import {
+  assertDirectSaleMethod,
+  recordOwnLeadSaleMark,
+  recordPaymentSaleMark,
+} from '../leads/sale-mark.js';
 import { assertIncomeKnown } from '../leads/stage-fields.js';
 import { AvisosScheduler } from '../mentoria/avisos.scheduler.js';
 import { InscricaoDaVenda } from '../mentoria/venda/inscricao-da-venda.js';
@@ -51,7 +55,8 @@ export async function insertSale(
   closedAt?: Date,
   inscricao?: InscricaoDaVenda,
 ) {
-  if (u.role === 'CLOSER' && input.closerId !== u.id) throw new ForbiddenException();
+  // Fora da liderança, a venda é sempre de quem registra (o closer; quem é SDR e Closer, NPAC-90).
+  if (!isLeader(u.role) && input.closerId !== u.id) throw new ForbiddenException();
   await assertIncomeKnown(tx, lead.id, 'registrar a venda');
   const [product] = await tx
     .select({ id: products.id, name: products.name, priceCents: products.priceCents })
@@ -152,7 +157,7 @@ export class FinanceService {
   ) {}
   /** SDR não vê R$ de venda (item 13): sem o preço e sem a ordem por preço. */
   async catalog(u: AuthUser) {
-    const sdr = u.role === 'SDR';
+    const sdr = soSdr(u);
     const rows = await withUser(this.db, u.id, (tx) =>
       tx
         .select({
@@ -210,6 +215,8 @@ export class FinanceService {
       const d = await insertSale(tx, u, lead, input, hash, undefined, this.inscricao);
       // Vinda de Agendou Pagamento com o produto do SDR: a renda extra dele (NPAC-59).
       await recordPaymentSaleMark(tx, u, lead);
+      // Quem é SDR e Closer vendendo um lead dele: a renda extra de SDR (NPAC-90, "A").
+      await recordOwnLeadSaleMark(tx, u, lead, input);
       // Saiu de Agendou Pagamento (NPAC-38): o combinado vira a venda e deixa de ser estado do lead.
       await tx
         .update(leads)

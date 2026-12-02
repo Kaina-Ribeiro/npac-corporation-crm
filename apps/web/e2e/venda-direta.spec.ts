@@ -80,6 +80,11 @@ test('ficha: o SDR marca a venda direta e a closer escolhida vê no Hoje', async
   expect(labels).not.toContain('Mentoria RDV');
   expect(labels.join(' ')).not.toContain('R$');
   await product.selectOption({ label: 'Nação Padrão' });
+  // Venda direta não é Parcial (NPAC-65); a forma é obrigatória (NPAC-96).
+  const forma = form.getByLabel('Forma de pagamento', { exact: true });
+  const formas = (await forma.locator('option').allTextContents()).map((t) => t.trim());
+  expect(formas).toEqual(['Escolha a forma de pagamento', 'Pix', 'Cartão', 'Boleto parcelado']);
+  await forma.selectOption('CARD');
   await expect(
     form.getByText(
       'Venda sem reunião, à vista, no cartão ou no boleto. O lead vai para Venda e Sônia recebe o aviso para registrar o valor.',
@@ -132,6 +137,7 @@ test('cadastro em Venda Fechada como venda direta (4.3A)', async ({ page }) => {
   );
   await page.getByLabel('Closer', { exact: true }).selectOption({ label: 'Sônia' });
   await page.getByLabel('Produto vendido', { exact: true }).selectOption({ label: 'Nação Padrão' });
+  await page.getByLabel('Forma de pagamento', { exact: true }).selectOption('PIX');
   await shots(page, 'venda-direta-cadastro');
   await page.getByRole('button', { name: 'Cadastrar lead', exact: true }).click();
   await page.waitForURL(/\/leads\/[0-9a-f-]{36}$/);

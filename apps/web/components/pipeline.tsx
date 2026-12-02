@@ -47,6 +47,14 @@ import { showToast } from './toast';
 let aberturas = 0;
 
 /** O card na coluna nova: na hora do clique e de novo quando a API confirma (idempotente). */
+/** "01/12": dia das marcas do card (NPAC-91). */
+const dayMonth = (s: string) =>
+  new Date(s).toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit',
+    month: '2-digit',
+  });
+
 function moveCard(cols: PipelineDTO, lead: PipelineLead, target: string): PipelineDTO {
   return cols.map((c) => {
     const had = c.items.some((l) => l.id === lead.id);
@@ -65,6 +73,7 @@ export function Pipeline({
   canCreate,
   canEditColumns = false,
   role,
+  duas,
   cookie,
   initialHidden,
   prefs,
@@ -75,6 +84,8 @@ export function Pipeline({
   catalog: LeadCatalog;
   canCreate: boolean;
   role: Role;
+  /** Quem é SDR e Closer (NPAC-90): `role` vem como SDR e também registra venda. */
+  duas?: boolean;
   /** Cookie da pessoa com as colunas ocultas (pedido do Igor, 10/11/2026). */
   cookie: string;
   initialHidden: StageKey[];
@@ -93,7 +104,7 @@ export function Pipeline({
     (cols, m: { lead: PipelineLead; target: string }) => moveCard(cols, m.lead, m.target),
   );
   const [, startTransition] = useTransition();
-  const canRegister = can({ role }, 'sale:register');
+  const canRegister = can({ role, canClose: duas }, 'sale:register');
   const [active, setActive] = useState<StageKey>((initialCol as StageKey) ?? 'SONDAGEM');
   // Etapas vivas (o editor de colunas muda a lista) e as ocultas pela pessoa: coluna nova aparece.
   const [stages, setStages] = useState(catalog.stages);
@@ -458,6 +469,20 @@ export function Pipeline({
                 {l.paymentToComplete && (
                   <div className="mt-2">
                     <span className="sale-pending">Pagamento a completar</span>
+                  </div>
+                )}
+                {(l.reuniaoRealizada || l.ultimoNoShow) && (
+                  // NPAC-91 (Igor, 01/12/2026): no Agendado, o aviso de reunião realizada ("2A", mover o
+                  // lead); o último no-show fica para sempre, como histórico ("3B", cinza: sem alarme).
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {l.reuniaoRealizada && (
+                      <span className="sale-pending">
+                        Reunião realizada {dayMonth(l.reuniaoRealizada)}
+                      </span>
+                    )}
+                    {l.ultimoNoShow && (
+                      <span className="role role-TAG">No-show {dayMonth(l.ultimoNoShow)}</span>
+                    )}
                   </div>
                 )}
                 <p className="my-2 text-xs text-ink2">

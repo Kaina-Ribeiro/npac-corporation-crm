@@ -1,5 +1,6 @@
 import 'server-only';
 import type { AccessArea } from '@npac/shared/enums';
+import { voltaSegura } from '@npac/shared/volta';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { LAST_USER_COOKIE } from '@/lib/last-user';
@@ -19,16 +20,22 @@ async function lastUser() {
   return validLastUser((await cookies()).get(LAST_USER_COOKIE)?.value);
 }
 
-/** Quem já está logado segue para a área da tela. */
-async function semSessao(area: AccessArea) {
-  if (await getSession()) redirect(LOGIN_AREA[area].destino);
+/** Quem já está logado segue para a área da tela (ou para a tela pedida, `destino`). */
+async function semSessao(area: AccessArea, destino = LOGIN_AREA[area].destino) {
+  if (await getSession()) redirect(destino);
 }
 
-export async function LoginPage({ area }: { area: AccessArea }) {
-  await semSessao(area);
+/**
+ * `volta` (NPAC-92): a tela que a pessoa abriu sem sessão (o `proxy.ts` põe na URL). Inválida ou
+ * de outro site, o login segue para a área da tela, como antes.
+ */
+export async function LoginPage({ area, volta }: { area: AccessArea; volta?: string | string[] }) {
+  const destino =
+    (typeof volta === 'string' ? voltaSegura(volta) : null) ?? LOGIN_AREA[area].destino;
+  await semSessao(area, destino);
   return (
     <AuthShell area={area} outraTela>
-      <LoginForm lastUser={await lastUser()} area={area} />
+      <LoginForm lastUser={await lastUser()} area={area} destino={destino} />
     </AuthShell>
   );
 }

@@ -1,4 +1,5 @@
 import { isLeader } from '@npac/shared/enums';
+import { soSdr } from '@npac/shared/permissions';
 import type { LeadCatalog, ProductDTO, ReportDTO } from '@npac/shared';
 import { readPrefs, reportRules, writePrefs } from '@npac/shared/screen-prefs';
 import { cookies } from 'next/headers';
@@ -48,6 +49,8 @@ export default async function ReportsPage() {
       products={products}
       role={me.role}
       head={isLeader(me.role)}
+      comoSdr={me.canProspect}
+      soSdr={soSdr(me)}
       prefs={{ cookie, value: writePrefs(saved, rules), force }}
       initialFilters={saved}
       photos={photos}

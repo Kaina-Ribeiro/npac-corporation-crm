@@ -173,7 +173,8 @@ describe('arquivo NOVIDADES', () => {
       expect(tudo, x.id).not.toMatch(/\d[\d\s().-]{7,}\d/);
       expect(x.titulo.trim(), x.id).not.toBe('');
       expect(x.texto.trim(), x.id).not.toBe('');
-      if (x.href) expect(x.href, x.id).toMatch(/^\/(?!\/)[\w\-/]*$/);
+      // Caminho interno, com no máximo uma aba pela URL (`/admin?aba=usuarios`).
+      if (x.href) expect(x.href, x.id).toMatch(/^\/(?!\/)[\w\-/]*(\?aba=[a-z]+)?$/);
       expect(x.para.length, x.id).toBeGreaterThan(0);
     }
   });

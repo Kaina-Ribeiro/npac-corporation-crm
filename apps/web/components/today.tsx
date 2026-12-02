@@ -14,6 +14,7 @@ import {
 import { readPreference, savePreference } from '@/lib/user-cookie';
 import { button, control, Field, FormError, quietButton } from './crm-ui';
 import { useCrmRefresh } from './shell/live-updates';
+import type { NoShowMeeting } from './no-show-dialog';
 import { SEM_FOTOS, type TeamPhotos } from './avatar';
 import { MeetingReminder } from './meeting-reminder';
 import { MeetingAction, QuickAction } from './today-quick-action';
@@ -23,6 +24,14 @@ const TaskCompleteDialog = dynamic(
   () => import('./task-complete-dialog').then((m) => m.TaskCompleteDialog),
   { ssr: false },
 );
+
+// NPAC-91: o próximo passo do No-show e a pergunta depois da Realizada, só quando abrem.
+const NoShowDialog = dynamic(() => import('./no-show-dialog').then((m) => m.NoShowDialog), {
+  ssr: false,
+});
+const RealizadaDialog = dynamic(() => import('./realizada-dialog').then((m) => m.RealizadaDialog), {
+  ssr: false,
+});
 
 const SP = 'America/Sao_Paulo';
 const when = (at: string | null) =>
@@ -238,6 +247,10 @@ export function Today({
   const [error, setError] = useState('');
   /** Tarefa de lead sendo concluída (NPAC-67): a janelinha pede o que aconteceu e o próximo passo. */
   const [completing, setCompleting] = useState<TodayDTO['tasks'][number] | null>(null);
+  /** NPAC-91: reunião que recebe o No-show; a janelinha pede o próximo passo. */
+  const [noShow, setNoShow] = useState<NoShowMeeting | null>(null);
+  /** NPAC-91, "2B/2A": depois da Realizada, pergunta para onde vai o lead (pode fechar). */
+  const [realizada, setRealizada] = useState<{ leadId: string; leadName: string } | null>(null);
   // Relógio do navegador para a marca "agora" da agenda: só depois de montar (sem divergir do
   // HTML do servidor) e a cada 30 s, junto com a passagem do que venceu para Atrasados.
   const [now, setNow] = useState<number | null>(null);
@@ -275,8 +288,10 @@ export function Today({
     try {
       await clientApi(path, method, body);
       await load();
+      return true;
     } catch (e) {
       setError((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -301,11 +316,11 @@ export function Today({
 
   const contactActions = (l: TodayDTO['contacts'][number]) => (
     <>
-      {quick && (
+      {quick && !l.comoCloser && (
         <QuickAction
           version={l.version}
           busy={busy}
-          run={(body) => action(`/api/leads/${l.id}/quick-action`, 'POST', body)}
+          run={async (body) => void (await action(`/api/leads/${l.id}/quick-action`, 'POST', body))}
         />
       )}
       <OpenLead href={`/leads/${l.id}`} name={l.name} />
@@ -316,8 +331,24 @@ export function Today({
       version={m.version}
       scheduledAt={m.scheduledAt}
       busy={busy}
-      outcome={(body) => action(`/api/meetings/${m.id}/outcome`, 'POST', body)}
-      reschedule={(body) => action(`/api/meetings/${m.id}`, 'PATCH', body)}
+      outcome={async (body) => {
+        // NPAC-91 (Igor, "1A"): o SDR e a liderança escolhem o próximo passo; o closer marca direto.
+        if (body.outcome === 'NO_SHOW' && !m.comoCloser) {
+          setNoShow({
+            id: m.id,
+            version: m.version,
+            leadId: m.leadId,
+            leadName: m.name,
+            scheduledAt: m.scheduledAt,
+            closerId: m.closer.id,
+          });
+          return;
+        }
+        const ok = await action(`/api/meetings/${m.id}/outcome`, 'POST', body);
+        // "2B/2A": depois da Realizada, "Mover para" (a ficha) ou "Agora não" (segue no Hoje).
+        if (ok && body.outcome === 'DONE') setRealizada({ leadId: m.leadId, leadName: m.name });
+      }}
+      reschedule={async (body) => void (await action(`/api/meetings/${m.id}`, 'PATCH', body))}
     />
   );
   const completeTask = (t: TodayDTO['tasks'][number]) => (
@@ -329,7 +360,7 @@ export function Today({
       onClick={() =>
         // Tarefa de lead, para quem edita o lead: pede o próximo passo (NPAC-67). Tarefa pessoal
         // e o closer (não muda contato nem agenda) concluem direto, como antes.
-        quick && t.leadId
+        quick && t.leadId && !t.comoCloser
           ? setCompleting(t)
           : void action(
               t.leadId ? `/api/leads/${t.leadId}/tasks/${t.id}` : `/api/tasks/${t.id}`,
@@ -512,6 +543,15 @@ export function Today({
           onClose={() => setCompleting(null)}
         />
       )}
+      {noShow && (
+        <NoShowDialog
+          meeting={noShow}
+          team={catalog.team}
+          onSaved={() => void load().catch((e: Error) => setError(e.message))}
+          onClose={() => setNoShow(null)}
+        />
+      )}
+      {realizada && <RealizadaDialog {...realizada} onClose={() => setRealizada(null)} />}
 
       {/* Fila de trabalho à esquerda, agenda do dia à direita (empilha abaixo de xl). */}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] 3xl:grid-cols-[minmax(0,1fr)_480px]">

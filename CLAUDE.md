@@ -39,9 +39,21 @@ pnpm 12 + Turborepo, Node ≥22, Postgres 16 no Docker. Prefixos: `api/` = `apps
   env Zod `api/config/env.ts`
 - **Leads:** rotas/leitura/escrita `api/leads/leads.controller.ts`, `leads.service.ts`,
   `lead-mutations.service.ts` · filtros/SQL `leads.repository.ts` · timeline+audit
-  `activity.ts` (`recordActivity`) · notas/tarefas `lead-activity.*`
+  `activity.ts` (`recordActivity`) · notas/tarefas `lead-activity.*` · **importar em lote** (NPAC-94, Igor 01/12/2026
+  "1C, 2A, 3A, 4A, 5A, 6B", plano `docs/plans/npac-94-importar-leads.md`): tela `/leads/importar`
+  (`components/importar-leads.tsx`, 3 passos; botão "Importar" ao lado de "Novo lead") para a liderança (escolhe o SDR da
+  lista) e quem atua como SDR (para si); leitura `sh/leads-importacao.ts` (`@npac/shared/leads-importacao`, sem zod;
+  CSV com vírgula, ponto e vírgula ou tab pelo `sh/csv-ler.ts`; títulos reconhecidos; sem títulos A = Nome e B = Telefone;
+  renda por `lerRenda`: vazia = Descobrindo, abaixo de R$ 5 mil é erro; até 2.000 linhas); API `api/leads/lead-import.*`:
+  `POST /leads/import/preview` (novo, já no CRM sem dizer de quem, erro), `POST /leads/import` (`{ texto, sdrId?, source,
+sourceOther? }`; refaz a leitura na transação com os locks do cadastro, pula quem já existe, grava em Criando
+  Relacionamento com o próximo contato às 23:59 de hoje para cair no Hoje, auditoria `lead.import` só com contagens),
+  `POST /leads/import/planilha` (.xlsx em base64 → texto, `lead-import-planilha.ts`) e `GET /leads/import/modelo`
+  (modelo com a renda em lista); corpo até 6 MB (`app.setup.ts`). O histórico grava `lead.imported` (0101), que **não
+  gera aviso** (o `notify_from_timeline` só avisa os tipos da lista dele): importar 500 leads não vira 500 pushes
 - **Resto da API:** reuniões `api/meetings/*` (`cancel.ts` = SQL restrito) · vendas/parcelas/estorno
   `api/finance/finance.service.ts` · relatórios/dashboard/CSV/feed `api/finance/reports.service.ts` ·
+  painel comercial `api/finance/painel.ts` (NPAC-97) ·
   Hoje `api/today/*` · avisos/filtros salvos `api/notifications/notifications.ts`, `views.ts` ·
   chat/handoff/equipe/playbook `api/collab/*` · admin `api/admin/users.ts`, `catalog.ts`, `lgpd.ts`,
   `access-requests.ts` · SSE `api/events/events.controller.ts` + contador `revision.service.ts` · import Firebase `api/import/*` ·
@@ -107,6 +119,25 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   da busca e do cookie em `lib/report-presets.ts` (`periodFilters`, `periodPrefs`). Mês escolhido: borda dourada, atalhos
   sem marca e os balões pretos sem o "Hoje" no fim da linha (`ateHoje`). Testes: `shared/test/dashboard-mes.test.ts`,
   `api/test/dashboard-mes.e2e.test.ts`, `e2e/dashboard-mes.spec.ts`, `e2e/mobile-layout-dashboard-mes.spec.ts`.
+- **Painel comercial** (NPAC-97, 01/12/2026; plano `docs/plans/npac-97-painel-comercial.md`, 5 partes; **Parte 1 pronta:
+  dados, ainda sem tela**): as contas da planilha "CONTROLE COMERCIAL" do gestor, calculadas das reuniões do CRM.
+  `POST /reports/painel` `{ month?: 'AAAA-MM' }` (`@Can('report:all')`: só Head e Diretoria; SDR e closer 403; sem mês = o
+  atual; mês futuro 400 "Escolha um mês que já passou"; auditoria `report.painel` sem dados) devolve o `PainelDTO`: `resumo`
+  (`atual` × `anterior`), `porCloser`, `porOrigem`, `porPerfil` (P0, P1, P2, DESCOBRINDO, sempre as quatro) e `conferencia`.
+  Só contagens e nomes da equipe, nada do lead. **Consulta própria** em `api/finance/painel.ts` (`painelDados(tx, mes,
+agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Relatórios (`reports.service.ts` e
+  `test/reports-legacy.ts` não mudam). Regras: uma linha por reunião **não cancelada** de lead não apagado, pela **data
+  da reunião** (`scheduled_at`), no mês inteiro de Brasília contra o mês anterior inteiro (o Dashboard conta pelo dia do
+  resultado e compara os mesmos dias). **Feita** = `DONE` e a primeira realizada do lead (horário, id, em qualquer mês,
+  NPAC-83); as outras realizadas são **repetidas** (só em Marcadas e na Conferência). A feita se divide pela **etapa
+  atual** do lead: Ganho = `VENDA` (também a venda a registrar), Agendou = `AGENDOU_PAGAMENTO`, Perda = o resto; sempre
+  Feitas = Ganhos + Perdas + Agendou, e o número de um mês passado muda quando o lead anda (estorno vira perda).
+  Marcadas = todas do mês, também as futuras; "sem resultado" = sem resultado e horário já passado. Contas puras em
+  `sh/painel.ts` (`@npac/shared/painel`, sem zod nem importação, fora do barril): `taxa` em pontos-base, **`null` com
+  divisor zero** (a tela mostra "-", nunca 0%), `noShow` = no show ÷ marcadas (4A), `conversao` = ganhos ÷ feitas,
+  `feitasPorMarcadas`, `ganhosPorMarcadas`, `conversaoFechada` = ganhos ÷ (ganhos + perdas), `variacao` ("+12", "-15",
+  "+6,8 pp"). Testes: `shared/test/painel.test.ts`, `api/test/painel.e2e.test.ts` (o cenário chama `painelDados` com um
+  "agora" fixo; a rota usa o relógio de verdade).
 - **Cores e contraste** (achados de design de 17/11/2026, plano `docs/plans/achados-design-17-11.md`): todo texto
   passa de 4,5:1 (WCAG AA) no claro e no escuro. Cada cor tem um significado: **dourado = marca, progresso e
   seleção** (barras da jornada, do PME e das metas; `--gold-deep` em barra/borda, `--gold-text` em texto dourado);
@@ -433,6 +464,17 @@ grave em tabela vigiada ao recarregar (laço de avisos); se precisar, só quando
 `reports.e2e.test.ts`; mexeu na busca, esse teste diz se algum número mudou (mudança de número pedida: altere a
 cópia no mesmo PR). `GET /team` usa `peopleOfMonth(tx)` (só por
 SDR e por closer). Índices só com plano que os use (`explain` no `npac_e2e_perf`): 0063.
+**Relatório do SDR em Excel** (NPAC-95, Igor 01/12/2026, "1A, 2A, 3A, 4A, 5B"; plano `docs/plans/npac-95-relatorio-sdr.md`):
+`POST /reports/sdr-xlsx` (mesmo corpo da busca; usa só período e SDR) em `api/finance/sdr-report.service.ts`. Liderança:
+o SDR escolhido ou, sem SDR, a equipe toda (aba "Equipe" + uma aba por SDR + "Conferência dos ganhos" com a coluna SDR);
+quem atua como SDR (também o SDR e Closer): sempre o dele; só Closer 403. Os números saem das **mesmas consultas da
+tela** (`baseCtes`, `metricsSql`, `people`, `sdrSales`, `sdrSaleBonus`, exportadas de `reports.service.ts`) em
+`api/finance/sdr-report.ts`; venda do SDR = a que ele marcou ou a registrada sem marcação (3A); bloco financeiro e
+faturamento por closer só para a liderança; desconto = `catalog_price_cents − total_cents`; conversão por perfil = turma
+dos leads recebidos no período até hoje. Excel (cores, R$, %, A4) em `api/finance/sdr-report-xlsx.ts` (`exceljs`). Na
+tela, "Exportar relatório do SDR/da equipe/meu relatório (Excel)" (`components/reports.tsx`); o só SDR não tem mais o CSV
+do período. Testes `api/test/relatorio-sdr.e2e.test.ts` (confere com `/reports/search` e a soma da conferência).
+Na conferência, a venda no boleto sai como "Venda no boleto: não gera renda extra", sem contar (NPAC-96).
 
 Next 16 tem APIs incompatíveis: em dúvida, `web/node_modules/next/dist/docs/`. Valor exportado de
 módulo `'use client'` não é legível em server component: constantes compartilhadas ficam em arquivo
@@ -530,14 +572,37 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   `api/admin/cargo.ts` em convite, aprovação de pedido e PATCH (mesmo schema `sh/schemas/account.ts`).
   Cargo do Acompanhamento grava `role = ACOMPANHAMENTO` + perfil (`mentoria_definir_perfil`) na mesma
   transação; sem perfil, 400. Sair do cargo apaga o perfil. "Atua como SDR/Closer" (`can_prospect`/
-  `can_close`) só para Head/Diretoria (sem vir, mantêm o que tinham); SDR `t/f`, Closer `f/t`,
-  Acompanhamento `f/f`, fixos pelo cargo (caixa contrária: 400) e por `CHECK user_cargo_caixas` (0049).
+  `can_close`): Head/Diretoria escolhem as duas (sem vir, mantêm o que tinham); SDR e Closer, só a da
+  outra função (NPAC-90, abaixo); a do próprio cargo não sai (400) e o Acompanhamento é `f/f`
+  (`caixasDoCargo` em `sh/cargos.ts`, `CHECK user_cargo_caixas` refeito na 0097).
   `GET /admin/users` traz `perfil`/`moduloAdmin` para a Diretoria e o Admin do Acompanhamento. A aba Perfis do módulo
   troca perfil (`PUT /mentoria/perfis` recusa `null`) e, desde a Fase 3 do NPAC-54, convida, aprova e desativa; "Peça ao
   Admin" fica para conta antiga sem perfil (selo "falta perfil"). O selo aparece como "Admin do Acompanhamento".
 - Liderança vê tudo; SDR, os próprios leads; CLOSER, leads com reunião não cancelada dele ou
   que o SDR lhe passou em Agendou Pagamento (`leads.closer_id`; também depois, como venda a registrar, NPAC-68).
   Invisível e inexistente → **404**, nunca 403. `canProspect`/`canClose` são dados; nada depende de nomes.
+- **SDR e Closer na mesma pessoa** (NPAC-90, Igor 30/11/2026, "1A, 2A": o Murilo prospecta e fecha, sem virar
+  Head). O cargo continua um só; no Admin o SDR marca "Atua como Closer" e o Closer "Atua como SDR" (Diretoria e
+  Head do Comercial; trocar de cargo volta às caixas do cargo novo: `area_sincronizar` da 0097 e `resolverCargo`).
+  Regra: **ações somadas** (`can()` em `sh/permissions.ts` soma as do SDR com `canProspect` e as do Closer com
+  `canClose`) e **papel por lead** (`papelNoLead`: no lead de que é o dono com "Atua como SDR" age como SDR; nos
+  dos outros SDRs, como closer; liderança à parte). Restrições do SDR (sem R$, filtro de SDR fixo, sem preço,
+  Agendou Pagamento fora do Hoje) só para `soSdr` (sem "Atua como Closer"); as do closer, para `soCloser`. Para quem
+  é só SDR ou só Closer nada muda. Banco (0097): `app_atua_sdr()`/`app_atua_closer()` (caixas de quem está logado)
+  em `leads_insert` (só em nome próprio), `meetings_insert` (só nos leads de que é dono), `meetings_select/update`
+  (as que conduz + as dos leads dele), `cancel_meeting`, `leads_guard_closer_fields` e `leads_guard_owner_columns`
+  (por `OLD.sdr_id`); `deals_insert` fora da liderança só com `closer_id` = quem registra. API: `exigirSdrDoLead`
+  (`common/sdr-filtro.ts`, 403 "Neste lead você é o closer…") na ação rápida, marcar venda, concluir tarefa com o
+  próximo passo, `POST /meetings` e `/meetings/done`; `resolveStageFields` recebe `papel`. Hoje e Pipeline marcam
+  `comoCloser` nos itens dos outros SDRs (só para quem faz as duas). Dashboard e Relatórios: a tela do closer + a
+  renda extra dele e `asSdr` (reuniões realizadas e valor só dos leads de que é dono; 2A: ganha mesmo sendo ele o
+  closer). **Renda extra da venda** (Igor 01/12/2026, "A": ganha sempre que vende um lead dele): a venda registrada
+  (`POST /finance/deals`) com o closer = dono do lead que faz as duas (`sdrECloser`; liderança e só Closer não) grava a
+  marcação sem "Marcar venda" (`recordOwnLeadSaleMark` em `api/leads/sale-mark.ts`: produto da venda, reunião
+  realizada mais recente ou nula, data do registro; com marcação ativa, nada). Ficha: `papel` decide cada botão. A
+  novidade abre `/admin?aba=usuarios` (`abaDaUrl` em `lib/admin-tabs.ts`: a aba do link vence a lembrada e vira a
+  lembrada). Testes: `shared/test/permissions.test.ts`, `cargos.test.ts`,
+  `db/test/sdr-e-closer.test.ts`, `api/test/sdr-e-closer.e2e.test.ts`, `e2e/sdr-e-closer.spec.ts`.
 - **Filtro de SDR fixo no próprio SDR** (NPAC-66, Igor 23/11/2026): para o papel SDR, a API troca qualquer
   `sdrId` pelo id dele (`sdrDoFiltro` em `api/common/sdr-filtro.ts`, em `reports.service.ts` `search`/`csv` e
   `leads.service.ts` `list`/`csv`; o Pipeline passa pelo `list`): pedir outro SDR devolve os dados dele, sem
@@ -832,6 +897,17 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   no lead o closer da venda direta e `lead_direct_sale(lead)` (SECURITY DEFINER, só sim/não) faz o registro da venda
   recusar "Parcial" (400 "Venda direta é à vista, no cartão ou no boleto, sem entrada."; o cadastro com a venda agora não
   oferece Parcial). No relatório do SDR (`sdrSales`), a venda direta conta para o closer do lead. e2e `e2e/venda-direta.spec.ts`.
+  **Boleto não dá renda extra** (NPAC-96, Igor 01/12/2026, "1C, 2A, 3A, 4A"): "Marcar venda", "Venda direta" e o cadastro
+  em Venda Fechada pedem a "Forma de pagamento" (sem valor de início; `method` no `sale-mark`, `soldMethod` no `POST /leads`
+  sem a venda; sem ela, 400 no `sale-mark` e 409 `METHOD_REQUIRED` no cadastro; venda direta sem Parcial). No boleto (`BANK_SLIP`) a venda conta para o
+  SDR (Vendas), mas a renda extra vale R$ 0; Pix, Cartão e Parcial ganham normal (2A); o boleto pago depois segue sem renda
+  (3A). Registrada a venda, vale a forma do closer (1C). Tudo no banco (0102): `sdr_sale_marks.catalog_bonus_cents` = valor
+  do catálogo do dia, `method` = forma, e `bonus_cents` = a renda que vale, gravada pelo gatilho `sdr_sale_marks_bonus`
+  (com venda ativa do lead, a forma dela; boleto = 0); `deals_sdr_sale_marks_method` passa a forma do registro às marcações
+  ativas. Quem lê a renda soma `bonus_cents`; o balão "Valor a receber por venda feita" (`sdrSaleBonus`) deixa o boleto de
+  fora (valor, contagem e produtos). A 0102 deu às marcações ativas a forma da venda já registrada: as do boleto ficaram
+  com R$ 0 (4A). Testes: `db/test/boleto-sem-renda-extra.test.ts`, bloco NPAC-96 de `api/test/venda-do-sdr.e2e.test.ts`,
+  `e2e/boleto-sem-renda.spec.ts`.
 - **Campos por etapa** (NPAC-38, 05/11/2026, "1A 2A 3A"): Agendados pedem `meeting` (criada na
   mesma transação, origem pela etapa, `rearm()` depois do commit; reunião futura aberta dispensa),
   Agendou Pagamento pede data (`next_contact_at`) + produto + valor, Sem Perfil pede `lost_reason`
@@ -896,6 +972,15 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   repetidas de antes: fica a da renda extra, senão a realizada, senão a com resultado, senão a mais antiga). A
   correção da liderança mantém o `outcome_at` do primeiro resultado (o ganho não muda de dia) e o mesmo resultado de
   novo dá 409 "A reunião já está com esse resultado"; a ficha não oferece o botão do resultado atual.
+  **Só a primeira realizada do lead, no dia da reunião** (NPAC-83, Igor 27 e 30/11/2026: "se o lead faz reunião dnv
+  não conta mais ganhos extras. Conta apenas na primeira vez", "1B, 2B"): no relatório (`calls` em `reports.service.ts`
+  e na cópia `test/reports-legacy.ts`), só a primeira realizada não cancelada do lead (`first_done`, pelo horário,
+  qualquer closer, também com filtro de closer) fica DONE, datada pelo `scheduled_at`; as seguintes saem sem resultado.
+  Valor, número de realizadas, conversão (vendas ÷ realizadas), comparecimento, Por SDR, Por closer, gráfico e CSV
+  contam uma vez por lead, também no passado (calculado na leitura, nenhum dado gravado muda). Corrigir a primeira
+  para no-show faz a seguinte contar. "A reunião já aconteceu" (`logDoneMeeting`: ficha e Agendou Pagamento) recusa
+  quando o lead tem reunião passada sem resultado: 409 `MEETING_PENDING`, "Esse lead já tem uma reunião de DD/MM às
+  HH:MM sem resultado. Marque ela como realizada."
 - **Perfil = faixa de renda** (Igor, 05/11/2026, "1B, 2B"): 5–8 mil P2, 8–15 mil P1, 15 mil+ P0
   (`TIER_BY_INCOME_BAND` em `sh/enums.ts` + gatilho `leads_tier_from_income`, 0036, que reescreve
   `tier` em todo INSERT e UPDATE de faixa/perfil). Sem troca à mão: cadastro ignora `tier`, PATCH
@@ -916,6 +1001,28 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
 - **Etapas**: `pipeline_stages.key` é texto; `system` é coluna gerada (`key` ∈ `STAGE_KEYS`). A
   liderança cria (`C_` + 8 hex), renomeia, reordena e exclui; não exclui de sistema, com lead ativo
   ou referenciada por venda (`deals.previous_stage_id`, imutável). Validação: `stageKeySchema`.
+  A etapa **No-show não existe mais** (NPAC-91, 0099): `NO_SHOW` segue em `STAGE_KEYS` só porque monta a coluna
+  gerada `system`; nenhuma linha usa a chave (PATCH para ela: 400 "Etapa inexistente"; importação do legado manda o
+  "no show" para Em follow-up).
+- **No-show é resultado, não etapa** (NPAC-91, Igor 01/12/2026: "1A, 2A, 3A" e "1A, 2A (fica em agendado direto ou
+  agendado do follow com aviso de reunião realizada), 3B"): `POST /meetings/:id/outcome` com `NO_SHOW` leva o próximo
+  passo na mesma transação (`next`: `FOLLOW_UP` + `at` → Em follow-up com a data; `MEETING` + `at` + `closerId` →
+  reunião nova de origem Follow e Agendado do Follow; `LOST` → Sem Perfil sem motivo e reuniões futuras canceladas,
+  como o NPAC-85). SDR do lead e liderança escolhem (sem `next`, 400 "Escolha o próximo passo."), também na correção da
+  liderança (3A); o closer não escolhe (403) e o lead vai sozinho para Em follow-up (fica em Em follow-up, Agendou
+  Pagamento, Venda e Sem Perfil, ou com outra reunião marcada), sem mexer na data. Timeline `meeting.no_show` (aviso "marcou no-show na
+  reunião de" ao SDR e ao closer, menos quem marcou; `notify_from_timeline` da 0099). De Agendou Pagamento e Venda o
+  follow-up só muda a data (`FICA_NA_ETAPA`). Regras em `api/leads/next-step.ts` (comum ao Concluir tarefa). Telas:
+  janelinha `components/no-show-dialog.tsx` ("Próximo passo", Novo follow-up já escolhido) na ficha → Reuniões e no
+  Hoje (`comoCloser` nas reuniões do `TodayDTO` diz quem marca direto). **Realizada** não muda a etapa: abre o "Mover
+  para" (na ficha, foco e contorno dourado no select e o aviso "Reunião realizada… Para onde vai o lead agora?" com
+  "Agora não"; sem `showPicker`, que engoliria o clique; no Hoje, a janelinha
+  "Reunião realizada" (`components/realizada-dialog.tsx`) com "Mover para", que abre `/leads/<id>?mover=1`, e "Agora
+  não", que segue na fila do Hoje). Marcas no lead (`LeadDTO`/`PipelineLead`): `ultimoNoShow` (último no-show, para sempre, "3B";
+  card "No-show DD/MM" cinza) e `reuniaoRealizada` (no Agendado, a última reunião se foi realizada; card dourado
+  "Reunião realizada DD/MM" e o aviso da ficha). A 0099 levou para Em follow-up quem estava na etapa No-show e quem
+  ficou num Agendado com a última reunião em no-show, e apontou para Em follow-up as vendas que voltariam para ela no
+  estorno. Testes: `api/test/no-show-proximo-passo.e2e.test.ts`, `e2e/no-show.spec.ts`.
 - **Origem do lead** (lista do cliente, 05/11/2026): `LEAD_SOURCE_OPTIONS` + rótulos
   `LEAD_SOURCE_LABELS` em `sh/enums.ts`; cadastro exige uma delas. "Outro" pede texto em
   `source_other` (≤ 80, CHECK só com `OUTRO`; timeline grava como campo `source`; LGPD apaga).
@@ -937,7 +1044,7 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   na timeline; versão da tarefa (409 `VERSION_CONFLICT`; já concluída, 409 `TASK_DONE`); data no passado 400; SDR em
   Agendou Pagamento não muda o contato (403, como a ação rápida). "Agendou reunião" usa `scheduleMeeting` e
   `rearm()` depois do commit e leva o lead para Agendado como o Pipeline: Criando Relacionamento → Agendado direto,
-  Em follow-up e No-show → Agendado follow-up; nas outras etapas o lead fica e a reunião entra como follow-up.
+  Em follow-up → Agendado follow-up; nas outras etapas o lead fica e a reunião entra como follow-up.
   **Novo follow-up** leva o lead para Em follow-up (NPAC-86, Igor 30/11/2026, "9A"; `stagePatch` em
   `task-complete.service.ts`, com as regras do "Mover para": dados de fora da etapa apagados, motivo do Sem Perfil
   inclusive); quem está em Em follow-up, Agendou Pagamento ou Venda fica e só muda a data (`FICA_NA_ETAPA`, NPAC-87).
@@ -1084,6 +1191,10 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   (`lead-detail.tsx`) esconde o lembrete cujo horário já tinha passado nessa hora.
   O **closer da reunião** (`meetings.closer_id`, NPAC-48, 17/11/2026) recebe só o push de `M15` e `M1`
   ("Reunião com X às HH:MM", `closerReminderPayload`), sem o pedido de confirmação; se for o próprio dono, um só.
+  **Tocar no lembrete abre a ficha do lead** (NPAC-92, Gabriel 01/12/2026, "Sim, faz a ficha"): push e "Abrir no CRM" do
+  Telegram levam a `/leads/<id>` (o `meeting_reminder_claim` devolve `lead_id` desde a 0100), e a ficha mostra ao dono do
+  lead o mesmo cartão de Avisos e do Hoje (`MeetingReminder`, abaixo do WhatsApp), na janela do lembrete. Avisos e Hoje
+  continuam com o cartão. e2e `alerts.spec.ts` ("lembrete na ficha do lead").
 - Push dos lembretes: `ReminderScheduler` = um único timer para o próximo (`meeting_reminder_next`),
   rearmado ao subir a API e depois de criar/remarcar/cancelar/resultado/transferir. Disparo via
   `meeting_reminder_claim` (advisory lock + `meeting_reminders_sent`; 0065 devolve `sdr_id` e `closer_id`,
@@ -1106,10 +1217,14 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
 - **Avisos no iPhone** (NPAC-71, Igor 24/11/2026: atraso e avisos que somem; medido em prod, o servidor envia na
   hora e uma pessoa tinha 6 inscrições, 5 de iPhone): (1) no Safari (inscrição em `*.push.apple.com`) **todo push
   mostra aviso**, também o do Chat com o Chat aberto (`avisoObrigatorio` em `public/sw.js`; push sem aviso faz o
-  iPhone cancelar a inscrição); no Chrome o Chat aberto e em foco segue sem alerta. (2) **Uma inscrição de
-  iPhone/iPad por pessoa** (0082): `push_subscribe` com aparelho "… · iOS" e endpoint da Apple tira as outras de
-  iPhone/iPad da mesma pessoa (`push_no_iphone`); computador, Android e Safari do Mac não mudam (o navegador não
-  distingue dois computadores iguais). (3) `PushService.notify` lê as inscrições, **fecha a transação** e envia a
+  iPhone cancelar a inscrição); no Chrome o Chat aberto e em foco segue sem alerta. (2) **Todos os aparelhos da
+  conta recebem** (NPAC-93, Gabriel 01/12/2026: "deve funcionar em todos os celulares e PCs conectados na conta"; o
+  Igor tem 2 celulares; a 0098 desfez o "um iPhone por pessoa" da 0082). O acúmulo de inscrição morta de iPhone (a
+  Apple nem sempre devolve 404/410) sai por tempo: `push_subscriptions.visto_em` é marcado por `push_visto` no
+  `POST /api/push/subscriptions/check` (no máximo 1 vez por hora; a tela confere ao abrir Dashboard, Hoje, Chat, Fila
+  e "Avisos neste aparelho") e `push_limpar_parados` (dentro de `push_visto` e `push_subscribe`) apaga o iPhone/iPad
+  (`push_no_iphone`) da mesma pessoa parado há mais de 30 dias; computador e Android saem pelo 404/410 de sempre.
+  Um aparelho continua de uma conta só (a última que ativou nele). (3) `PushService.notify` lê as inscrições, **fecha a transação** e envia a
   todos os aparelhos ao mesmo tempo, com `PUSH_TIMEOUT_MS` (10 s) no web-push; erro num aparelho fica só nele.
   (4) Log de acesso sem a checagem de saúde (`semLogDeAcesso`) e resposta só com o status (o Cubeship guarda
   poucas linhas: com os cabeçalhos sobravam ~25 min e as linhas de push sumiam). Testes: `db/test/reminders.test.ts`,
@@ -1134,7 +1249,9 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   cada 4 s e ao voltar para a aba, até o código vencer. `telegram_vinculos`: cada um vê e apaga só o seu (RLS), ninguém
   grava direto; `push_purge_user` (desativar) apaga vínculo e código. **Envio**: `PushService.notify` chama
   `TelegramService.notify` (`api/telegram/*`) junto com o push: `<b>title</b>` + `body` e o botão "Abrir no CRM"
-  (`WEB_ORIGIN` + `url`, só `https:`), lido como a pessoa, fora da transação, em paralelo, 10 s de limite; 403 (bloqueou o
+  (`WEB_ORIGIN` + `url`, só `https:`; abre o navegador do Telegram, sem a sessão do CRM: o `proxy.ts` manda ao login com
+  `?volta=<tela>` e o login volta a ela, NPAC-92: `voltaSegura` em `sh/volta.ts` aceita só caminho do CRM, fora `/`,
+  `/login` e `/api`; e2e `login-volta.spec.ts`), lido como a pessoa, fora da transação, em paralelo, 10 s de limite; 403 (bloqueou o
   bot) apaga o vínculo. Texto igual ao do push, com o nome do lead (S1, sem o sim do Gabriel; `TELEGRAM_SEM_NOME` em
   `telegram/telegram.ts` troca por "Novo aviso no CRM"). Log só `telegram enviado|recusado|sem resposta: <status> <host>`.
   Variáveis `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (juntas; sem elas `telegram: null` no

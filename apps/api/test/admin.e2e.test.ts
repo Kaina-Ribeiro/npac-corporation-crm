@@ -378,7 +378,6 @@ describe('colunas do pipeline (pedido do cliente de 04/11)', () => {
     'EM_FOLLOW',
     'AGENDADO_FOLLOW',
     'AGENDOU_PAGAMENTO',
-    'NO_SHOW',
     'VENDA',
     'PERDIDO',
   ];

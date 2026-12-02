@@ -31,6 +31,8 @@ import {
   type LeadDTO,
   type Page,
   isLeader,
+  sdrECloser,
+  soSdr,
   can,
 } from '@npac/shared';
 import { money } from '@npac/shared/money';
@@ -54,6 +56,13 @@ import {
   type LeadRow,
   type LeadSearch,
 } from './leads.repository.js';
+
+/** NPAC-96: Venda Fechada sem a venda agora pede a forma de pagamento. */
+const methodRequired = () =>
+  new ConflictException({
+    code: 'METHOD_REQUIRED',
+    message: 'Para cadastrar em Venda Fechada, escolha a forma de pagamento.',
+  });
 
 export interface RequestMeta {
   ip?: string;
@@ -92,6 +101,9 @@ const brDateTime = (d: Date | null) =>
         .replace(',', '')
     : '';
 const brMoney = (cents: number | null) => (cents == null ? '' : money(cents));
+/** NPAC-91, "2A": depois da Realizada o lead pode ficar no Agendado, com o aviso no card. */
+const AGENDADOS = new Set(['AGENDADO_DIRETO', 'AGENDADO_FOLLOW']);
+const iso = (d: Date | string | null) => (d == null ? null : new Date(d).toISOString());
 const OUTCOME_LABELS: Record<string, string> = {
   DONE: 'Realizada',
   NO_SHOW: 'No-show',
@@ -123,7 +135,7 @@ export class LeadsService {
         .from(user)
         .where(eq(user.active, true));
       // Filtro de SDR fixo no próprio SDR (NPAC-66): as telas mostram só o nome dele.
-      const sdrFixo = u.role === 'SDR' ? team.find((m) => m.id === u.id)?.name : undefined;
+      const sdrFixo = soSdr(u) ? team.find((m) => m.id === u.id)?.name : undefined;
       return {
         stages: await tx.select().from(pipelineStages).orderBy(asc(pipelineStages.position)),
         team,
@@ -153,6 +165,9 @@ export class LeadsService {
                 nextContactAt,
                 saleToRegister,
                 paymentToComplete,
+                ultimoNoShow,
+                reuniaoRealizada,
+                comoCloser,
               }) => ({
                 id,
                 name,
@@ -162,6 +177,9 @@ export class LeadsService {
                 nextContactAt,
                 saleToRegister,
                 paymentToComplete,
+                ultimoNoShow,
+                reuniaoRealizada,
+                ...(comoCloser ? { comoCloser } : {}),
               }),
             ),
           };
@@ -226,7 +244,8 @@ export class LeadsService {
         changed: true,
         input,
         old: EMPTY_STAGE_STATE,
-        role: u.role,
+        // Quem cadastra é o SDR do lead novo (ou a liderança).
+        papel: isLeader(u.role) ? 'LIDER' : 'SDR',
       });
       const created = await this.repo.insert(tx, {
         name: input.name,
@@ -419,12 +438,13 @@ export class LeadsService {
     if (input.directSale) {
       if (input.meeting)
         throw new BadRequestException('Escolha se teve reunião ou se foi venda direta.');
-      if (input.sale?.method === 'PARTIAL') throw directSalePartial();
+      if ((input.sale?.method ?? input.soldMethod) === 'PARTIAL') throw directSalePartial();
       if (!input.sale && !input.soldProductId)
         throw new ConflictException({
           code: 'PRODUCT_REQUIRED',
           message: 'Para cadastrar em Venda Fechada, escolha o produto vendido.',
         });
+      if (!input.sale && !input.soldMethod) throw methodRequired();
       return { closerId: input.directSale.closerId };
     }
     if (!input.meeting)
@@ -440,6 +460,8 @@ export class LeadsService {
         code: 'PRODUCT_REQUIRED',
         message: 'Para cadastrar em Venda Fechada, escolha o produto vendido.',
       });
+    // NPAC-96 ("1C"): sem a venda agora, a forma de pagamento decide a renda extra (boleto = R$ 0).
+    if (!input.sale && !input.soldMethod) throw methodRequired();
     return input.meeting;
   }
 
@@ -490,8 +512,9 @@ export class LeadsService {
             ? 'Produto inválido para o closer da reunião'
             : 'Produto inválido para o closer escolhido',
         );
-      // Cadastrar em Venda Fechada é o SDR marcando a venda (NPAC-48): conta a renda extra.
-      await recordSaleMark(tx, u, { ...mark, productId: p.id });
+      // Cadastrar em Venda Fechada é o SDR marcando a venda (NPAC-48): conta a renda extra, menos no
+      // boleto (NPAC-96).
+      await recordSaleMark(tx, u, { ...mark, productId: p.id, method: input.soldMethod });
       await recordActivity(tx, u, lead.id, 'sale.pending', [], m?.id);
       return false;
     }
@@ -509,7 +532,7 @@ export class LeadsService {
       closedAt,
       this.inscricao,
     );
-    await recordSaleMark(tx, u, { ...mark, productId: sale.productId });
+    await recordSaleMark(tx, u, { ...mark, productId: sale.productId, method: sale.method });
     await recordActivity(tx, u, lead.id, 'sale.registered', [], d.id);
     return d.inscricaoId !== null;
   }
@@ -542,7 +565,7 @@ export class LeadsService {
 
   private toDTO(r: LeadRow, u: AuthUser): LeadDTO {
     // SDR não vê R$ de venda (item 13): corte aqui, não na tela.
-    const sees = u.role !== 'SDR';
+    const sees = !soSdr(u);
     return {
       id: r.id,
       name: r.name,
@@ -576,8 +599,12 @@ export class LeadsService {
       saleToRegister: r.saleToRegister,
       // Só vale enquanto a venda não é registrada (a API apaga ao registrar).
       soldProductId: r.saleToRegister ? r.soldProductId : null,
+      ultimoNoShow: iso(r.ultimoNoShow),
+      reuniaoRealizada: AGENDADOS.has(r.stageKey) ? iso(r.ultimaRealizada) : null,
       version: r.version,
       createdAt: r.createdAt.toISOString(),
+      // Quem é SDR e Closer (NPAC-90): nos leads dos outros SDRs, age como closer.
+      ...(sdrECloser(u) && r.sdrId !== u.id ? { comoCloser: true as const } : {}),
     };
   }
 }
