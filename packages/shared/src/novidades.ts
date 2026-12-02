@@ -76,6 +76,19 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-97-painel-por-sdr',
+    data: '2026-12-02',
+    para: ['comercial'],
+    cargos: ['HEAD'],
+    tipo: 'novo',
+    icone: 'chart',
+    titulo: 'Painel comercial: Por SDR',
+    texto:
+      'O bloco “Por SDR” do Painel comercial mostra, para cada SDR, as reuniões feitas por perfil, ganhos, no show, as porcentagens e o valor a pagar pelas reuniões, com a linha “Total”. Também traz o “Custo do SDR por venda” (valor das reuniões mais a renda extra, dividido pelos ganhos) e a “Participação nas vendas”. Embaixo de cada número, em cinza, fica o mês anterior.',
+    onde: 'Menu → “Painel comercial” → “Por SDR”',
+    href: '/relatorios/painel',
+  },
+  {
     id: 'npac-97-no-show-marcadas',
     data: '2026-12-02',
     para: ['comercial'],

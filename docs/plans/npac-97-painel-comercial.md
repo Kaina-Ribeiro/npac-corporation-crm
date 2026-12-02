@@ -3,8 +3,8 @@
 Pedido encaminhado pelo Gabriel em 01/12/2026: a planilha "CONTROLE COMERCIAL" (Google Sheets) é o controle geral do
 Ronaldo (Head). "É exatamente o que usamos e precisamos hoje." Respostas e detalhe em `docs/pedidos/caixa.md` (NPAC-97).
 
-**Status:** Partes 1 (contas e dados) e 2 (tela, opção D) ✅ prontas em 02/12/2026. A 5 não depende de resposta; a 3
-espera 2 respostas; a 4 espera a leitura das fórmulas da planilha.
+**Status:** Partes 1 (contas e dados), 2 (tela, opção D), 3 (Por SDR) e 5 (% no show das marcadas) ✅ prontas em
+02/12/2026. A 4 espera a leitura das fórmulas da planilha.
 
 **Objetivo:** a liderança abre Relatórios → "Painel comercial", escolhe o mês e vê os 7 blocos do Painel da planilha e
 os 4 do Resumo Geral, com as contas e os rótulos de lá, calculados das reuniões do CRM, sem ninguém digitar de novo.
@@ -83,7 +83,7 @@ Divisor zero mostra `-` (como a planilha), nunca `0%`. Conferido contra novembro
 |---|---|---|---|
 | 1 | Contas e dados: blocos 1, 2, 4, 5 e 6 (shared + API) | nada | ✅ 02/12 |
 | 2 | Tela "Painel comercial" (liderança) com esses blocos | Parte 1 | ✅ 02/12 |
-| 3 | Por SDR com A pagar, custo por venda e participação (bloco 3) | Parte 1 + perguntas 1 e 2 | ⏳ |
+| 3 | Por SDR com A pagar, custo por venda e participação (bloco 3) | Parte 1 + perguntas 1 e 2 (Igor, 02/12: "1B, 2A") | ✅ 02/12 |
 | 4 | Meta e ritmo (bloco 7) | Parte 2 + pergunta 3 | ⏳ |
 | 5 | % No Show = no show ÷ marcadas no Dashboard, Relatórios e exportações | nada (Gabriel, 02/12: "Sim, em tudo") | ✅ 02/12 |
 
@@ -192,11 +192,31 @@ Linhas por `leads.sdr_id` com as mesmas contas, mais: Feitas P0/P1/P2 (perfil **
 (`sdrSaleBonus`, já com a regra do boleto do NPAC-96), **R$ por venda** = (a pagar + renda extra) ÷ ganhos (7B),
 **% das vendas** = ganhos do SDR ÷ ganhos de todos os SDRs, e as mesmas colunas do mês anterior.
 
-- [ ] Só começa com as respostas das perguntas 1 e 2 (abaixo): elas decidem quem aparece na tabela e quem recebe.
-- [ ] Teste de consistência (falha primeiro): para um SDR e um mês fechado, `A pagar` do painel = `metrics.meetingValueCents`
-      de `/reports/search` com `sdrId` e o mesmo mês, quando todas as realizadas do mês têm resultado marcado no próprio mês.
-- [ ] Teste: SDR com ganhos 0 → "R$ por venda" mostra "-"; soma de "% das vendas" = 100% (ou "-" sem ganhos).
-- [ ] Estender `PainelDTO` com `porSdr` e os blocos na tela; novidade, `CLAUDE.md`, ITODEV.
+- [x] Respostas do Igor em 02/12, "1B, 2A": (1B) o closer dono do próprio lead não recebe o valor da reunião: muda a
+      conta de quem recebe e vira o pedido próprio **NPAC-98** (não é desta parte); (2A) Evento e Sala Secreta pagam o SDR
+      dono, como hoje: nenhuma origem sai do pagamento.
+- [x] Teste de consistência (`api/test/painel.e2e.test.ts`, bloco "Por SDR"): para cada SDR e um mês fechado, o
+      `aPagarCents` do painel = `metrics.meetingValueCents` de `/reports/search` com `sdrId` e o mesmo mês (também o mês
+      anterior). Desde o NPAC-83 a realizada conta pela data da reunião, então a ressalva "resultado marcado no próprio
+      mês" não é mais preciso.
+- [x] Testes: SDR com 0 ganhos → "Custo do SDR por venda" mostra "-"; soma da "Participação nas vendas" = 100% (ou "-"
+      sem ganhos); as linhas somam o Resumo; SDR só com renda extra no mês também aparece (`shared/test/painel.test.ts` e
+      o e2e da API).
+- [x] `PainelDTO.porSdr` e o bloco na tela; novidade `npac-97-painel-por-sdr`, `CLAUDE.md`, ITODEV.
+
+**Como ficou:**
+- Linhas por `leads.sdr_id` (todo lead tem dono), com as mesmas contas por reunião do resto do painel e Feitas P0/P1/P2
+  pelo perfil atual. Entra quem teve reunião ou renda extra no mês **ou no anterior**; ordem: mais ganhos, mais marcadas,
+  nome. Cada SDR traz `atual` e `anterior` (`SdrMes`); a linha Total e as contas saem de `sh/painel.ts` (`somarSdrs`,
+  `custoPorVenda`, `participacao`, `brl`).
+- **A pagar** = `valorReunioesPorSdr` (`reports.service.ts`), que agrupa pelo SDR os mesmos `baseCtes`/`calls` e a mesma
+  expressão `valorReunioes` do `metricsSql` (Dashboard, Relatórios e Excel do NPAC-95). Quando o NPAC-98 mudar quem
+  recebe (em `calls` ou em `valorReunioes`), o painel muda junto; o teste de consistência avisa se divergir.
+  **Renda extra** = `sdrSaleBonus(..., team: true).bySdr` (sem o boleto, NPAC-96), pela data da marcação.
+- A renda extra inclui a da venda direta (NPAC-65), que não tem reunião: entra no custo por venda do SDR, mas o ganho dela
+  não entra no divisor (venda direta fica fora do painel, decisão (d)).
+- Tela: tabela com os rótulos da planilha e o mês anterior embaixo de cada número, em cinza, e uma nota com as duas
+  contas; até 899 px de página cada SDR (e o Total) vira um cartão com 4 colunas (3 no celular).
 
 **Pronto quando:** os testes passam e o total "A pagar" do painel bate com a aba "Equipe" do Excel do NPAC-95 no mesmo mês.
 

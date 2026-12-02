@@ -161,6 +161,25 @@ export function baseCtes(q: ReportQuery, start: Date, end: Date) {
 }
 
 /**
+ * Valor a receber pelas reuniões realizadas no período (`m` = `calls`, `l` = `scope`): o "A pagar" do
+ * Dashboard, do Excel do SDR (NPAC-95) e do Painel comercial (NPAC-97, Parte 3). Mudou quem recebe ou
+ * quanto, mude aqui (ou em `calls`): as três telas seguem juntas.
+ */
+export const valorReunioes = (s: string, e: string) =>
+  sql`coalesce(sum(${meetingValue}) filter(where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e}),0)`;
+
+/** `valorReunioes` de cada SDR dono de lead no período, numa consulta (Painel comercial, NPAC-97). */
+export async function valorReunioesPorSdr(tx: Tx, start: Date, end: Date) {
+  const s = start.toISOString();
+  const e = end.toISOString();
+  const linhas = await tx.execute<{ id: string; cents: unknown }>(
+    sql`${baseCtes({ period: 'RANGE' }, start, end)}
+    select l.sdr_id as id,${valorReunioes(s, e)} as cents from calls m join scope l on l.id=m.lead_id group by l.sdr_id`,
+  );
+  return new Map(linhas.map((l) => [l.id, Number(numeric({ cents: l.cents }).cents)]));
+}
+
+/**
  * Métricas, conversão e taxas numa consulta só (cada CTE é lido uma vez, com `filter`).
  * % No Show (NPAC-97, 4A, Gabriel 02/12/2026): no show ÷ reuniões marcadas, as duas pela data da reunião
  * (`scheduled_at`) no período, igual ao Painel comercial; sem reunião marcada, `null` ("-"). O Comparecimento
@@ -178,7 +197,7 @@ export function metricsSql(base: SQL, start: Date, end: Date) {
       count(*) filter(where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e}) as done,
       count(*) filter(where m.outcome='NO_SHOW' and m.outcome_at>=${s} and m.outcome_at<${e}) as no_show,
       count(*) filter(where m.outcome='RESCHEDULED' and m.outcome_at>=${s} and m.outcome_at<${e}) as rescheduled,
-      coalesce(sum(${meetingValue}) filter(where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e}),0) as value,
+      ${valorReunioes(s, e)} as value,
       count(*) filter(where m.scheduled_at>=${s} and m.scheduled_at<${e}) as booked,
       count(*) filter(where m.outcome='NO_SHOW' and m.scheduled_at>=${s} and m.scheduled_at<${e}) as booked_no_show
       from calls m join scope l on l.id=m.lead_id),

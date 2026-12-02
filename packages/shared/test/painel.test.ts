@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  brl,
   conversao,
+  custoPorVenda,
   conversaoFechada,
   feitasPorMarcadas,
   ganhosPorMarcadas,
   noShow,
+  participacao,
+  somarSdrs,
   taxa,
   variacao,
   type Contagem,
+  type SdrMes,
 } from '../src/painel.js';
 
 // NPAC-97 (01/12/2026, "1B, 2A, 3B, 4A…"): as contas do painel comercial são as da planilha
@@ -97,5 +102,85 @@ describe('variacao', () => {
     expect(variacao(null, 5)).toBe('-');
     expect(variacao(5, null)).toBe('-');
     expect(variacao(null, null, true)).toBe('-');
+  });
+});
+
+// Parte 3 (Igor 02/12/2026, "1B, 2A"; 7B): Por SDR. Custo do SDR por venda = (a pagar + renda extra) ÷ ganhos;
+// Participação nas vendas = ganhos do SDR ÷ ganhos de todos os SDRs.
+const sdr = (c: Partial<SdrMes>): SdrMes => ({
+  ...VAZIO,
+  p0: 0,
+  p1: 0,
+  p2: 0,
+  aPagarCents: 0,
+  rendaExtraCents: 0,
+  ...c,
+});
+
+describe('Por SDR', () => {
+  const ana = sdr({
+    marcadas: 5,
+    feitas: 3,
+    ganhos: 1,
+    perdas: 2,
+    p0: 1,
+    p1: 2,
+    aPagarCents: 2300,
+    rendaExtraCents: 2000,
+  });
+  const bia = sdr({
+    marcadas: 4,
+    feitas: 3,
+    ganhos: 3,
+    p1: 3,
+    aPagarCents: 2100,
+    rendaExtraCents: 900,
+  });
+  const caio = sdr({ marcadas: 2, feitas: 1, perdas: 1, noShow: 1, p2: 1, aPagarCents: 500 });
+
+  it('custo por venda = (a pagar + renda extra) ÷ ganhos, em centavos', () => {
+    expect(custoPorVenda(ana)).toBe(4300);
+    expect(custoPorVenda(bia)).toBe(1000);
+  });
+
+  it('SDR com 0 ganhos: custo nulo e a tela mostra "-"', () => {
+    expect(custoPorVenda(caio)).toBeNull();
+    expect(brl(custoPorVenda(caio))).toBe('-');
+    expect(brl(4300).replace(/\s/g, ' ')).toBe('R$ 43,00');
+    expect(brl(0).replace(/\s/g, ' ')).toBe('R$ 0,00');
+  });
+
+  it('total: soma as contagens, as feitas por perfil e os valores', () => {
+    const t = somarSdrs([ana, bia, caio]);
+    expect(t).toEqual(
+      sdr({
+        marcadas: 11,
+        feitas: 7,
+        ganhos: 4,
+        perdas: 3,
+        noShow: 1,
+        p0: 1,
+        p1: 5,
+        p2: 1,
+        aPagarCents: 4900,
+        rendaExtraCents: 2900,
+      }),
+    );
+    expect(custoPorVenda(t)).toBe(1950);
+    expect(somarSdrs([])).toEqual(sdr({}));
+  });
+
+  it('participação: ganhos do SDR ÷ ganhos de todos; a soma dá 100%', () => {
+    const t = somarSdrs([ana, bia, caio]);
+    const partes = [ana, bia, caio].map((s) => participacao(s, t));
+    expect(partes).toEqual([2500, 7500, 0]);
+    expect(partes.reduce<number>((a, b) => a + (b ?? 0), 0)).toBe(10000);
+    expect(participacao(t, t)).toBe(10000);
+  });
+
+  it('sem nenhum ganho no mês: participação "-" para todos', () => {
+    const t = somarSdrs([caio]);
+    expect(participacao(caio, t)).toBeNull();
+    expect(participacao(t, t)).toBeNull();
   });
 });

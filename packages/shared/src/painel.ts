@@ -19,12 +19,28 @@ export type Contagem = {
   noShow: number;
 };
 
+/**
+ * Um SDR num mês (Parte 3): as contagens das reuniões dos leads de que ele é o dono (`leads.sdr_id`), as
+ * feitas pelo perfil atual do lead e o que ele recebe.
+ */
+export type SdrMes = Contagem & {
+  p0: number;
+  p1: number;
+  p2: number;
+  /** Valor das reuniões feitas: a mesma conta do Dashboard e do Excel do SDR (`meetingValue`). */
+  aPagarCents: number;
+  /** Renda extra das vendas marcadas no mês, sem o boleto (NPAC-96): a do balão do Dashboard. */
+  rendaExtraCents: number;
+};
+
 export type PainelDTO = {
   /** 'AAAA-MM'. */
   mes: string;
   mesAnterior: string;
   resumo: { atual: Contagem; anterior: Contagem };
   porCloser: (Contagem & { id: string; name: string })[];
+  /** Quem teve reunião ou renda extra no mês ou no anterior; o maior número de ganhos primeiro. */
+  porSdr: { id: string; name: string; atual: SdrMes; anterior: SdrMes }[];
   /** `origem` = chave de `LEAD_SOURCE_LABELS`. */
   porOrigem: (Contagem & { origem: string })[];
   /** P0, P1, P2 e DESCOBRINDO, nesta ordem, sempre as quatro linhas. */
@@ -59,4 +75,40 @@ export function variacao(atual: number | null, anterior: number | null, pp = fal
   const decimos = Math.round(Math.abs(dif) / 10);
   const sinal = decimos === 0 ? '' : dif > 0 ? '+' : '-';
   return `${sinal}${Math.floor(decimos / 10)},${decimos % 10} pp`;
+}
+
+const CAMPOS_SDR = [
+  'marcadas',
+  'feitas',
+  'ganhos',
+  'perdas',
+  'agendou',
+  'reagendou',
+  'noShow',
+  'p0',
+  'p1',
+  'p2',
+  'aPagarCents',
+  'rendaExtraCents',
+] as const satisfies readonly (keyof SdrMes)[];
+
+/** A linha Total do Por SDR. */
+export function somarSdrs(linhas: readonly SdrMes[]): SdrMes {
+  const t = Object.fromEntries(CAMPOS_SDR.map((k) => [k, 0])) as SdrMes;
+  for (const l of linhas) for (const k of CAMPOS_SDR) t[k] += l[k];
+  return t;
+}
+
+/** Custo do SDR por venda (7B): (a pagar + renda extra) ÷ ganhos, em centavos; `null` sem ganho. */
+export function custoPorVenda(s: SdrMes): number | null {
+  return s.ganhos > 0 ? Math.round((s.aPagarCents + s.rendaExtraCents) / s.ganhos) : null;
+}
+
+/** Participação nas vendas: ganhos do SDR ÷ ganhos de todos os SDRs (`total` = `somarSdrs`). */
+export const participacao = (s: SdrMes, total: SdrMes) => taxa(s.ganhos, total.ganhos);
+
+/** Centavos → "R$ 43,00"; `null` (divisor zero) → "-". */
+export function brl(cents: number | null): string {
+  if (cents === null) return '-';
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
 }

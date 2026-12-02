@@ -55,7 +55,7 @@ async function conferirPainel(page: Page, largura: number, altura: number) {
   }
   // Sem rolar até cada título: `scrollIntoViewIfNeeded` espera o elemento "parar" entre quadros, e
   // no CI (WebKit sem placa de vídeo) isso passava de 30 s. `toBeVisible` não exige estar na tela.
-  for (const bloco of ['Resumo do mês', 'Por closer', 'Por origem', 'Conferência'])
+  for (const bloco of ['Resumo do mês', 'Por closer', 'Por SDR', 'Por origem', 'Conferência'])
     await expect(page.getByRole('heading', { level: 2, name: bloco, exact: true })).toBeVisible();
   const [rola, tela] = await page.evaluate(() => [
     document.documentElement.scrollWidth,
@@ -69,6 +69,12 @@ async function conferirPainel(page: Page, largura: number, altura: number) {
       .map((s) => s.className),
   );
   expect(fora).toEqual([]);
+  // A tabela Por SDR (12 colunas) cabe no cartão dela, sem rolar por dentro.
+  const sdrs = page.locator('.pc-sdrs');
+  if (await sdrs.count()) {
+    const [dentro, caixa] = await sdrs.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    expect(dentro).toBeLessThanOrEqual(caixa!);
+  }
   if (largura === 375) {
     const select = page.getByRole('combobox', { name: 'Mês' });
     expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);

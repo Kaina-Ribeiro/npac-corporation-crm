@@ -119,8 +119,8 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   da busca e do cookie em `lib/report-presets.ts` (`periodFilters`, `periodPrefs`). Mês escolhido: borda dourada, atalhos
   sem marca e os balões pretos sem o "Hoje" no fim da linha (`ateHoje`). Testes: `shared/test/dashboard-mes.test.ts`,
   `api/test/dashboard-mes.e2e.test.ts`, `e2e/dashboard-mes.spec.ts`, `e2e/mobile-layout-dashboard-mes.spec.ts`.
-- **Painel comercial** (NPAC-97, 01/12/2026; plano `docs/plans/npac-97-painel-comercial.md`, 5 partes; **Partes 1 (dados)
-  e 2 (tela) prontas**): as contas da planilha "CONTROLE COMERCIAL" do gestor, calculadas das reuniões do CRM.
+- **Painel comercial** (NPAC-97, 01/12/2026; plano `docs/plans/npac-97-painel-comercial.md`, 5 partes; **Partes 1 (dados),
+  2 (tela), 3 (Por SDR) e 5 prontas**): as contas da planilha "CONTROLE COMERCIAL" do gestor, calculadas das reuniões do CRM.
   **Tela** (Parte 2, 02/12/2026, opção D do protótipo `docs/prototipos/npac-97/prototipo.html?v=D`, Gabriel "mistura da
   A com a B"): `/relatorios/painel` (`app/(app)/(comercial)/relatorios/painel/page.tsx`, servidor; fora da liderança
   `notFound()`), **item próprio da sidebar** "Painel comercial" logo abaixo de Relatórios (Gabriel 02/12/2026; o botão
@@ -131,15 +131,15 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   `components/painel-mes.tsx` (único cliente: `router.push('?mes=AAAA-MM')`; a lista vai do mês atual até o `first` de
   `GET /reports/months`; `?mes=` fora dela abre o mês atual). Blocos em `components/painel-comercial.tsx` (servidor):
   Resumo do mês num painel escuro nos dois temas (anéis de % Conversão e % No Show, marcadas e feitas grandes, barra das
-  marcadas, as 5 células com "Mês anterior" e a variação), um cartão por closer, "Por SDR" e "Meta e ritmo do mês" como
-  lugar reservado "Em breve" (Partes 3 e 4), Por origem (barras marcadas/feitas/ganhos) com a Conferência ao lado,
+  marcadas, as 5 células com "Mês anterior" e a variação), um cartão por closer, a tabela **Por SDR** (Parte 3, abaixo),
+  "Meta e ritmo do mês" como lugar reservado "Em breve" (Parte 4), Por origem (barras marcadas/feitas/ganhos) com a Conferência ao lado,
   Conversão por perfil em ladrilhos. CSS **só da rota** em `relatorios/painel/painel.css` (classes `.pc-*`, tokens
   `--pc-*` em `.pc-pagina`), quebras por container query da página (899 px: uma coluna e linhas em cartão; 520 px:
   celular). e2e `painel-comercial.spec.ts`, `mobile-layout-painel.spec.ts`; capturas
   `CAPTURAS=<pasta> … e2e/capturas-painel.spec.ts`.
   `POST /reports/painel` `{ month?: 'AAAA-MM' }` (`@Can('report:all')`: só Head e Diretoria; SDR e closer 403; sem mês = o
   atual; mês futuro 400 "Escolha um mês que já passou"; auditoria `report.painel` sem dados) devolve o `PainelDTO`: `resumo`
-  (`atual` × `anterior`), `porCloser`, `porOrigem`, `porPerfil` (P0, P1, P2, DESCOBRINDO, sempre as quatro) e `conferencia`.
+  (`atual` × `anterior`), `porCloser`, `porSdr`, `porOrigem`, `porPerfil` (P0, P1, P2, DESCOBRINDO, sempre as quatro) e `conferencia`.
   Só contagens e nomes da equipe, nada do lead. **Consulta própria** em `api/finance/painel.ts` (`painelDados(tx, mes,
 agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Relatórios (`reports.service.ts` e
   `test/reports-legacy.ts` não mudam). Regras: uma linha por reunião **não cancelada** de lead não apagado, pela **data
@@ -154,6 +154,16 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   `feitasPorMarcadas`, `ganhosPorMarcadas`, `conversaoFechada` = ganhos ÷ (ganhos + perdas), `variacao` ("+12", "-15",
   "+6,8 pp"). Testes: `shared/test/painel.test.ts`, `api/test/painel.e2e.test.ts` (o cenário chama `painelDados` com um
   "agora" fixo; a rota usa o relógio de verdade).
+  **Por SDR** (Parte 3, Igor 02/12/2026, "1B, 2A"): uma linha por dono do lead (`leads.sdr_id`) com `atual` e `anterior`
+  (`SdrMes`: as contagens, Feitas P0/P1/P2 pelo perfil atual, `aPagarCents`, `rendaExtraCents`); entra quem teve reunião
+  ou renda extra no mês ou no anterior. **Não há conta paralela de pagamento**: o "A pagar" vem de `valorReunioesPorSdr`
+  (`reports.service.ts`: os mesmos `baseCtes`/`calls` e a expressão `valorReunioes` do `metricsSql`, que o Dashboard, os
+  Relatórios e o Excel do NPAC-95 usam) e a renda extra de `sdrSaleBonus(…).bySdr` (sem boleto). Mudou quem recebe
+  (NPAC-98: o closer dono do próprio lead deixa de receber), mude em `calls`/`valorReunioes` e o painel segue; o teste de
+  consistência compara com `/reports/search` por SDR. 2A: nenhuma origem sai do pagamento. Contas puras em `sh/painel.ts`:
+  `somarSdrs` (linha Total), `custoPorVenda` = (a pagar + renda extra) ÷ ganhos (7B; `null` sem ganho), `participacao` =
+  ganhos ÷ ganhos de todos os SDRs, `brl` ("-" para `null`). Tela: os rótulos da planilha, o mês anterior embaixo de cada
+  número em cinza (`.pc-sdrs`/`.pc-sdr`); até 899 px cada SDR e o Total viram cartão.
   **% No Show nas telas de hoje** (Parte 5, Gabriel 02/12/2026 "Sim, em tudo"): o `noShowBps` do Dashboard, de
   Relatórios (resumo e Por closer), do CSV do período e do Excel do SDR (`noShowRate`) é a conta do painel: no show ÷
   reuniões marcadas, as duas pela `scheduled_at` no período (`calls` traz `scheduled_at`; `metricsSql` e `people`), e
