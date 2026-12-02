@@ -20,5 +20,23 @@ export async function buscarLead(page: Page, termo: string) {
 }
 
 /** Texto dentro da conversa aberta (a lista também mostra a prévia da última mensagem). */
-export const naConversa = (page: Page, texto: string, opcoes?: { exact?: boolean }) =>
+export const naConversa = (page: Page, texto: string | RegExp, opcoes?: { exact?: boolean }) =>
   page.getByRole('region', { name: /^Conversa / }).getByText(texto, opcoes);
+
+/** A mensagem inteira (a bolha) com aquele texto na conversa aberta (NPAC-102). */
+export const bolha = (page: Page, texto: string) =>
+  page
+    .getByRole('region', { name: /^Conversa / })
+    .getByRole('listitem')
+    .filter({ hasText: texto });
+
+export const menuDaMensagem = (page: Page) =>
+  page.getByRole('menu', { name: 'Opções da mensagem' });
+
+/** Passa o mouse na mensagem e abre o menu pelo "…". */
+export async function abrirMenu(page: Page, texto: string) {
+  const alvo = bolha(page, texto);
+  await alvo.hover();
+  await alvo.getByRole('button', { name: 'Opções da mensagem' }).click();
+  await menuDaMensagem(page).waitFor();
+}
