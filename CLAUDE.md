@@ -1249,6 +1249,10 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   `meeting_reminder_claim` (advisory lock + `meeting_reminders_sent`; 0065 devolve `sdr_id` e `closer_id`,
   nulo se desativado): uma vez por etapa, só a mais recente se a API ficou parada. Sem polling. Testes
   trocam `PUSH_SENDER` e `REMINDER_CLOCK`.
+- **Troca de etapa pelo closer avisa o SDR** (NPAC-101, Igor 02/12/2026, "1A"; 0105): `lead.moved` cria aviso só para o dono do
+  lead, e só quando quem mudou é closer daquele lead (`leads.closer_id` ou reunião não cancelada), liderança que fecha
+  inclusive. Se a mesma ação já avisou o dono (no-show que leva para Em follow-up), não repete (`lead_timeline.at` igual =
+  mesma transação). Nota editada e tarefa seguem sem aviso.
 - **Push do sino** (NPAC-48, Igor 17/11/2026: "cada um recebe os avisos do seu acesso"): todo aviso que
   entra em `notifications` também vai como push às mesmas pessoas (a liderança não ganha os da equipe).
   Sem polling: gatilho `notifications_push` faz `pg_notify('npac_aviso', id)` (entregue no commit) e
