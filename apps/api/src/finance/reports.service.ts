@@ -119,11 +119,17 @@ export function numeric(row: Record<string, unknown>) {
     }),
   );
 }
-/** Valor da reunião realizada pelo perfil atual do lead (`l` = alias do lead). */
-export const meetingValue = sql`case l.tier::text ${sql.join(
+/** O SDR dono do lead (`l`) foi o closer da reunião (`m`): não ganha pela reunião (NPAC-98). */
+export const proprioLead = sql`m.closer_id=l.sdr_id`;
+/**
+ * Valor da reunião realizada (`m` = a reunião, `l` = o lead), pelo perfil atual do lead. Quando o SDR
+ * dono do lead é o closer da reunião, R$ 0 (NPAC-98, Igor 02/12/2026, "1B", sem data de corte): ela
+ * conta como realizada, só não paga. Dashboard, Relatórios, Excel do SDR e Painel somam esta expressão.
+ */
+export const meetingValue = sql`case when ${proprioLead} then 0 else case l.tier::text ${sql.join(
   TIERS.map((t) => sql`when ${t} then ${MEETING_VALUE_CENTS[t]}::int`),
   sql` `,
-)} else 0 end`;
+)} else 0 end end`;
 
 /** Campos de venda que o SDR não recebe (pedido do cliente, 04/11/2026): o corte é no servidor. */
 const SALE_FIELDS = new Set([
@@ -326,9 +332,9 @@ export async function sdrSaleBonus(
   team: boolean,
 ) {
   // Venda no boleto não dá renda extra (NPAC-96): fica fora do balão (valor, contagem e produtos); a
-  // venda continua contando em Vendas.
+  // venda continua contando em Vendas. O mesmo quando o SDR é o closer da venda (NPAC-98).
   const where = sql`k.canceled_at is null and k.marked_at>=${start.toISOString()} and k.marked_at<${end.toISOString()}
-      and (${sdrId}::text is null or k.sdr_id=${sdrId}) and k.method is distinct from 'BANK_SLIP'`;
+      and (${sdrId}::text is null or k.sdr_id=${sdrId}) and k.method is distinct from 'BANK_SLIP' and k.closer_id is distinct from k.sdr_id`;
   const byProduct = (
     await tx.execute<Record<string, unknown>>(
       sql`select p.id,p.name,count(*) as count,sum(k.bonus_cents) as cents from sdr_sale_marks k join products p on p.id=k.product_id

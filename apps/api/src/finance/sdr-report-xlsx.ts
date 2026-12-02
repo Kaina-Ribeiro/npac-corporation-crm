@@ -372,6 +372,9 @@ function abaDoSdr(wb: ExcelJS.Workbook, nome: string, d: SdrData, meta: MetaRela
     `Reunião realizada: ${(Object.keys(TIER_LABELS) as Tier[]).map(unit).join(' · ')}, pelo perfil atual do lead.`,
   );
   f.nota('Conta só a primeira reunião realizada de cada lead, no dia da reunião.');
+  f.nota(
+    'Reunião e venda em que o SDR foi o closer do próprio lead contam nos números, mas não entram no valor.',
+  );
   f.nota('Renda extra: o valor do produto no dia em que o SDR marcou a venda (Admin → Produtos).');
   f.nota(
     'Venda no boleto, estornada ou que saiu da Venda Fechada não conta. A aba "Conferência dos ganhos" mostra linha a linha.',

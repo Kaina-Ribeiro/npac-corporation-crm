@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-98-closer-proprio-lead',
+    data: '2026-12-02',
+    para: ['sdr', 'closer'],
+    tipo: 'melhorou',
+    icone: 'cash',
+    titulo: 'SDR e Closer: o próprio lead não soma no valor a receber',
+    texto:
+      'Para quem é SDR e Closer: quando você faz a reunião ou a venda de um lead seu, ela conta nos números, mas não soma no “Valor a receber por reunião realizada” nem no “Valor a receber por venda feita”. Vale também para os meses anteriores. Se o closer for outra pessoa, você recebe como antes.',
+    onde: 'Dashboard → “Valor a receber” e Relatórios',
+  },
+  {
     id: 'npac-97-painel-por-sdr',
     data: '2026-12-02',
     para: ['comercial'],

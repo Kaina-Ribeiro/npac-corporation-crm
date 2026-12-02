@@ -90,10 +90,11 @@ function numeric(row: Record<string, unknown>) {
   );
 }
 /** Valor da reunião realizada pelo perfil atual do lead (`l` = alias do lead). */
-const meetingValue = sql`case l.tier::text ${sql.join(
+// NPAC-98: o SDR que é o closer do próprio lead não ganha pela reunião.
+const meetingValue = sql`case when m.closer_id=l.sdr_id then 0 else case l.tier::text ${sql.join(
   TIERS.map((t) => sql`when ${t} then ${MEETING_VALUE_CENTS[t]}::int`),
   sql` `,
-)} else 0 end`;
+)} else 0 end end`;
 
 /** Campos de venda que o SDR não recebe (pedido do cliente, 04/11/2026): o corte é no servidor. */
 const SALE_FIELDS = new Set([

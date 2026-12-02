@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import {
   baseCtes,
   meetingValue,
+  proprioLead,
   metricsSql,
   numeric,
   people,
@@ -100,6 +101,8 @@ export type SdrData = {
   conferencia: { reunioes: ConfReuniao[]; vendas: ConfVenda[] };
 };
 
+/** Conferência (NPAC-98): a reunião e a venda do próprio lead aparecem, sem entrar no valor. */
+const MOTIVO_PROPRIO = 'O SDR foi o closer do próprio lead: não recebe';
 const n = (v: unknown) => Number(v ?? 0);
 const taxa = (bps: unknown, base: number) => (base > 0 ? n(bps) / 10000 : null);
 
@@ -125,8 +128,9 @@ export async function sdrData(
     (await tx.execute<Record<string, unknown>>(metricsSql(ctes, w.start, w.end)))[0]!,
   );
 
+  // Só as que pagam: a do próprio lead (NPAC-98) fica em Reuniões realizadas, fora dos ganhos.
   const porPerfilRows = await tx.execute<{ tier: Tier; done: number; cents: number }>(
-    sql`${ctes} select l.tier::text as tier,count(*) as done,coalesce(sum(${meetingValue}),0) as cents
+    sql`${ctes} select l.tier::text as tier,count(*) filter(where ${proprioLead} is not true) as done,coalesce(sum(${meetingValue}),0) as cents
       from calls m join scope l on l.id=m.lead_id
       where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e} group by l.tier`,
   );
@@ -295,7 +299,7 @@ async function conferenciaDoSdr(
   const reunioes = (
     await tx.execute<Record<string, unknown>>(
       sql`${ctes} select m.id,l.name as lead,l.tier::text as tier,u.name as closer,m.outcome::text as outcome,
-        case when m.outcome='DONE' then m.scheduled_at else m.outcome_at end as at,(f.id is not null) as first,${meetingValue} as cents
+        case when m.outcome='DONE' then m.scheduled_at else m.outcome_at end as at,(f.id is not null) as first,(${proprioLead}) as proprio,${meetingValue} as cents
         from meetings m join leads l on l.id=m.lead_id left join "user" u on u.id=m.closer_id left join first_done f on f.id=m.id
         where m.lead_id in(select id from scope) and m.canceled_at is null and m.outcome is not null
           and ((m.outcome='DONE' and m.scheduled_at>=${s} and m.scheduled_at<${e})
@@ -305,17 +309,22 @@ async function conferenciaDoSdr(
   ).map((r): ConfReuniao => {
     const outcome = r.outcome as ConfReuniao['outcome'];
     const tier = r.tier as Tier;
-    const conta = outcome === 'DONE' && r.first === true;
+    const primeira = outcome === 'DONE' && r.first === true;
+    // NPAC-98: o SDR que é o closer do próprio lead não ganha pela reunião.
+    const proprio = r.proprio === true;
+    const conta = primeira && !proprio;
     const motivo =
       outcome === 'NO_SHOW'
         ? 'No-show'
         : outcome === 'RESCHEDULED'
           ? 'Remarcada'
-          : !conta
+          : !primeira
             ? '2ª reunião realizada do mesmo lead (só a primeira conta)'
-            : tier === 'DESCOBRINDO'
-              ? 'Descobrindo renda vale R$ 0,00'
-              : null;
+            : proprio
+              ? MOTIVO_PROPRIO
+              : tier === 'DESCOBRINDO'
+                ? 'Descobrindo renda vale R$ 0,00'
+                : null;
     return {
       at: new Date(r.at as string),
       lead: r.lead as string,
@@ -331,7 +340,7 @@ async function conferenciaDoSdr(
   // Marcações pela data da marcação, como a renda extra (`sdrSaleBonus`); o lead pode estar fora do acesso de quem pede.
   const marcas = (
     await tx.execute<Record<string, unknown>>(
-      sql`select k.marked_at as at,l.name as lead,p.name as product,uc.name as closer,k.bonus_cents,k.canceled_at,k.method,
+      sql`select k.marked_at as at,l.name as lead,p.name as product,uc.name as closer,k.bonus_cents,k.canceled_at,k.method,k.closer_id=k.sdr_id as proprio,
         exists(select 1 from deals d where d.lead_id=k.lead_id and d.reversed_at is null) as registered
         from sdr_sale_marks k join products p on p.id=k.product_id left join leads l on l.id=k.lead_id
         left join meetings m on m.id=k.meeting_id left join "user" uc on uc.id=coalesce(m.closer_id,l.closer_id)
@@ -341,6 +350,8 @@ async function conferenciaDoSdr(
     const cancelada = r.canceled_at !== null && r.canceled_at !== undefined;
     // NPAC-96 ("1C"): venda no boleto não gera renda extra (a forma do registro vale sobre a do SDR).
     const boleto = r.method === 'BANK_SLIP';
+    const proprio = r.proprio === true;
+    const paga = !cancelada && !boleto && !proprio;
     return {
       at: new Date(r.at as string),
       lead: (r.lead as string | null) ?? 'Lead fora do seu acesso',
@@ -351,16 +362,18 @@ async function conferenciaDoSdr(
         ? `Cancelada em ${diaCurto(new Date(r.canceled_at as string))} (venda estornada ou o lead saiu da Venda)`
         : boleto
           ? 'Venda no boleto: não gera renda extra'
-          : 'Ativa',
-      conta: !cancelada && !boleto,
-      cents: cancelada || boleto ? 0 : n(r.bonus_cents),
+          : proprio
+            ? MOTIVO_PROPRIO
+            : 'Ativa',
+      conta: paga,
+      cents: paga ? n(r.bonus_cents) : 0,
     };
   });
 
   const semMarca = (
     await tx.execute<Record<string, unknown>>(
       sql`with scope as(select l.id from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q)})
-        select d.closed_at as at,l.name as lead,p.name as product,u.name as closer from deals d
+        select d.closed_at as at,l.name as lead,p.name as product,u.name as closer,d.closer_id=d.sdr_id as proprio from deals d
         join leads l on l.id=d.lead_id join products p on p.id=d.product_id left join "user" u on u.id=d.closer_id
         where d.reversed_at is null and d.closed_at>=${s} and d.closed_at<${e} and d.lead_id in(select id from scope)
           and d.sdr_id=${sdrId} and not exists(select 1 from sdr_sale_marks k where k.lead_id=d.lead_id and k.canceled_at is null)
@@ -372,7 +385,10 @@ async function conferenciaDoSdr(
     product: r.product as string,
     closer: (r.closer as string | null) ?? null,
     registrada: true,
-    situacao: 'Venda registrada pelo closer sem marcação do SDR: não gera renda extra',
+    situacao:
+      r.proprio === true
+        ? MOTIVO_PROPRIO
+        : 'Venda registrada pelo closer sem marcação do SDR: não gera renda extra',
     conta: false,
     cents: 0,
   }));

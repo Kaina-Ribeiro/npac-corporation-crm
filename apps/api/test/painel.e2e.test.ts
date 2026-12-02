@@ -426,6 +426,31 @@ describe('Por SDR', () => {
     );
   });
 
+  it('reunião e venda do próprio lead, com ele de closer: contam, sem nada a pagar (NPAC-98)', async () => {
+    const id = await doSdr(idMurilo, 'R15_50K', 'VENDA');
+    await owner`update leads set closer_id = ${idMurilo} where id = ${id}`;
+    await reuniao(id, idMurilo, em(MES, 13), { outcome: 'DONE' });
+    await renda(id, idMurilo, em(MES, 13, '11:00'), 'PIX', 2000);
+    const p = await direto(MES);
+    // A feita e o ganho entram; o a pagar continua só o da perda P2 (R$ 5).
+    expect(linha(p, idMurilo).atual).toMatchObject({
+      feitas: 2,
+      ganhos: 1,
+      p0: 1,
+      p2: 1,
+      aPagarCents: 500,
+      rendaExtraCents: 0,
+    });
+    expect(linha(p, idAle).atual).toMatchObject({ aPagarCents: 1600, rendaExtraCents: 2000 });
+    const r = await h.post(
+      '/api/reports/search',
+      { period: 'MONTH', month: MES, sdrId: idMurilo },
+      head,
+    );
+    expect(r.body.metrics).toMatchObject({ done: 2, meetingValueCents: 500 });
+    expect(r.body.saleBonus).toMatchObject({ cents: 0, count: 0 });
+  });
+
   it('custo do SDR por venda: (a pagar + renda extra) ÷ ganhos; sem ganho, "-"', async () => {
     const p = await direto(MES);
     expect(custoPorVenda(linha(p, idAle).atual)).toBe(3600);
