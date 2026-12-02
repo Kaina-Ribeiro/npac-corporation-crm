@@ -338,12 +338,13 @@ async function conferenciaDoSdr(
   });
 
   // Marcações pela data da marcação, como a renda extra (`sdrSaleBonus`); o lead pode estar fora do acesso de quem pede.
+  // O closer é o da venda (o da marcação, que decide o motivo); as canceladas antes da 0103 não têm: vale o da reunião.
   const marcas = (
     await tx.execute<Record<string, unknown>>(
       sql`select k.marked_at as at,l.name as lead,p.name as product,uc.name as closer,k.bonus_cents,k.canceled_at,k.method,k.closer_id=k.sdr_id as proprio,
         exists(select 1 from deals d where d.lead_id=k.lead_id and d.reversed_at is null) as registered
         from sdr_sale_marks k join products p on p.id=k.product_id left join leads l on l.id=k.lead_id
-        left join meetings m on m.id=k.meeting_id left join "user" uc on uc.id=coalesce(m.closer_id,l.closer_id)
+        left join meetings m on m.id=k.meeting_id left join "user" uc on uc.id=coalesce(k.closer_id,m.closer_id,l.closer_id)
         where k.sdr_id=${sdrId} and k.marked_at>=${s} and k.marked_at<${e} order by k.marked_at,k.id`,
     )
   ).map((r): ConfVenda => {

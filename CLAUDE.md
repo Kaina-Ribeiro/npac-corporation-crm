@@ -509,7 +509,8 @@ tela, "Exportar relatório do SDR/da equipe/meu relatório (Excel)" (`components
 do período. Testes `api/test/relatorio-sdr.e2e.test.ts` (confere com `/reports/search` e a soma da conferência).
 Na conferência, a venda no boleto sai como "Venda no boleto: não gera renda extra", sem contar (NPAC-96); a reunião e a
 venda em que o SDR foi o closer, como "O SDR foi o closer do próprio lead: não recebe" (NPAC-98; em "Ganhos do período" a
-quantidade é só a das que pagam).
+quantidade é só a das que pagam). Na linha da venda, "Closer" é o da venda (`sdr_sale_marks.closer_id`); na da reunião, o
+da reunião.
 
 Next 16 tem APIs incompatíveis: em dúvida, `web/node_modules/next/dist/docs/`. Valor exportado de
 módulo `'use client'` não é legível em server component: constantes compartilhadas ficam em arquivo
@@ -637,11 +638,13 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   closer não dá renda extra (0103: `sdr_sale_marks.closer_id` = o closer da venda registrada ou, a registrar, o do lead,
   sem ele o da reunião; só os gatilhos gravam; igual a `sdr_id`, `bonus_cents` = 0 e fora do `sdrSaleBonus`). A marcação
   segue ativa (a venda conta) e o valor do catálogo fica em `catalog_bonus_cents`; registrada por outro closer, a renda
-  volta. A venda registrada direto não cria mais marcação (saiu o `recordOwnLeadSaleMark`). No
+  volta. Com a venda a registrar, trocar o closer do lead refaz a renda (0104, gatilho `leads_sdr_sale_marks_closer`);
+  registrada, vale o closer dela e o do lead não muda nada. A venda registrada direto não cria mais marcação (saiu o `recordOwnLeadSaleMark`). No
   Dashboard, quem tem venda no período e nenhuma que paga (próprio lead ou boleto) lê "Nenhuma venda com valor a receber
   no período", e o balão das reuniões acrescenta ", sem valor a receber" quando há realizadas e o total é zero
-  (`reports.tsx`, e2e `venda-sem-valor.spec.ts`). Testes:
-  `db/test/closer-proprio-lead.test.ts` e os blocos NPAC-98 de `sdr-e-closer`, `relatorio-sdr` e `painel`. Ficha: `papel` decide cada botão. A
+  (`reports.tsx`, e2e `venda-sem-valor.spec.ts`). No CSV do período de quem faz as duas funções, "Valor por reuniões
+  realizadas" é o `asSdr.meetingValueCents` da tela; as contagens são as da tela do closer. Testes:
+  `db/test/closer-proprio-lead.test.ts`, `closer-da-marcacao.test.ts` e os blocos NPAC-98 de `sdr-e-closer`, `relatorio-sdr` e `painel`. Ficha: `papel` decide cada botão. A
   novidade abre `/admin?aba=usuarios` (`abaDaUrl` em `lib/admin-tabs.ts`: a aba do link vence a lembrada e vira a
   lembrada). Testes: `shared/test/permissions.test.ts`, `cargos.test.ts`,
   `db/test/sdr-e-closer.test.ts`, `api/test/sdr-e-closer.e2e.test.ts`, `e2e/sdr-e-closer.spec.ts`.

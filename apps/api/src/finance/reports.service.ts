@@ -647,6 +647,8 @@ export class ReportsService {
     const m: Record<string, unknown> = {
       ...r.metrics,
       ...(!isLeader(u.role) && 'saleBonus' in r ? { saleBonusCents: r.saleBonus?.cents ?? 0 } : {}),
+      // SDR e Closer: o valor por reuniões é só o dos leads dele, como na tela; as contagens são as da tela do closer.
+      ...('asSdr' in r && r.asSdr ? { meetingValueCents: r.asSdr.meetingValueCents } : {}),
     };
     const indicators: [string, string][] = [
       ['leads', 'Leads novos'],
