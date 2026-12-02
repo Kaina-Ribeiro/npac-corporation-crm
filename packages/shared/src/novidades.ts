@@ -76,6 +76,40 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-95-relatorio-sdr',
+    data: '2026-12-01',
+    para: ['sdr'],
+    tipo: 'novo',
+    icone: 'chart',
+    titulo: 'Relatório do SDR em Excel',
+    texto:
+      'Em Relatórios, “Exportar meu relatório (Excel)” baixa o mês em blocos: resumo, leads por perfil, reuniões, vendas por produto, conversão e o que você tem a receber. A aba “Conferência dos ganhos” mostra cada reunião e cada venda que entrou no valor. A liderança baixa o de um SDR ou o da equipe toda.',
+    onde: 'Relatórios → “Exportar relatório”',
+    href: '/relatorios',
+  },
+  {
+    id: 'npac-92-lembrete-abre-lead',
+    data: '2026-12-01',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'bell',
+    titulo: 'Lembrete de reunião abre o lead',
+    texto:
+      'Tocar no lembrete de reunião, no celular ou em “Abrir no CRM” no Telegram, agora abre a ficha do lead. No topo estão o “WhatsApp”, para mandar a confirmação, e o “Confirmação enviada”, para registrar.',
+    onde: 'Lembrete de reunião → ficha do lead',
+  },
+  {
+    id: 'npac-91-no-show',
+    data: '2026-12-01',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'calendar',
+    titulo: 'No-show pede o próximo passo',
+    texto:
+      'Ao marcar “No-show”, escolha o que vem agora: “Novo follow-up” (com a data), “Remarcar reunião” ou “Lead perdido”, e o lead vai para a etapa certa. A coluna No-show saiu do Pipeline: quem estava nela foi para Em follow-up, e o card mostra “No-show” com o dia. Depois de “Realizada”, o “Mover para” já abre.',
+    onde: 'Ficha do lead → Reuniões e Hoje',
+  },
+  {
     id: 'npac-92-abrir-no-crm',
     data: '2026-12-01',
     para: ['todos'],

@@ -155,3 +155,57 @@ test('lembretes: 1 h com confirmação, 15 min, 1 min só aviso, remarcar recome
   await expect(reminder).toContainText('1 h antes', { timeout: 10_000 });
   await expect(confirm).toBeVisible();
 });
+
+test('lembrete na ficha do lead: o dono confirma ali, ao lado do WhatsApp; o closer não', async ({
+  page,
+  browser,
+}) => {
+  // NPAC-92: o push e o "Abrir no CRM" do Telegram levam à ficha do lead, onde estão juntos o
+  // WhatsApp (para mandar a confirmação) e o "Confirmação enviada" (para registrar).
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await login(page, 'ale@npac.com.br');
+  const name = `Ficha lembrete ${start}`;
+  const res = await page.request.post('/api/leads', {
+    data: { name, phone: `11 9${String(start).slice(-8)}`, incomeBand: 'R5_8K', source: 'BIO' },
+  });
+  expect(res.status()).toBe(201);
+  const { id: leadId } = (await res.json()) as { id: string };
+  // 30 min antes: etapa de 1 h, que pede a confirmação.
+  await owner`
+    insert into meetings (lead_id, closer_id, scheduled_at, origin, created_by)
+    select ${leadId}, c.id, ${new Date(start + 30 * MIN)}, 'DIRETO', s.id
+    from "user" c, "user" s
+    where c.email = 'sonia@npac.com.br' and s.email = 'ale@npac.com.br'`;
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/leads/${leadId}`);
+  const reminder = page.getByRole('status').filter({ hasText: `Mande a confirmação para ${name}` });
+  const whatsapp = page.getByRole('link', { name: 'WhatsApp', exact: true });
+  await expect(reminder).toContainText('1 h antes');
+  // No celular, os dois cabem na primeira tela, sem rolar.
+  await expect(whatsapp).toBeInViewport();
+  await expect(reminder.getByRole('button', { name: 'Confirmação enviada' })).toBeInViewport();
+  for (const w of [375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width: w, height: w === 375 ? 812 : 1000 });
+    await expect(reminder).toBeVisible();
+    await page.screenshot({ path: `test-results/ficha-lembrete-${w}.png`, animations: 'disabled' });
+  }
+
+  await reminder.getByRole('button', { name: 'Confirmação enviada' }).click();
+  await expect(reminder).toHaveCount(0);
+  const timeline = await owner<{ fields: string[] }[]>`
+    select fields from lead_timeline where lead_id = ${leadId} and kind = 'meeting.confirmed'`;
+  expect(timeline).toEqual([{ fields: ['step'] }]);
+
+  // O closer abre a mesma ficha pelo lembrete dele: sem o pedido de confirmação, que é do dono.
+  await owner`delete from meeting_confirmations where meeting_id in (
+    select id from meetings where lead_id = ${leadId})`;
+  const ctx = await browser.newContext();
+  const closer = await ctx.newPage();
+  await login(closer, 'sonia@npac.com.br');
+  await closer.goto(`/leads/${leadId}`);
+  await expect(closer.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await expect(closer.getByRole('button', { name: 'Confirmação enviada' })).toHaveCount(0);
+  await ctx.close();
+});

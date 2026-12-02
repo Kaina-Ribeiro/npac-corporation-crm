@@ -435,6 +435,16 @@ grave em tabela vigiada ao recarregar (laço de avisos); se precisar, só quando
 `reports.e2e.test.ts`; mexeu na busca, esse teste diz se algum número mudou (mudança de número pedida: altere a
 cópia no mesmo PR). `GET /team` usa `peopleOfMonth(tx)` (só por
 SDR e por closer). Índices só com plano que os use (`explain` no `npac_e2e_perf`): 0063.
+**Relatório do SDR em Excel** (NPAC-95, Igor 01/12/2026, "1A, 2A, 3A, 4A, 5B"; plano `docs/plans/npac-95-relatorio-sdr.md`):
+`POST /reports/sdr-xlsx` (mesmo corpo da busca; usa só período e SDR) em `api/finance/sdr-report.service.ts`. Liderança:
+o SDR escolhido ou, sem SDR, a equipe toda (aba "Equipe" + uma aba por SDR + "Conferência dos ganhos" com a coluna SDR);
+quem atua como SDR (também o SDR e Closer): sempre o dele; só Closer 403. Os números saem das **mesmas consultas da
+tela** (`baseCtes`, `metricsSql`, `people`, `sdrSales`, `sdrSaleBonus`, exportadas de `reports.service.ts`) em
+`api/finance/sdr-report.ts`; venda do SDR = a que ele marcou ou a registrada sem marcação (3A); bloco financeiro e
+faturamento por closer só para a liderança; desconto = `catalog_price_cents − total_cents`; conversão por perfil = turma
+dos leads recebidos no período até hoje. Excel (cores, R$, %, A4) em `api/finance/sdr-report-xlsx.ts` (`exceljs`). Na
+tela, "Exportar relatório do SDR/da equipe/meu relatório (Excel)" (`components/reports.tsx`); o só SDR não tem mais o CSV
+do período. Testes `api/test/relatorio-sdr.e2e.test.ts` (confere com `/reports/search` e a soma da conferência).
 
 Next 16 tem APIs incompatíveis: em dúvida, `web/node_modules/next/dist/docs/`. Valor exportado de
 módulo `'use client'` não é legível em server component: constantes compartilhadas ficam em arquivo
@@ -950,6 +960,28 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
 - **Etapas**: `pipeline_stages.key` é texto; `system` é coluna gerada (`key` ∈ `STAGE_KEYS`). A
   liderança cria (`C_` + 8 hex), renomeia, reordena e exclui; não exclui de sistema, com lead ativo
   ou referenciada por venda (`deals.previous_stage_id`, imutável). Validação: `stageKeySchema`.
+  A etapa **No-show não existe mais** (NPAC-91, 0099): `NO_SHOW` segue em `STAGE_KEYS` só porque monta a coluna
+  gerada `system`; nenhuma linha usa a chave (PATCH para ela: 400 "Etapa inexistente"; importação do legado manda o
+  "no show" para Em follow-up).
+- **No-show é resultado, não etapa** (NPAC-91, Igor 01/12/2026: "1A, 2A, 3A" e "1A, 2A (fica em agendado direto ou
+  agendado do follow com aviso de reunião realizada), 3B"): `POST /meetings/:id/outcome` com `NO_SHOW` leva o próximo
+  passo na mesma transação (`next`: `FOLLOW_UP` + `at` → Em follow-up com a data; `MEETING` + `at` + `closerId` →
+  reunião nova de origem Follow e Agendado do Follow; `LOST` → Sem Perfil sem motivo e reuniões futuras canceladas,
+  como o NPAC-85). SDR do lead e liderança escolhem (sem `next`, 400 "Escolha o próximo passo."), também na correção da
+  liderança (3A); o closer não escolhe (403) e o lead vai sozinho para Em follow-up (fica em Em follow-up, Agendou
+  Pagamento, Venda e Sem Perfil, ou com outra reunião marcada), sem mexer na data. Timeline `meeting.no_show` (aviso "marcou no-show na
+  reunião de" ao SDR e ao closer, menos quem marcou; `notify_from_timeline` da 0099). De Agendou Pagamento e Venda o
+  follow-up só muda a data (`FICA_NA_ETAPA`). Regras em `api/leads/next-step.ts` (comum ao Concluir tarefa). Telas:
+  janelinha `components/no-show-dialog.tsx` ("Próximo passo", Novo follow-up já escolhido) na ficha → Reuniões e no
+  Hoje (`comoCloser` nas reuniões do `TodayDTO` diz quem marca direto). **Realizada** não muda a etapa: abre o "Mover
+  para" (na ficha, foco e contorno dourado no select e o aviso "Reunião realizada… Para onde vai o lead agora?" com
+  "Agora não"; sem `showPicker`, que engoliria o clique; no Hoje, a janelinha
+  "Reunião realizada" (`components/realizada-dialog.tsx`) com "Mover para", que abre `/leads/<id>?mover=1`, e "Agora
+  não", que segue na fila do Hoje). Marcas no lead (`LeadDTO`/`PipelineLead`): `ultimoNoShow` (último no-show, para sempre, "3B";
+  card "No-show DD/MM" cinza) e `reuniaoRealizada` (no Agendado, a última reunião se foi realizada; card dourado
+  "Reunião realizada DD/MM" e o aviso da ficha). A 0099 levou para Em follow-up quem estava na etapa No-show e quem
+  ficou num Agendado com a última reunião em no-show, e apontou para Em follow-up as vendas que voltariam para ela no
+  estorno. Testes: `api/test/no-show-proximo-passo.e2e.test.ts`, `e2e/no-show.spec.ts`.
 - **Origem do lead** (lista do cliente, 05/11/2026): `LEAD_SOURCE_OPTIONS` + rótulos
   `LEAD_SOURCE_LABELS` em `sh/enums.ts`; cadastro exige uma delas. "Outro" pede texto em
   `source_other` (≤ 80, CHECK só com `OUTRO`; timeline grava como campo `source`; LGPD apaga).
@@ -971,7 +1003,7 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   na timeline; versão da tarefa (409 `VERSION_CONFLICT`; já concluída, 409 `TASK_DONE`); data no passado 400; SDR em
   Agendou Pagamento não muda o contato (403, como a ação rápida). "Agendou reunião" usa `scheduleMeeting` e
   `rearm()` depois do commit e leva o lead para Agendado como o Pipeline: Criando Relacionamento → Agendado direto,
-  Em follow-up e No-show → Agendado follow-up; nas outras etapas o lead fica e a reunião entra como follow-up.
+  Em follow-up → Agendado follow-up; nas outras etapas o lead fica e a reunião entra como follow-up.
   **Novo follow-up** leva o lead para Em follow-up (NPAC-86, Igor 30/11/2026, "9A"; `stagePatch` em
   `task-complete.service.ts`, com as regras do "Mover para": dados de fora da etapa apagados, motivo do Sem Perfil
   inclusive); quem está em Em follow-up, Agendou Pagamento ou Venda fica e só muda a data (`FICA_NA_ETAPA`, NPAC-87).
@@ -1118,6 +1150,10 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   (`lead-detail.tsx`) esconde o lembrete cujo horário já tinha passado nessa hora.
   O **closer da reunião** (`meetings.closer_id`, NPAC-48, 17/11/2026) recebe só o push de `M15` e `M1`
   ("Reunião com X às HH:MM", `closerReminderPayload`), sem o pedido de confirmação; se for o próprio dono, um só.
+  **Tocar no lembrete abre a ficha do lead** (NPAC-92, Gabriel 01/12/2026, "Sim, faz a ficha"): push e "Abrir no CRM" do
+  Telegram levam a `/leads/<id>` (o `meeting_reminder_claim` devolve `lead_id` desde a 0100), e a ficha mostra ao dono do
+  lead o mesmo cartão de Avisos e do Hoje (`MeetingReminder`, abaixo do WhatsApp), na janela do lembrete. Avisos e Hoje
+  continuam com o cartão. e2e `alerts.spec.ts` ("lembrete na ficha do lead").
 - Push dos lembretes: `ReminderScheduler` = um único timer para o próximo (`meeting_reminder_next`),
   rearmado ao subir a API e depois de criar/remarcar/cancelar/resultado/transferir. Disparo via
   `meeting_reminder_claim` (advisory lock + `meeting_reminders_sent`; 0065 devolve `sdr_id` e `closer_id`,

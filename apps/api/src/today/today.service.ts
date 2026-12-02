@@ -124,6 +124,7 @@ export class TodayService {
           version: meetings.version,
           closerId: meetings.closerId,
           closerName: user.name,
+          sdrId: leads.sdrId,
         })
         .from(meetings)
         .innerJoin(leads, eq(leads.id, meetings.leadId))
@@ -140,9 +141,13 @@ export class TodayService {
         )
         .orderBy(asc(meetings.scheduledAt), asc(meetings.id))
         .limit(100);
-      const overdueMeetings = lateCalls.map(({ closerId, closerName, ...m }) => ({
+      // NPAC-91: quem é o closer no lead marca o No-show sem o próximo passo (vai para Em follow-up).
+      const comoCloserNo = (sdrId: string) =>
+        papelNoLead(u, { sdrId }) === 'CLOSER' ? { comoCloser: true as const } : {};
+      const overdueMeetings = lateCalls.map(({ closerId, closerName, sdrId, ...m }) => ({
         ...m,
         closer: { id: closerId, name: closerName },
+        ...comoCloserNo(sdrId),
       }));
       const openTasks = await tx
         .select({
@@ -275,6 +280,7 @@ export class TodayService {
       const withReminders = calls.map(({ sdrId, closerId, closerName, ...c }) => ({
         ...c,
         closer: { id: closerId, name: closerName },
+        ...comoCloserNo(sdrId),
         reminders:
           sdrId === u.id && !c.outcome
             ? {

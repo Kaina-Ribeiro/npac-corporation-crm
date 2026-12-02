@@ -491,8 +491,13 @@ describe('closer marca a etapa depois da reunião', () => {
       ).status,
     ).toBe(403);
     expect(
-      (await h.patch(`/api/leads/${id}`, { version: 1, stageKey: 'NO_SHOW', summary: 'x' }, sonia))
-        .status,
+      (
+        await h.patch(
+          `/api/leads/${id}`,
+          { version: 1, stageKey: 'EM_FOLLOW', summary: 'x' },
+          sonia,
+        )
+      ).status,
     ).toBe(403);
   });
 });

@@ -35,20 +35,29 @@ const hourMinute = new Intl.DateTimeFormat('pt-BR', {
   minute: '2-digit',
 });
 
+/** A reunião do lembrete, como o disparo (`meeting_reminder_claim`) devolve. */
+export type ReminderMeeting = {
+  meetingId: string;
+  leadId: string;
+  scheduledAt: Date;
+  leadName: string;
+};
+
+/**
+ * Tocar no lembrete (push ou "Abrir no CRM" do Telegram) abre a ficha do lead (NPAC-92): ali estão o
+ * WhatsApp, para mandar a confirmação, e o "Confirmação enviada", no topo. Só o id vai na URL.
+ */
+const leadUrl = (m: ReminderMeeting) => `/leads/${m.leadId}`;
+
 /** Texto do push: só horário e nome do lead (mesma regra do Google Agenda). */
-export function reminderPayload(
-  step: ReminderStep,
-  meetingId: string,
-  scheduledAt: Date,
-  leadName: string,
-): PushPayload {
-  const tag = `meeting-${meetingId}`;
+export function reminderPayload(step: ReminderStep, m: ReminderMeeting): PushPayload {
+  const tag = `meeting-${m.meetingId}`;
   if (step === 'M1')
-    return { title: `Reunião com ${leadName} começa em 1 min`, url: '/avisos', tag };
+    return { title: `Reunião com ${m.leadName} começa em 1 min`, url: leadUrl(m), tag };
   return {
-    title: `Reunião às ${hourMinute.format(scheduledAt)}: mande a confirmação para ${leadName}`,
+    title: `Reunião às ${hourMinute.format(m.scheduledAt)}: mande a confirmação para ${m.leadName}`,
     body: step === 'H1' ? '1 h antes' : '15 min antes',
-    url: '/avisos',
+    url: leadUrl(m),
     tag,
   };
 }
@@ -59,15 +68,13 @@ export function reminderPayload(
  */
 export function closerReminderPayload(
   step: Exclude<ReminderStep, 'H1'>,
-  meetingId: string,
-  scheduledAt: Date,
-  leadName: string,
+  m: ReminderMeeting,
 ): PushPayload {
   return {
-    title: `Reunião com ${leadName} às ${hourMinute.format(scheduledAt)}`,
+    title: `Reunião com ${m.leadName} às ${hourMinute.format(m.scheduledAt)}`,
     body: step === 'M1' ? '1 min antes' : '15 min antes',
-    url: '/avisos',
-    tag: `meeting-${meetingId}`,
+    url: leadUrl(m),
+    tag: `meeting-${m.meetingId}`,
   };
 }
 
@@ -167,23 +174,21 @@ export class ReminderScheduler implements OnApplicationBootstrap, OnModuleDestro
       sdr_id: string | null;
       closer_id: string | null;
       lead_name: string;
+      lead_id: string;
     }>(sql`select * from meeting_reminder_claim(${now}::timestamptz)`);
     await Promise.all(
       due.flatMap((r) => {
-        const at = new Date(r.scheduled_at);
+        const m: ReminderMeeting = {
+          meetingId: r.meeting_id,
+          leadId: r.lead_id,
+          scheduledAt: new Date(r.scheduled_at),
+          leadName: r.lead_name,
+        };
         const jobs: Promise<void>[] = [];
-        if (r.sdr_id)
-          jobs.push(
-            this.push.notify([r.sdr_id], reminderPayload(r.step, r.meeting_id, at, r.lead_name)),
-          );
+        if (r.sdr_id) jobs.push(this.push.notify([r.sdr_id], reminderPayload(r.step, m)));
         // Dono do lead que também é o closer já recebeu o dele.
         if (r.closer_id && r.closer_id !== r.sdr_id && r.step !== 'H1')
-          jobs.push(
-            this.push.notify(
-              [r.closer_id],
-              closerReminderPayload(r.step, r.meeting_id, at, r.lead_name),
-            ),
-          );
+          jobs.push(this.push.notify([r.closer_id], closerReminderPayload(r.step, m)));
         return jobs;
       }),
     );

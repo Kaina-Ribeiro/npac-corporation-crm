@@ -13,11 +13,7 @@ export { stageFieldsKind, stageNeedsFields, type StageFieldsKind } from './stage
  */
 /** Rótulo do próximo contato conforme a etapa. */
 export const nextContactLabel = (stage: string) =>
-  stage === 'NO_SHOW'
-    ? 'Tentar remarcar em'
-    : stage === 'AGENDOU_PAGAMENTO'
-      ? 'Pagamento combinado para'
-      : 'Próximo contato';
+  stage === 'AGENDOU_PAGAMENTO' ? 'Pagamento combinado para' : 'Próximo contato';
 
 /** O que vai no corpo de `POST /leads` e `PATCH /leads/:id` junto com a etapa. */
 export type StageFieldsBody = {

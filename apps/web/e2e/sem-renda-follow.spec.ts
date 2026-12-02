@@ -38,9 +38,11 @@ test('ficha: lead sem renda vai para Em follow-up e Sem Perfil; o resto fica tra
   const move = page.getByLabel('Mover para', { exact: true });
   await expect(move.locator('option[value="EM_FOLLOW"]')).toBeEnabled();
   await expect(move.locator('option[value="PERDIDO"]')).toBeEnabled();
-  for (const key of ['AGENDADO_DIRETO', 'AGENDADO_FOLLOW', 'AGENDOU_PAGAMENTO', 'NO_SHOW'])
+  for (const key of ['AGENDADO_DIRETO', 'AGENDADO_FOLLOW', 'AGENDOU_PAGAMENTO'])
     await expect(move.locator(`option[value="${key}"]`)).toBeDisabled();
-  await expect(move.locator('option[value="NO_SHOW"]')).toHaveText('No-Show (informe a renda)');
+  await expect(move.locator('option[value="AGENDADO_DIRETO"]')).toHaveText(
+    'Agendado Direto (informe a renda)',
+  );
   for (const largura of [1440, 375]) {
     await page.setViewportSize({ width: largura, height: largura < 768 ? 812 : 900 });
     await page.screenshot({ path: `test-results/npac-86-ficha-${largura}.png`, fullPage: true });

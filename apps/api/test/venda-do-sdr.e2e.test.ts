@@ -838,7 +838,7 @@ describe('Agendou Pagamento pede a reunião que já aconteceu (NPAC-65)', () => 
       `/api/leads/${id}`,
       {
         version: await version(id),
-        stageKey: 'NO_SHOW',
+        stageKey: 'EM_FOLLOW',
         meetingDone: { scheduledAt: past(1), closerId: ids.sonia, origin: 'DIRETO' },
       },
       ale,

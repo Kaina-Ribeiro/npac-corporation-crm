@@ -51,6 +51,10 @@ export interface LeadRow {
   lostReasonOther: string | null;
   saleToRegister: boolean;
   soldProductId: string | null;
+  /** NPAC-91: horário do último no-show do lead (marca do card, para sempre). */
+  ultimoNoShow: Date | string | null;
+  /** NPAC-91: horário da última reunião do lead, se ela foi realizada. */
+  ultimaRealizada: Date | string | null;
   version: number;
   createdAt: Date;
 }
@@ -229,6 +233,14 @@ export class LeadsRepository {
         lostReasonOther: leads.lostReasonOther,
         // Venda a registrar (NPAC-39): em Venda sem venda ativa; função do banco (0038).
         saleToRegister: sql<boolean>`lead_sale_pending(${leads.id})`,
+        // NPAC-91 (Igor, 01/12/2026): marcas do card. O último no-show fica para sempre ("3B"); a
+        // reunião realizada vale enquanto é a última do lead (o aviso aparece só no Agendado, "2A").
+        ultimoNoShow: sql<Date | string | null>`(select max(m.scheduled_at) from meetings m
+          where m.lead_id = "leads"."id" and m.outcome = 'NO_SHOW' and m.canceled_at is null)`,
+        ultimaRealizada: sql<Date | string | null>`(select case when m.outcome = 'DONE'
+          then m.scheduled_at end from meetings m
+          where m.lead_id = "leads"."id" and m.canceled_at is null
+          order by m.scheduled_at desc limit 1)`,
         version: leads.version,
         createdAt: leads.createdAt,
       })

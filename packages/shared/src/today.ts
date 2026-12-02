@@ -41,6 +41,8 @@ export type TodayDTO = {
     scheduledAt: string;
     version: number;
     closer: { id: string; name: string };
+    /** NPAC-91: a pessoa é o closer neste lead (marca o No-show sem o próximo passo). */
+    comoCloser?: true;
   }[];
   /** Tarefas com prazo vencido; não aparecem em `tasks`. */
   overdueTasks: TodayTask[];
@@ -61,6 +63,8 @@ export type TodayDTO = {
     closer: { id: string; name: string };
     /** Só para o dono do lead (SDR): etapas já confirmadas no horário atual. */
     reminders: { confirmed: ReminderStepConfirm[] } | null;
+    /** NPAC-91: a pessoa é o closer neste lead (marca o No-show sem o próximo passo). */
+    comoCloser?: true;
   }[];
   tasks: TodayTask[];
 };

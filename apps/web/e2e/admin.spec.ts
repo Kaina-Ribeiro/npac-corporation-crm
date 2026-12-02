@@ -168,7 +168,6 @@ test.describe('colunas do pipeline', () => {
       'EM_FOLLOW',
       'AGENDADO_FOLLOW',
       'AGENDOU_PAGAMENTO',
-      'NO_SHOW',
       'VENDA',
       'PERDIDO',
     ].entries())

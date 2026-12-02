@@ -18,7 +18,6 @@ const STAGES: { key: StageKey; label: string }[] = [
   { key: 'EM_FOLLOW', label: 'Em Follow-up' },
   { key: 'AGENDADO_FOLLOW', label: 'Agendado do Follow' },
   { key: 'AGENDOU_PAGAMENTO', label: 'Agendou Pagamento 💳' },
-  { key: 'NO_SHOW', label: 'No-Show' },
   { key: 'VENDA', label: 'Venda Fechada 🏆' },
   { key: 'PERDIDO', label: 'Sem Perfil' },
 ];

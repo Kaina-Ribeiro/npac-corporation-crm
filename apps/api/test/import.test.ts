@@ -38,7 +38,7 @@ describe('normalizadores do Firebase', () => {
     expect(L.stageKey('Agendado')).toBe('AGENDADO_DIRETO');
     expect(L.stageKey('Em Follow')).toBe('EM_FOLLOW');
     expect(L.stageKey('Agendado follow')).toBe('AGENDADO_FOLLOW');
-    expect(L.stageKey('No-show')).toBe('NO_SHOW');
+    expect(L.stageKey('No-show')).toBe('EM_FOLLOW');
     expect(L.stageKey('Vendido')).toBe('VENDA');
     expect(L.stageKey('xyz')).toBeNull();
     expect(L.meetingStatus('Realizada')).toBe('DONE');

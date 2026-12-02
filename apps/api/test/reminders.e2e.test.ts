@@ -223,7 +223,7 @@ describe('despertador dos lembretes', () => {
     expect(push.sent[0]!.endpoint).toBe(device('ale'));
     expect(push.sent[0]!.payload).toMatchObject({
       body: '1 h antes',
-      url: '/avisos',
+      url: `/leads/${leadId}`,
       tag: `meeting-${m.id}`,
     });
     expect(push.sent[0]!.payload.title).toMatch(
@@ -238,6 +238,8 @@ describe('despertador dos lembretes', () => {
       '15 min antes',
       'Reunião com Lead lembrete começa em 1 min',
     ]);
+    // NPAC-92: tocar no lembrete abre a ficha do lead (WhatsApp e "Confirmação enviada" juntos).
+    expect(push.sent.map((s) => s.payload.url)).toEqual(Array(3).fill(`/leads/${leadId}`));
     expect(scheduler.armedAt).toBeNull();
   });
 
@@ -255,8 +257,8 @@ describe('despertador dos lembretes', () => {
     await advance(at - MIN);
     const title = /^Reunião com Lead lembrete às \d\d:\d\d$/;
     expect(lembretes('sonia').map((s) => s.payload)).toEqual([
-      { title: expect.stringMatching(title), body: '15 min antes', url: '/avisos', tag },
-      { title: expect.stringMatching(title), body: '1 min antes', url: '/avisos', tag },
+      { title: expect.stringMatching(title), body: '15 min antes', url: `/leads/${leadId}`, tag },
+      { title: expect.stringMatching(title), body: '1 min antes', url: `/leads/${leadId}`, tag },
     ]);
     expect(lembretes('ale').map((s) => s.payload.body ?? s.payload.title)).toEqual([
       '1 h antes',

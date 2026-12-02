@@ -47,9 +47,8 @@ test('cadastro em Agendado Direto pede a reunião e a cria junto com o lead', as
   await expect(page.getByLabel('Próximo contato (Brasília)', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Data e hora da reunião (Brasília)', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Closer da reunião', { exact: true })).toBeVisible();
-  // No-Show: só muda o rótulo.
-  await stage.selectOption('NO_SHOW');
-  await expect(page.getByLabel('Tentar remarcar em (Brasília)', { exact: true })).toBeVisible();
+  // A etapa No-show saiu (NPAC-91): no-show é resultado da reunião.
+  await expect(stage.locator('option[value="NO_SHOW"]')).toHaveCount(0);
   // Agendou Pagamento no cadastro pede a reunião que já aconteceu (NPAC-65).
   await stage.selectOption('AGENDOU_PAGAMENTO');
   await expect(page.getByLabel('Quando aconteceu (Brasília)', { exact: true })).toBeVisible();

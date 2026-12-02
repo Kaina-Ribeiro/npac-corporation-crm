@@ -327,6 +327,11 @@ test('hoje: ação rápida da reunião marca realizada e remarca', async ({ page
 
   await row('Reunião Feita').getByRole('button', { name: 'Ação rápida' }).click();
   await row('Reunião Feita').getByRole('button', { name: 'Realizada', exact: true }).click();
+  // NPAC-91 ("2A"): pergunta para onde vai o lead; "Agora não" segue no Hoje.
+  const realizada = page.getByRole('dialog', { name: 'Reunião realizada' });
+  await expect(realizada.getByText('Para onde vai o lead agora?')).toBeVisible();
+  await realizada.getByRole('button', { name: 'Agora não' }).click();
+  await expect(realizada).toBeHidden();
   await expect(row('Reunião Feita').getByText('Realizada', { exact: true })).toBeVisible();
   await expect(row('Reunião Feita').getByRole('button', { name: 'Ação rápida' })).toHaveCount(0);
 

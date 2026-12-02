@@ -23,7 +23,9 @@ export async function downloadCsv(endpoint: string, body: object, filename: stri
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename;
+  // O nome que a API manda vence (o relatório do SDR leva o nome dele e o mês, NPAC-95).
+  a.download =
+    /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

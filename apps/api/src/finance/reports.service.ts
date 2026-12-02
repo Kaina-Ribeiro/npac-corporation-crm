@@ -33,7 +33,7 @@ export type ReportQuery = {
   stage?: string;
   productId?: string;
 };
-function window(q: ReportQuery) {
+export function window(q: ReportQuery) {
   if (q.month !== undefined && q.period !== 'MONTH')
     throw new BadRequestException('O mês só vale com o período do mês');
   const today = spDayRange(new Date());
@@ -90,7 +90,7 @@ function window(q: ReportQuery) {
     wholeMonth: false,
   };
 }
-function scope(q: ReportQuery) {
+export function scope(q: ReportQuery) {
   const a: SQL[] = [sql`l.deleted_at is null`];
   if (q.sdrId) a.push(sql`l.sdr_id=${q.sdrId}`);
   if (q.closerId)
@@ -106,7 +106,7 @@ function scope(q: ReportQuery) {
     );
   return sql.join(a, sql` and `);
 }
-function numeric(row: Record<string, unknown>) {
+export function numeric(row: Record<string, unknown>) {
   return Object.fromEntries(
     Object.entries(row).map(([k, v]) => {
       if (k === 'name' || k === 'id' || k === 'date') return [k, v];
@@ -117,7 +117,7 @@ function numeric(row: Record<string, unknown>) {
   );
 }
 /** Valor da reunião realizada pelo perfil atual do lead (`l` = alias do lead). */
-const meetingValue = sql`case l.tier::text ${sql.join(
+export const meetingValue = sql`case l.tier::text ${sql.join(
   TIERS.map((t) => sql`when ${t} then ${MEETING_VALUE_CENTS[t]}::int`),
   sql` `,
 )} else 0 end`;
@@ -140,7 +140,7 @@ const dropSales = <T extends Record<string, unknown>>(o: T) =>
  * (`first_done`, pelo horário, qualquer closer) fica DONE, e o dia dela é o da reunião (`scheduled_at`);
  * as seguintes saem sem resultado. Valor e número de realizadas contam uma vez por lead, também no passado.
  */
-function baseCtes(q: ReportQuery, start: Date, end: Date) {
+export function baseCtes(q: ReportQuery, start: Date, end: Date) {
   const s = start.toISOString();
   const e = end.toISOString();
   const sdr = q.sdrId ?? null;
@@ -158,7 +158,7 @@ function baseCtes(q: ReportQuery, start: Date, end: Date) {
 }
 
 /** Métricas, conversão e taxas numa consulta só (cada CTE é lido uma vez, com `filter`). */
-function metricsSql(base: SQL, start: Date, end: Date) {
+export function metricsSql(base: SQL, start: Date, end: Date) {
   const s = start.toISOString();
   const e = end.toISOString();
   return sql`${base},
@@ -184,7 +184,7 @@ function metricsSql(base: SQL, start: Date, end: Date) {
 }
 
 /** Linhas por SDR e por closer (busca e `GET /team`). */
-async function people(tx: Tx, base: SQL, start: Date, end: Date) {
+export async function people(tx: Tx, base: SQL, start: Date, end: Date) {
   const s = start.toISOString();
   const e = end.toISOString();
   const bySdr = await tx.execute<Record<string, unknown>>(
@@ -287,7 +287,13 @@ async function ganhosComoSdr(tx: Tx, q: ReportQuery, w: ReturnType<typeof window
   };
 }
 
-async function sdrSaleBonus(tx: Tx, sdrId: string | null, start: Date, end: Date, team: boolean) {
+export async function sdrSaleBonus(
+  tx: Tx,
+  sdrId: string | null,
+  start: Date,
+  end: Date,
+  team: boolean,
+) {
   const where = sql`k.canceled_at is null and k.marked_at>=${start.toISOString()} and k.marked_at<${end.toISOString()}
       and (${sdrId}::text is null or k.sdr_id=${sdrId})`;
   const byProduct = (
@@ -329,7 +335,7 @@ type SoldRow = { kind: 'sdr' | 'closer'; id: string; name: string; sales: number
  * reunião da marcação ou, na venda direta (NPAC-65, sem reunião), o do lead; na registrada, o da
  * venda. Mesmos filtros do relatório.
  */
-async function sdrSales(tx: Tx, q: ReportQuery, start: Date, end: Date) {
+export async function sdrSales(tx: Tx, q: ReportQuery, start: Date, end: Date) {
   const s = start.toISOString();
   const e = end.toISOString();
   const sdr = q.sdrId ?? null;

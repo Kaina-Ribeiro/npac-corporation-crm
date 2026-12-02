@@ -94,6 +94,9 @@ const brDateTime = (d: Date | null) =>
         .replace(',', '')
     : '';
 const brMoney = (cents: number | null) => (cents == null ? '' : money(cents));
+/** NPAC-91, "2A": depois da Realizada o lead pode ficar no Agendado, com o aviso no card. */
+const AGENDADOS = new Set(['AGENDADO_DIRETO', 'AGENDADO_FOLLOW']);
+const iso = (d: Date | string | null) => (d == null ? null : new Date(d).toISOString());
 const OUTCOME_LABELS: Record<string, string> = {
   DONE: 'Realizada',
   NO_SHOW: 'No-show',
@@ -155,6 +158,8 @@ export class LeadsService {
                 nextContactAt,
                 saleToRegister,
                 paymentToComplete,
+                ultimoNoShow,
+                reuniaoRealizada,
                 comoCloser,
               }) => ({
                 id,
@@ -165,6 +170,8 @@ export class LeadsService {
                 nextContactAt,
                 saleToRegister,
                 paymentToComplete,
+                ultimoNoShow,
+                reuniaoRealizada,
                 ...(comoCloser ? { comoCloser } : {}),
               }),
             ),
@@ -581,6 +588,8 @@ export class LeadsService {
       saleToRegister: r.saleToRegister,
       // Só vale enquanto a venda não é registrada (a API apaga ao registrar).
       soldProductId: r.saleToRegister ? r.soldProductId : null,
+      ultimoNoShow: iso(r.ultimoNoShow),
+      reuniaoRealizada: AGENDADOS.has(r.stageKey) ? iso(r.ultimaRealizada) : null,
       version: r.version,
       createdAt: r.createdAt.toISOString(),
       // Quem é SDR e Closer (NPAC-90): nos leads dos outros SDRs, age como closer.
