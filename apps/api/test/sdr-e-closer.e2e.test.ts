@@ -12,6 +12,17 @@ const ids: Record<string, string> = {};
 
 const passado = (horas: number) => new Date(Date.now() - horas * 3_600_000).toISOString();
 const futuro = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString();
+const dia = (d: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d);
+/**
+ * De ontem a hoje, em dias de Brasília. A realizada conta no dia da reunião (NPAC-83): entre 00:00 e
+ * 03:00, uma reunião de "2 horas atrás" é de ontem e o período "Hoje" não a traz.
+ */
+const ontemAHoje = () => ({
+  period: 'RANGE',
+  from: dia(new Date(Date.now() - 86_400_000)),
+  to: dia(new Date()),
+});
 
 async function caixas(email: string) {
   const [u] = await owner<{ p: boolean; c: boolean }[]>`
@@ -173,7 +184,7 @@ describe('a Sônia, Closer que atua como SDR', () => {
       );
     expect((await feita(sonia, dela, 2)).status).toBe(201);
     expect((await feita(ale, doAle, 3)).status).toBe(201);
-    const r = await h.post('/api/reports/search', { period: 'TODAY' }, sonia);
+    const r = await h.post('/api/reports/search', ontemAHoje(), sonia);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     // Tela do closer: as duas reuniões e o R$ de venda (não é cortado como o do SDR).
     expect(r.body.metrics.done).toBe(2);
