@@ -58,7 +58,18 @@ export const sdrSaleMarks = pgTable(
       .references(() => products.id),
     // Nulo = venda direta do SDR, sem reunião (NPAC-65, Igor 23/11/2026, "4.1A, 2.1A").
     meetingId: uuid('meeting_id').references(() => meetings.id),
+    /**
+     * Renda extra que vale (NPAC-96): o gatilho `sdr_sale_marks_bonus` grava 0 no boleto e, nas outras
+     * formas, `catalog_bonus_cents`. Quem lê a renda soma esta coluna.
+     */
     bonusCents: integer('bonus_cents').notNull(),
+    /** Valor do catálogo no dia da marcação (NPAC-48, 1A); o boleto não apaga, só zera `bonus_cents`. */
+    catalogBonusCents: integer('catalog_bonus_cents').notNull(),
+    /**
+     * Forma de pagamento (NPAC-96, Igor 01/12/2026, "1C"): o SDR escolhe ao marcar; registrada a venda,
+     * vale a do closer (`deals.method`, gatilhos da 0101). Nulo = marcação de antes, sem a forma.
+     */
+    method: text('method'),
     markedBy: text('marked_by')
       .notNull()
       .references(() => user.id),
@@ -71,6 +82,8 @@ export const sdrSaleMarks = pgTable(
       .where(sql`${t.canceledAt} is null`),
     index('sdr_sale_marks_sdr_idx').on(t.sdrId, t.markedAt),
     check('sdr_sale_mark_bonus', sql`${t.bonusCents} >= 0`),
+    check('sdr_sale_mark_catalog_bonus', sql`${t.catalogBonusCents} >= 0`),
+    check('sdr_sale_mark_method', sql`${t.method} in ('CARD','PIX','BANK_SLIP','PARTIAL')`),
   ],
 );
 

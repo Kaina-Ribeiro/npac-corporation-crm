@@ -78,6 +78,7 @@ test('SDR cadastra em Venda Fechada sem a venda: ficha e Pipeline mostram "Venda
   expect(labels).not.toContain('Mentoria RDV');
   expect(labels.join(' ')).not.toContain('R$');
   await soldProduct.selectOption({ label: 'Nação Padrão' });
+  await page.getByLabel('Forma de pagamento', { exact: true }).selectOption('PIX');
   await shots(page, 'venda-cadastro-sdr');
 
   await page.getByRole('button', { name: 'Cadastrar lead', exact: true }).click();

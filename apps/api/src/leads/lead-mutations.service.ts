@@ -35,7 +35,7 @@ import { logDoneMeeting, scheduleMeeting } from '../meetings/meetings.service.js
 import { ReminderScheduler } from '../push/reminders.js';
 import { recordActivity } from './activity.js';
 import { LeadsRepository } from './leads.repository.js';
-import { recordSaleMark } from './sale-mark.js';
+import { directSalePartial, recordSaleMark, type SaleMethodKey } from './sale-mark.js';
 import type { RequestMeta } from './leads.service.js';
 import {
   assertIncomeStage,
@@ -313,13 +313,21 @@ export class LeadMutationsService {
    * do pagamento (`leads.closer_id`), e o produto, um dele; a reunião realizada continua obrigatória.
    * Venda direta (NPAC-65, Igor 23/11/2026, "4.1A, 2.1A"): sem reunião realizada e fora de Agendou
    * Pagamento, o SDR escolhe o closer (`directSale.closerId`); a marcação fica sem reunião.
+   * Forma de pagamento (NPAC-96, Igor 01/12/2026, "1C"): no boleto, a renda extra vale R$ 0; quando o
+   * closer registrar, vale a forma dele. Venda direta não é Parcial (NPAC-65).
    */
   async markSale(
     u: AuthUser,
     id: string,
-    input: { version: number; productId: string; directSale?: { closerId: string } },
+    input: {
+      version: number;
+      productId: string;
+      method: SaleMethodKey;
+      directSale?: { closerId: string };
+    },
     meta: RequestMeta,
   ) {
+    if (input.directSale && input.method === 'PARTIAL') throw directSalePartial();
     return withUser(this.db, u.id, async (tx) => {
       const old = await lockLead(tx, id, input.version);
       exigirSdrDoLead(u, old);
@@ -408,6 +416,7 @@ export class LeadMutationsService {
         sdrId: old.sdrId,
         productId: product.id,
         meetingId: meeting?.id ?? null,
+        method: input.method,
       });
       const fields = ['stageKey'];
       if (closerId !== old.closerId) fields.push('closerId');

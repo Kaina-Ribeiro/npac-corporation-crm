@@ -23,6 +23,7 @@ const lead = (over: Record<string, unknown> = {}) => ({
   stageKey: 'VENDA',
   // Produto vendido (NPAC-41): da Sônia, closer padrão das reuniões; com a venda, vale o dela.
   soldProductId: nacao,
+  soldMethod: 'PIX',
   ...over,
 });
 const DAY = 86_400_000;
