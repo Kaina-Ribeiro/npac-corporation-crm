@@ -1,5 +1,5 @@
 {
-  "id": "9460e7ae-2ae4-4c5c-8531-69899690cb05",
+  "id": "c741723e-814d-4c1c-aafa-a021daa7ed00",
   "prevId": "ae928a43-e553-4a89-a291-df7e4f33dcb6",
   "version": "7",
   "dialect": "postgresql",
@@ -94,15 +94,11 @@
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -146,10 +142,8 @@
       "uniqueConstraints": {
         "rate_limit_key_unique": {
           "name": "rate_limit_key_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -216,25 +210,19 @@
         "session_user_id_user_id_fk": {
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "session_token_unique": {
           "name": "session_token_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -295,15 +283,11 @@
         "two_factor_user_id_user_id_fk": {
           "name": "two_factor_user_id_user_id_fk",
           "tableFrom": "two_factor",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -441,17 +425,13 @@
       "uniqueConstraints": {
         "user_email_unique": {
           "name": "user_email_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"],
+          "nullsNotDistinct": false
         },
         "user_username_unique": {
           "name": "user_username_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "username"
-          ]
+          "columns": ["username"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -504,15 +484,11 @@
         "user_photos_user_id_user_id_fk": {
           "name": "user_photos_user_id_user_id_fk",
           "tableFrom": "user_photos",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -636,37 +612,26 @@
         "area_membros_user_id_user_id_fk": {
           "name": "area_membros_user_id_user_id_fk",
           "tableFrom": "area_membros",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "area_membros_definido_por_user_id_fk": {
           "name": "area_membros_definido_por_user_id_fk",
           "tableFrom": "area_membros",
+          "columnsFrom": ["definido_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "definido_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
         "area_membros_pk": {
           "name": "area_membros_pk",
-          "columns": [
-            "user_id",
-            "area"
-          ]
+          "columns": ["user_id", "area"]
         }
       },
       "uniqueConstraints": {},
@@ -726,8 +691,8 @@
           "primaryKey": false,
           "notNull": true,
           "generated": {
-            "as": "key in ('SONDAGEM','AGENDADO_DIRETO','EM_FOLLOW','AGENDADO_FOLLOW','AGENDOU_PAGAMENTO','NO_SHOW','VENDA','PERDIDO')",
-            "type": "stored"
+            "type": "stored",
+            "as": "key in ('SONDAGEM','AGENDADO_DIRETO','EM_FOLLOW','AGENDADO_FOLLOW','AGENDOU_PAGAMENTO','NO_SHOW','VENDA','PERDIDO')"
           }
         },
         "call_target": {
@@ -757,10 +722,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"pipeline_stages\".\"call_target\"",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"pipeline_stages\".\"call_target\"",
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -768,10 +733,8 @@
       "uniqueConstraints": {
         "pipeline_stages_key_unique": {
           "name": "pipeline_stages_key_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1003,9 +966,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "leads_closer_id_idx": {
           "name": "leads_closer_id_idx",
@@ -1018,9 +981,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "leads_stage_id_idx": {
           "name": "leads_stage_id_idx",
@@ -1033,10 +996,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"leads\".\"deleted_at\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"leads\".\"deleted_at\" is null",
+          "concurrently": false
         },
         "leads_next_contact_at_idx": {
           "name": "leads_next_contact_at_idx",
@@ -1049,9 +1012,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "leads_phone_bidx_idx": {
           "name": "leads_phone_bidx_idx",
@@ -1064,9 +1027,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "leads_instagram_idx": {
           "name": "leads_instagram_idx",
@@ -1079,9 +1042,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "leads_email_bidx_idx": {
           "name": "leads_email_bidx_idx",
@@ -1094,114 +1057,88 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "leads_name_trgm_idx": {
           "name": "leads_name_trgm_idx",
           "columns": [
             {
               "expression": "\"name\" gin_trgm_ops",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "gin",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "leads_stage_id_pipeline_stages_id_fk": {
           "name": "leads_stage_id_pipeline_stages_id_fk",
           "tableFrom": "leads",
+          "columnsFrom": ["stage_id"],
           "tableTo": "pipeline_stages",
-          "columnsFrom": [
-            "stage_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "leads_sdr_id_user_id_fk": {
           "name": "leads_sdr_id_user_id_fk",
           "tableFrom": "leads",
+          "columnsFrom": ["sdr_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "sdr_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "leads_closer_id_user_id_fk": {
           "name": "leads_closer_id_user_id_fk",
           "tableFrom": "leads",
+          "columnsFrom": ["closer_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "closer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "leads_payment_product_id_products_id_fk": {
           "name": "leads_payment_product_id_products_id_fk",
           "tableFrom": "leads",
+          "columnsFrom": ["payment_product_id"],
           "tableTo": "products",
-          "columnsFrom": [
-            "payment_product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "leads_sold_product_id_products_id_fk": {
           "name": "leads_sold_product_id_products_id_fk",
           "tableFrom": "leads",
+          "columnsFrom": ["sold_product_id"],
           "tableTo": "products",
-          "columnsFrom": [
-            "sold_product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "leads_created_by_user_id_fk": {
           "name": "leads_created_by_user_id_fk",
           "tableFrom": "leads",
+          "columnsFrom": ["created_by"],
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "leads_legacy_id_unique": {
           "name": "leads_legacy_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "legacy_id"
-          ]
+          "columns": ["legacy_id"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1326,9 +1263,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "meetings_closer_id_idx": {
           "name": "meetings_closer_id_idx",
@@ -1341,60 +1278,46 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "meetings_lead_id_leads_id_fk": {
           "name": "meetings_lead_id_leads_id_fk",
           "tableFrom": "meetings",
+          "columnsFrom": ["lead_id"],
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "meetings_closer_id_user_id_fk": {
           "name": "meetings_closer_id_user_id_fk",
           "tableFrom": "meetings",
+          "columnsFrom": ["closer_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "closer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "meetings_created_by_user_id_fk": {
           "name": "meetings_created_by_user_id_fk",
           "tableFrom": "meetings",
+          "columnsFrom": ["created_by"],
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "meetings_legacy_id_unique": {
           "name": "meetings_legacy_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "legacy_id"
-          ]
+          "columns": ["legacy_id"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -1539,37 +1462,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "lead_notes_lead_id_leads_id_fk": {
           "name": "lead_notes_lead_id_leads_id_fk",
           "tableFrom": "lead_notes",
+          "columnsFrom": ["lead_id"],
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "lead_notes_created_by_user_id_fk": {
           "name": "lead_notes_created_by_user_id_fk",
           "tableFrom": "lead_notes",
+          "columnsFrom": ["created_by"],
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1659,9 +1574,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "lead_tasks_due_idx": {
           "name": "lead_tasks_due_idx",
@@ -1680,50 +1595,38 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "lead_tasks_lead_id_leads_id_fk": {
           "name": "lead_tasks_lead_id_leads_id_fk",
           "tableFrom": "lead_tasks",
+          "columnsFrom": ["lead_id"],
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "lead_tasks_assignee_id_user_id_fk": {
           "name": "lead_tasks_assignee_id_user_id_fk",
           "tableFrom": "lead_tasks",
+          "columnsFrom": ["assignee_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "assignee_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "lead_tasks_created_by_user_id_fk": {
           "name": "lead_tasks_created_by_user_id_fk",
           "tableFrom": "lead_tasks",
+          "columnsFrom": ["created_by"],
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1800,9 +1703,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "lead_timeline_at_idx": {
           "name": "lead_timeline_at_idx",
@@ -1821,37 +1724,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "lead_timeline_lead_id_leads_id_fk": {
           "name": "lead_timeline_lead_id_leads_id_fk",
           "tableFrom": "lead_timeline",
+          "columnsFrom": ["lead_id"],
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "lead_timeline_actor_id_user_id_fk": {
           "name": "lead_timeline_actor_id_user_id_fk",
           "tableFrom": "lead_timeline",
+          "columnsFrom": ["actor_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1924,37 +1819,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "notifications_user_id_user_id_fk": {
           "name": "notifications_user_id_user_id_fk",
           "tableFrom": "notifications",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "notifications_timeline_id_lead_timeline_id_fk": {
           "name": "notifications_timeline_id_lead_timeline_id_fk",
           "tableFrom": "notifications",
+          "columnsFrom": ["timeline_id"],
           "tableTo": "lead_timeline",
-          "columnsFrom": [
-            "timeline_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2018,98 +1905,26 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "saved_views_user_id_user_id_fk": {
           "name": "saved_views_user_id_user_id_fk",
           "tableFrom": "saved_views",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.comercial_metas": {
-      "name": "comercial_metas",
-      "schema": "",
-      "columns": {
-        "mes": {
-          "name": "mes",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "ganhos": {
-          "name": "ganhos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "comercial_metas_updated_by_user_id_fk": {
-          "name": "comercial_metas_updated_by_user_id_fk",
-          "tableFrom": "comercial_metas",
-          "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "comercial_metas_mes": {
-          "name": "comercial_metas_mes",
-          "value": "\"comercial_metas\".\"mes\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
-        },
-        "comercial_metas_ganhos": {
-          "name": "comercial_metas_ganhos",
-          "value": "\"comercial_metas\".\"ganhos\" between 1 and 9999"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.deals": {
@@ -2241,9 +2056,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "deals_one_active_lead": {
           "name": "deals_one_active_lead",
@@ -2256,10 +2071,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"deals\".\"reversed_at\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"deals\".\"reversed_at\" is null",
+          "concurrently": false
         },
         "deals_closed_idx": {
           "name": "deals_closed_idx",
@@ -2272,119 +2087,87 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "deals_lead_id_leads_id_fk": {
           "name": "deals_lead_id_leads_id_fk",
           "tableFrom": "deals",
+          "columnsFrom": ["lead_id"],
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "deals_product_id_products_id_fk": {
           "name": "deals_product_id_products_id_fk",
           "tableFrom": "deals",
+          "columnsFrom": ["product_id"],
           "tableTo": "products",
-          "columnsFrom": [
-            "product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "deals_closer_id_user_id_fk": {
           "name": "deals_closer_id_user_id_fk",
           "tableFrom": "deals",
+          "columnsFrom": ["closer_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "closer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "deals_sdr_id_user_id_fk": {
           "name": "deals_sdr_id_user_id_fk",
           "tableFrom": "deals",
+          "columnsFrom": ["sdr_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "sdr_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "deals_previous_stage_id_pipeline_stages_id_fk": {
           "name": "deals_previous_stage_id_pipeline_stages_id_fk",
           "tableFrom": "deals",
+          "columnsFrom": ["previous_stage_id"],
           "tableTo": "pipeline_stages",
-          "columnsFrom": [
-            "previous_stage_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "deals_created_by_user_id_fk": {
           "name": "deals_created_by_user_id_fk",
           "tableFrom": "deals",
+          "columnsFrom": ["created_by"],
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "deals_reversed_by_user_id_fk": {
           "name": "deals_reversed_by_user_id_fk",
           "tableFrom": "deals",
+          "columnsFrom": ["reversed_by"],
           "tableTo": "user",
-          "columnsFrom": [
-            "reversed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "deals_request_key_unique": {
           "name": "deals_request_key_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "request_key"
-          ]
+          "columns": ["request_key"],
+          "nullsNotDistinct": false
         },
         "deals_legacy_id_unique": {
           "name": "deals_legacy_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "legacy_id"
-          ]
+          "columns": ["legacy_id"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2471,9 +2254,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "payments_due_idx": {
           "name": "payments_due_idx",
@@ -2486,47 +2269,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "payments_deal_id_deals_id_fk": {
           "name": "payments_deal_id_deals_id_fk",
           "tableFrom": "payments",
+          "columnsFrom": ["deal_id"],
           "tableTo": "deals",
-          "columnsFrom": [
-            "deal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "payments_paid_by_user_id_fk": {
           "name": "payments_paid_by_user_id_fk",
           "tableFrom": "payments",
+          "columnsFrom": ["paid_by"],
           "tableTo": "user",
-          "columnsFrom": [
-            "paid_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "payments_receipt_key_unique": {
           "name": "payments_receipt_key_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "receipt_key"
-          ]
+          "columns": ["receipt_key"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2603,25 +2376,19 @@
         "products_closer_id_user_id_fk": {
           "name": "products_closer_id_user_id_fk",
           "tableFrom": "products",
+          "columnsFrom": ["closer_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "closer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "products_code_unique": {
           "name": "products_code_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2732,10 +2499,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"sdr_sale_marks\".\"canceled_at\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"sdr_sale_marks\".\"canceled_at\" is null",
+          "concurrently": false
         },
         "sdr_sale_marks_sdr_idx": {
           "name": "sdr_sale_marks_sdr_idx",
@@ -2754,89 +2521,65 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "sdr_sale_marks_lead_id_leads_id_fk": {
           "name": "sdr_sale_marks_lead_id_leads_id_fk",
           "tableFrom": "sdr_sale_marks",
+          "columnsFrom": ["lead_id"],
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "sdr_sale_marks_sdr_id_user_id_fk": {
           "name": "sdr_sale_marks_sdr_id_user_id_fk",
           "tableFrom": "sdr_sale_marks",
+          "columnsFrom": ["sdr_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "sdr_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "sdr_sale_marks_product_id_products_id_fk": {
           "name": "sdr_sale_marks_product_id_products_id_fk",
           "tableFrom": "sdr_sale_marks",
+          "columnsFrom": ["product_id"],
           "tableTo": "products",
-          "columnsFrom": [
-            "product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "sdr_sale_marks_meeting_id_meetings_id_fk": {
           "name": "sdr_sale_marks_meeting_id_meetings_id_fk",
           "tableFrom": "sdr_sale_marks",
+          "columnsFrom": ["meeting_id"],
           "tableTo": "meetings",
-          "columnsFrom": [
-            "meeting_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "sdr_sale_marks_closer_id_user_id_fk": {
           "name": "sdr_sale_marks_closer_id_user_id_fk",
           "tableFrom": "sdr_sale_marks",
+          "columnsFrom": ["closer_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "closer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "sdr_sale_marks_marked_by_user_id_fk": {
           "name": "sdr_sale_marks_marked_by_user_id_fk",
           "tableFrom": "sdr_sale_marks",
+          "columnsFrom": ["marked_by"],
           "tableTo": "user",
-          "columnsFrom": [
-            "marked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2901,10 +2644,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"chat_channels\".\"kind\" = 'GENERAL'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"chat_channels\".\"kind\" = 'GENERAL'",
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -2912,10 +2655,8 @@
       "uniqueConstraints": {
         "chat_channels_dm_key_unique": {
           "name": "chat_channels_dm_key_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "dm_key"
-          ]
+          "columns": ["dm_key"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -2956,46 +2697,35 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "chat_members_channel_id_chat_channels_id_fk": {
           "name": "chat_members_channel_id_chat_channels_id_fk",
           "tableFrom": "chat_members",
+          "columnsFrom": ["channel_id"],
           "tableTo": "chat_channels",
-          "columnsFrom": [
-            "channel_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "chat_members_user_id_user_id_fk": {
           "name": "chat_members_user_id_user_id_fk",
           "tableFrom": "chat_members",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
         "chat_members_channel_id_user_id_pk": {
           "name": "chat_members_channel_id_user_id_pk",
-          "columns": [
-            "channel_id",
-            "user_id"
-          ]
+          "columns": ["channel_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -3063,50 +2793,38 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "chat_messages_channel_id_chat_channels_id_fk": {
           "name": "chat_messages_channel_id_chat_channels_id_fk",
           "tableFrom": "chat_messages",
+          "columnsFrom": ["channel_id"],
           "tableTo": "chat_channels",
-          "columnsFrom": [
-            "channel_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "chat_messages_author_id_user_id_fk": {
           "name": "chat_messages_author_id_user_id_fk",
           "tableFrom": "chat_messages",
+          "columnsFrom": ["author_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "chat_messages_lead_id_leads_id_fk": {
           "name": "chat_messages_lead_id_leads_id_fk",
           "tableFrom": "chat_messages",
+          "columnsFrom": ["lead_id"],
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3149,37 +2867,26 @@
         "chat_reads_channel_id_chat_channels_id_fk": {
           "name": "chat_reads_channel_id_chat_channels_id_fk",
           "tableFrom": "chat_reads",
+          "columnsFrom": ["channel_id"],
           "tableTo": "chat_channels",
-          "columnsFrom": [
-            "channel_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "chat_reads_user_id_user_id_fk": {
           "name": "chat_reads_user_id_user_id_fk",
           "tableFrom": "chat_reads",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
         "chat_reads_channel_id_user_id_pk": {
           "name": "chat_reads_channel_id_user_id_pk",
-          "columns": [
-            "channel_id",
-            "user_id"
-          ]
+          "columns": ["channel_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -3256,26 +2963,19 @@
         "playbook_scripts_updated_by_user_id_fk": {
           "name": "playbook_scripts_updated_by_user_id_fk",
           "tableFrom": "playbook_scripts",
+          "columnsFrom": ["updated_by"],
           "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "playbook_topic_title": {
           "name": "playbook_topic_title",
-          "nullsNotDistinct": false,
-          "columns": [
-            "topic",
-            "title"
-          ]
+          "columns": ["topic", "title"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3380,50 +3080,38 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "lgpd_requests_lead_id_leads_id_fk": {
           "name": "lgpd_requests_lead_id_leads_id_fk",
           "tableFrom": "lgpd_requests",
+          "columnsFrom": ["lead_id"],
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "lgpd_requests_created_by_user_id_fk": {
           "name": "lgpd_requests_created_by_user_id_fk",
           "tableFrom": "lgpd_requests",
+          "columnsFrom": ["created_by"],
           "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "lgpd_requests_resolved_by_user_id_fk": {
           "name": "lgpd_requests_resolved_by_user_id_fk",
           "tableFrom": "lgpd_requests",
+          "columnsFrom": ["resolved_by"],
           "tableTo": "user",
-          "columnsFrom": [
-            "resolved_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3505,10 +3193,8 @@
       "uniqueConstraints": {
         "access_requests_username_unique": {
           "name": "access_requests_username_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "username"
-          ]
+          "columns": ["username"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3708,9 +3394,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_acoes_data": {
           "name": "mentoria_acoes_data",
@@ -3723,74 +3409,55 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_acoes_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_acoes_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_acoes",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_acoes_plano_modelo_id_mentoria_plano_modelo_id_fk": {
           "name": "mentoria_acoes_plano_modelo_id_mentoria_plano_modelo_id_fk",
           "tableFrom": "mentoria_acoes",
+          "columnsFrom": ["plano_modelo_id"],
           "tableTo": "mentoria_plano_modelo",
-          "columnsFrom": [
-            "plano_modelo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_acoes_responsavel_id_user_id_fk": {
           "name": "mentoria_acoes_responsavel_id_user_id_fk",
           "tableFrom": "mentoria_acoes",
+          "columnsFrom": ["responsavel_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "responsavel_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_acoes_feita_por_user_id_fk": {
           "name": "mentoria_acoes_feita_por_user_id_fk",
           "tableFrom": "mentoria_acoes",
+          "columnsFrom": ["feita_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "feita_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mentoria_acoes_modelo_unica": {
           "name": "mentoria_acoes_modelo_unica",
-          "nullsNotDistinct": false,
-          "columns": [
-            "inscricao_id",
-            "plano_modelo_id"
-          ]
+          "columns": ["inscricao_id", "plano_modelo_id"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3874,37 +3541,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_anotacoes_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_anotacoes_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_anotacoes",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_anotacoes_autor_id_user_id_fk": {
           "name": "mentoria_anotacoes_autor_id_user_id_fk",
           "tableFrom": "mentoria_anotacoes",
+          "columnsFrom": ["autor_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "autor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4024,40 +3683,28 @@
         "mentoria_avaliacoes_pessoa_id_mentoria_pessoas_id_fk": {
           "name": "mentoria_avaliacoes_pessoa_id_mentoria_pessoas_id_fk",
           "tableFrom": "mentoria_avaliacoes",
+          "columnsFrom": ["pessoa_id"],
           "tableTo": "mentoria_pessoas",
-          "columnsFrom": [
-            "pessoa_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_avaliacoes_criado_por_user_id_fk": {
           "name": "mentoria_avaliacoes_criado_por_user_id_fk",
           "tableFrom": "mentoria_avaliacoes",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mentoria_avaliacoes_unica": {
           "name": "mentoria_avaliacoes_unica",
-          "nullsNotDistinct": false,
-          "columns": [
-            "pessoa_id",
-            "tipo",
-            "momento"
-          ]
+          "columns": ["pessoa_id", "tipo", "momento"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -4148,8 +3795,8 @@
           "primaryKey": false,
           "notNull": true,
           "generated": {
-            "as": "(date_trunc('week', enviado_em at time zone 'America/Sao_Paulo'))::date",
-            "type": "stored"
+            "type": "stored",
+            "as": "(date_trunc('week', enviado_em at time zone 'America/Sao_Paulo'))::date"
           }
         },
         "respondeu": {
@@ -4223,39 +3870,28 @@
         "mentoria_checkins_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_checkins_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_checkins",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_checkins_criado_por_user_id_fk": {
           "name": "mentoria_checkins_criado_por_user_id_fk",
           "tableFrom": "mentoria_checkins",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mentoria_checkins_semana_unica": {
           "name": "mentoria_checkins_semana_unica",
-          "nullsNotDistinct": false,
-          "columns": [
-            "inscricao_id",
-            "semana"
-          ]
+          "columns": ["inscricao_id", "semana"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -4324,8 +3960,8 @@
           "primaryKey": false,
           "notNull": true,
           "generated": {
-            "as": "enviado_em + 30",
-            "type": "stored"
+            "type": "stored",
+            "as": "enviado_em + 30"
           }
         },
         "concluido_em": {
@@ -4393,62 +4029,47 @@
             }
           ],
           "isUnique": true,
-          "where": "\"mentoria_ciclos\".\"concluido_em\" is null and \"mentoria_ciclos\".\"nao_concluido_em\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"mentoria_ciclos\".\"concluido_em\" is null and \"mentoria_ciclos\".\"nao_concluido_em\" is null",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_ciclos_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_ciclos_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_ciclos",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_ciclos_pme_id_mentoria_pmes_id_fk": {
           "name": "mentoria_ciclos_pme_id_mentoria_pmes_id_fk",
           "tableFrom": "mentoria_ciclos",
+          "columnsFrom": ["pme_id"],
           "tableTo": "mentoria_pmes",
-          "columnsFrom": [
-            "pme_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_ciclos_criado_por_user_id_fk": {
           "name": "mentoria_ciclos_criado_por_user_id_fk",
           "tableFrom": "mentoria_ciclos",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mentoria_ciclos_numero_unico": {
           "name": "mentoria_ciclos_numero_unico",
-          "nullsNotDistinct": false,
-          "columns": [
-            "inscricao_id",
-            "numero"
-          ]
+          "columns": ["inscricao_id", "numero"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -4527,37 +4148,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_conquistas_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_conquistas_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_conquistas",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_conquistas_criado_por_user_id_fk": {
           "name": "mentoria_conquistas_criado_por_user_id_fk",
           "tableFrom": "mentoria_conquistas",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4674,9 +4287,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_contatos_degrau": {
           "name": "mentoria_contatos_degrau",
@@ -4695,51 +4308,39 @@
             }
           ],
           "isUnique": false,
-          "where": "\"mentoria_contatos\".\"degrau\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"mentoria_contatos\".\"degrau\" is not null",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_contatos_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_contatos_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_contatos",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_contatos_feito_por_user_id_fk": {
           "name": "mentoria_contatos_feito_por_user_id_fk",
           "tableFrom": "mentoria_contatos",
+          "columnsFrom": ["feito_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "feito_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_contatos_ciclo_id_mentoria_ciclos_id_fk": {
           "name": "mentoria_contatos_ciclo_id_mentoria_ciclos_id_fk",
           "tableFrom": "mentoria_contatos",
+          "columnsFrom": ["ciclo_id"],
           "tableTo": "mentoria_ciclos",
-          "columnsFrom": [
-            "ciclo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
@@ -4840,9 +4441,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_cronograma_anteriores_tarefa": {
           "name": "mentoria_cronograma_anteriores_tarefa",
@@ -4855,61 +4456,46 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_cronograma_anteriores_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_cronograma_anteriores_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_cronograma_anteriores",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_cronograma_anteriores_item_id_mentoria_cronograma_itens_id_fk": {
           "name": "mentoria_cronograma_anteriores_item_id_mentoria_cronograma_itens_id_fk",
           "tableFrom": "mentoria_cronograma_anteriores",
+          "columnsFrom": ["item_id"],
           "tableTo": "mentoria_cronograma_itens",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_cronograma_anteriores_tarefa_id_mentoria_tarefas_id_fk": {
           "name": "mentoria_cronograma_anteriores_tarefa_id_mentoria_tarefas_id_fk",
           "tableFrom": "mentoria_cronograma_anteriores",
+          "columnsFrom": ["tarefa_id"],
           "tableTo": "mentoria_tarefas",
-          "columnsFrom": [
-            "tarefa_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mentoria_cronograma_anteriores_unico": {
           "name": "mentoria_cronograma_anteriores_unico",
-          "nullsNotDistinct": false,
-          "columns": [
-            "inscricao_id",
-            "item_id"
-          ]
+          "columns": ["inscricao_id", "item_id"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -5018,9 +4604,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -5028,11 +4614,8 @@
       "uniqueConstraints": {
         "mentoria_cronograma_itens_texto_unico": {
           "name": "mentoria_cronograma_itens_texto_unico",
-          "nullsNotDistinct": false,
-          "columns": [
-            "bloco",
-            "texto_norm"
-          ]
+          "columns": ["bloco", "texto_norm"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -5114,28 +4697,20 @@
         "mentoria_enderecos_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_enderecos_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_enderecos",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_enderecos_criado_por_user_id_fk": {
           "name": "mentoria_enderecos_criado_por_user_id_fk",
           "tableFrom": "mentoria_enderecos",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5245,10 +4820,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"mentoria_envios_fisicos\".\"tipo\" = 'CAIXA'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"mentoria_envios_fisicos\".\"tipo\" = 'CAIXA'",
+          "concurrently": false
         },
         "mentoria_envios_presente_unico": {
           "name": "mentoria_envios_presente_unico",
@@ -5261,10 +4836,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"mentoria_envios_fisicos\".\"tipo\" = 'PRESENTE_FAMILIA'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"mentoria_envios_fisicos\".\"tipo\" = 'PRESENTE_FAMILIA'",
+          "concurrently": false
         },
         "mentoria_envios_inscricao": {
           "name": "mentoria_envios_inscricao",
@@ -5277,37 +4852,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_envios_fisicos_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_envios_fisicos_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_envios_fisicos",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_envios_fisicos_criado_por_user_id_fk": {
           "name": "mentoria_envios_fisicos_criado_por_user_id_fk",
           "tableFrom": "mentoria_envios_fisicos",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5462,41 +5029,29 @@
         "mentoria_evolucao_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_evolucao_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_evolucao",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_evolucao_atual_atualizado_por_user_id_fk": {
           "name": "mentoria_evolucao_atual_atualizado_por_user_id_fk",
           "tableFrom": "mentoria_evolucao",
+          "columnsFrom": ["atual_atualizado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "atual_atualizado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_evolucao_criado_por_user_id_fk": {
           "name": "mentoria_evolucao_criado_por_user_id_fk",
           "tableFrom": "mentoria_evolucao",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5567,15 +5122,11 @@
         "mentoria_fila_feitos_feito_por_user_id_fk": {
           "name": "mentoria_fila_feitos_feito_por_user_id_fk",
           "tableFrom": "mentoria_fila_feitos",
+          "columnsFrom": ["feito_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "feito_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5650,37 +5201,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_historico_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_historico_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_historico",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_historico_ator_id_user_id_fk": {
           "name": "mentoria_historico_ator_id_user_id_fk",
           "tableFrom": "mentoria_historico",
+          "columnsFrom": ["ator_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "ator_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5901,10 +5444,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"mentoria_inscricoes\".\"deal_id\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"mentoria_inscricoes\".\"deal_id\" is not null",
+          "concurrently": false
         },
         "mentoria_inscricoes_importacao_chave": {
           "name": "mentoria_inscricoes_importacao_chave",
@@ -5917,10 +5460,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"mentoria_inscricoes\".\"importacao_chave\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"mentoria_inscricoes\".\"importacao_chave\" is not null",
+          "concurrently": false
         },
         "mentoria_inscricoes_responsavel": {
           "name": "mentoria_inscricoes_responsavel",
@@ -5933,9 +5476,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_inscricoes_status_idx": {
           "name": "mentoria_inscricoes_status_idx",
@@ -5948,37 +5491,29 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_inscricoes_responsavel_id_user_id_fk": {
           "name": "mentoria_inscricoes_responsavel_id_user_id_fk",
           "tableFrom": "mentoria_inscricoes",
+          "columnsFrom": ["responsavel_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "responsavel_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_inscricoes_criado_por_user_id_fk": {
           "name": "mentoria_inscricoes_criado_por_user_id_fk",
           "tableFrom": "mentoria_inscricoes",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6061,15 +5596,11 @@
         "mentoria_legado_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_legado_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_legado",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -6296,9 +5827,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_metas_ciclo": {
           "name": "mentoria_metas_ciclo",
@@ -6311,76 +5842,56 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_metas_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_metas_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_metas",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_metas_ciclo_id_mentoria_ciclos_id_fk": {
           "name": "mentoria_metas_ciclo_id_mentoria_ciclos_id_fk",
           "tableFrom": "mentoria_metas",
+          "columnsFrom": ["ciclo_id"],
           "tableTo": "mentoria_ciclos",
-          "columnsFrom": [
-            "ciclo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_metas_reuniao_id_mentoria_reunioes_id_fk": {
           "name": "mentoria_metas_reuniao_id_mentoria_reunioes_id_fk",
           "tableFrom": "mentoria_metas",
+          "columnsFrom": ["reuniao_id"],
           "tableTo": "mentoria_reunioes",
-          "columnsFrom": [
-            "reuniao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "mentoria_metas_pessoa_id_mentoria_pessoas_id_fk": {
           "name": "mentoria_metas_pessoa_id_mentoria_pessoas_id_fk",
           "tableFrom": "mentoria_metas",
+          "columnsFrom": ["pessoa_id"],
           "tableTo": "mentoria_pessoas",
-          "columnsFrom": [
-            "pessoa_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "mentoria_metas_criado_por_user_id_fk": {
           "name": "mentoria_metas_criado_por_user_id_fk",
           "tableFrom": "mentoria_metas",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6486,15 +5997,11 @@
         "mentoria_midia_criado_por_user_id_fk": {
           "name": "mentoria_midia_criado_por_user_id_fk",
           "tableFrom": "mentoria_midia",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6784,41 +6291,29 @@
         "mentoria_momento_inicial_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_momento_inicial_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_momento_inicial",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_momento_inicial_travado_por_user_id_fk": {
           "name": "mentoria_momento_inicial_travado_por_user_id_fk",
           "tableFrom": "mentoria_momento_inicial",
+          "columnsFrom": ["travado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "travado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_momento_inicial_criado_por_user_id_fk": {
           "name": "mentoria_momento_inicial_criado_por_user_id_fk",
           "tableFrom": "mentoria_momento_inicial",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -7047,39 +6542,28 @@
         "mentoria_onboarding_etapas_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_onboarding_etapas_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_onboarding_etapas",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_onboarding_etapas_criado_por_user_id_fk": {
           "name": "mentoria_onboarding_etapas_criado_por_user_id_fk",
           "tableFrom": "mentoria_onboarding_etapas",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mentoria_onboarding_etapa_unica": {
           "name": "mentoria_onboarding_etapa_unica",
-          "nullsNotDistinct": false,
-          "columns": [
-            "inscricao_id",
-            "etapa"
-          ]
+          "columns": ["inscricao_id", "etapa"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -7168,10 +6652,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"mentoria_pausas\".\"fim\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"mentoria_pausas\".\"fim\" is null",
+          "concurrently": false
         },
         "mentoria_pausas_inscricao": {
           "name": "mentoria_pausas_inscricao",
@@ -7190,50 +6674,38 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_pausas_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_pausas_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_pausas",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_pausas_pausada_por_user_id_fk": {
           "name": "mentoria_pausas_pausada_por_user_id_fk",
           "tableFrom": "mentoria_pausas",
+          "columnsFrom": ["pausada_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "pausada_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_pausas_retomada_por_user_id_fk": {
           "name": "mentoria_pausas_retomada_por_user_id_fk",
           "tableFrom": "mentoria_pausas",
+          "columnsFrom": ["retomada_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "retomada_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -7438,9 +6910,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_pessoas_nome_norm": {
           "name": "mentoria_pessoas_nome_norm",
@@ -7453,9 +6925,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_pessoas_whatsapp_idx": {
           "name": "mentoria_pessoas_whatsapp_idx",
@@ -7468,9 +6940,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_pessoas_email_idx": {
           "name": "mentoria_pessoas_email_idx",
@@ -7483,48 +6955,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_pessoas_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_pessoas_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_pessoas",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_pessoas_criado_por_user_id_fk": {
           "name": "mentoria_pessoas_criado_por_user_id_fk",
           "tableFrom": "mentoria_pessoas",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mentoria_pessoas_ordem_unica": {
           "name": "mentoria_pessoas_ordem_unica",
-          "nullsNotDistinct": false,
-          "columns": [
-            "inscricao_id",
-            "ordem"
-          ]
+          "columns": ["inscricao_id", "ordem"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -7692,9 +7153,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -7826,10 +7287,8 @@
       "uniqueConstraints": {
         "mentoria_pmes_numero_unico": {
           "name": "mentoria_pmes_numero_unico",
-          "nullsNotDistinct": false,
-          "columns": [
-            "numero"
-          ]
+          "columns": ["numero"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -7959,48 +7418,37 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_renovacoes_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_renovacoes_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_renovacoes",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_renovacoes_registrada_por_user_id_fk": {
           "name": "mentoria_renovacoes_registrada_por_user_id_fk",
           "tableFrom": "mentoria_renovacoes",
+          "columnsFrom": ["registrada_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "registrada_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mentoria_renovacoes_ano": {
           "name": "mentoria_renovacoes_ano",
-          "nullsNotDistinct": false,
-          "columns": [
-            "inscricao_id",
-            "ano"
-          ]
+          "columns": ["inscricao_id", "ano"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -8201,9 +7649,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_reunioes_inicio": {
           "name": "mentoria_reunioes_inicio",
@@ -8216,9 +7664,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_reunioes_condutor": {
           "name": "mentoria_reunioes_condutor",
@@ -8237,76 +7685,56 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_reunioes_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_reunioes_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_reunioes",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_reunioes_conduzida_por_user_id_fk": {
           "name": "mentoria_reunioes_conduzida_por_user_id_fk",
           "tableFrom": "mentoria_reunioes",
+          "columnsFrom": ["conduzida_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "conduzida_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_reunioes_condutor_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_reunioes_condutor_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_reunioes",
+          "columnsFrom": ["condutor_inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "condutor_inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "mentoria_reunioes_remarcada_para_id_mentoria_reunioes_id_fk": {
           "name": "mentoria_reunioes_remarcada_para_id_mentoria_reunioes_id_fk",
           "tableFrom": "mentoria_reunioes",
+          "columnsFrom": ["remarcada_para_id"],
           "tableTo": "mentoria_reunioes",
-          "columnsFrom": [
-            "remarcada_para_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_reunioes_criado_por_user_id_fk": {
           "name": "mentoria_reunioes_criado_por_user_id_fk",
           "tableFrom": "mentoria_reunioes",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8425,26 +7853,19 @@
         "mentoria_semaforo_historico_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_semaforo_historico_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_semaforo_historico",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "mentoria_semaforo_historico_semana": {
           "name": "mentoria_semaforo_historico_semana",
-          "nullsNotDistinct": false,
-          "columns": [
-            "inscricao_id",
-            "semana"
-          ]
+          "columns": ["inscricao_id", "semana"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -8553,8 +7974,8 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "prazo",
-            "type": "stored"
+            "type": "stored",
+            "as": "prazo"
           }
         },
         "status": {
@@ -8659,10 +8080,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"mentoria_tarefas\".\"cronograma_item_id\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"mentoria_tarefas\".\"cronograma_item_id\" is not null",
+          "concurrently": false
         },
         "mentoria_tarefas_inscricao": {
           "name": "mentoria_tarefas_inscricao",
@@ -8681,9 +8102,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_tarefas_ciclo": {
           "name": "mentoria_tarefas_ciclo",
@@ -8702,9 +8123,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_tarefas_reuniao": {
           "name": "mentoria_tarefas_reuniao",
@@ -8717,9 +8138,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_tarefas_meta": {
           "name": "mentoria_tarefas_meta",
@@ -8732,9 +8153,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "mentoria_tarefas_encerramento": {
           "name": "mentoria_tarefas_encerramento",
@@ -8747,103 +8168,75 @@
             }
           ],
           "isUnique": true,
-          "where": "\"mentoria_tarefas\".\"origem\" = 'ENCERRAMENTO'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"mentoria_tarefas\".\"origem\" = 'ENCERRAMENTO'",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "mentoria_tarefas_inscricao_id_mentoria_inscricoes_id_fk": {
           "name": "mentoria_tarefas_inscricao_id_mentoria_inscricoes_id_fk",
           "tableFrom": "mentoria_tarefas",
+          "columnsFrom": ["inscricao_id"],
           "tableTo": "mentoria_inscricoes",
-          "columnsFrom": [
-            "inscricao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_tarefas_reuniao_id_mentoria_reunioes_id_fk": {
           "name": "mentoria_tarefas_reuniao_id_mentoria_reunioes_id_fk",
           "tableFrom": "mentoria_tarefas",
+          "columnsFrom": ["reuniao_id"],
           "tableTo": "mentoria_reunioes",
-          "columnsFrom": [
-            "reuniao_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_tarefas_ciclo_id_mentoria_ciclos_id_fk": {
           "name": "mentoria_tarefas_ciclo_id_mentoria_ciclos_id_fk",
           "tableFrom": "mentoria_tarefas",
+          "columnsFrom": ["ciclo_id"],
           "tableTo": "mentoria_ciclos",
-          "columnsFrom": [
-            "ciclo_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "mentoria_tarefas_meta_id_mentoria_metas_id_fk": {
           "name": "mentoria_tarefas_meta_id_mentoria_metas_id_fk",
           "tableFrom": "mentoria_tarefas",
+          "columnsFrom": ["meta_id"],
           "tableTo": "mentoria_metas",
-          "columnsFrom": [
-            "meta_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "mentoria_tarefas_cobrada_por_user_id_fk": {
           "name": "mentoria_tarefas_cobrada_por_user_id_fk",
           "tableFrom": "mentoria_tarefas",
+          "columnsFrom": ["cobrada_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "cobrada_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_tarefas_cronograma_item_id_mentoria_cronograma_itens_id_fk": {
           "name": "mentoria_tarefas_cronograma_item_id_mentoria_cronograma_itens_id_fk",
           "tableFrom": "mentoria_tarefas",
+          "columnsFrom": ["cronograma_item_id"],
           "tableTo": "mentoria_cronograma_itens",
-          "columnsFrom": [
-            "cronograma_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "mentoria_tarefas_criado_por_user_id_fk": {
           "name": "mentoria_tarefas_criado_por_user_id_fk",
           "tableFrom": "mentoria_tarefas",
+          "columnsFrom": ["criado_por"],
           "tableTo": "user",
-          "columnsFrom": [
-            "criado_por"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -8941,40 +8334,28 @@
         "meeting_confirmations_meeting_id_meetings_id_fk": {
           "name": "meeting_confirmations_meeting_id_meetings_id_fk",
           "tableFrom": "meeting_confirmations",
+          "columnsFrom": ["meeting_id"],
           "tableTo": "meetings",
-          "columnsFrom": [
-            "meeting_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "meeting_confirmations_user_id_user_id_fk": {
           "name": "meeting_confirmations_user_id_user_id_fk",
           "tableFrom": "meeting_confirmations",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "meeting_confirmations_once": {
           "name": "meeting_confirmations_once",
-          "nullsNotDistinct": false,
-          "columns": [
-            "meeting_id",
-            "step",
-            "scheduled_at"
-          ]
+          "columns": ["meeting_id", "step", "scheduled_at"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -9021,25 +8402,17 @@
         "meeting_reminders_sent_meeting_id_meetings_id_fk": {
           "name": "meeting_reminders_sent_meeting_id_meetings_id_fk",
           "tableFrom": "meeting_reminders_sent",
+          "columnsFrom": ["meeting_id"],
           "tableTo": "meetings",
-          "columnsFrom": [
-            "meeting_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "meeting_reminders_sent_meeting_id_step_scheduled_at_pk": {
           "name": "meeting_reminders_sent_meeting_id_step_scheduled_at_pk",
-          "columns": [
-            "meeting_id",
-            "step",
-            "scheduled_at"
-          ]
+          "columns": ["meeting_id", "step", "scheduled_at"]
         }
       },
       "uniqueConstraints": {},
@@ -9146,34 +8519,28 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "push_subscriptions_user_id_user_id_fk": {
           "name": "push_subscriptions_user_id_user_id_fk",
           "tableFrom": "push_subscriptions",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "push_subscriptions_endpoint_unique": {
           "name": "push_subscriptions_endpoint_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "endpoint"
-          ]
+          "columns": ["endpoint"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -9235,34 +8602,28 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "form_responses_lead_id_leads_id_fk": {
           "name": "form_responses_lead_id_leads_id_fk",
           "tableFrom": "form_responses",
+          "columnsFrom": ["lead_id"],
           "tableTo": "leads",
-          "columnsFrom": [
-            "lead_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "form_responses_response_id_unique": {
           "name": "form_responses_response_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "response_id"
-          ]
+          "columns": ["response_id"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -9329,25 +8690,19 @@
         "telegram_codigos_user_id_user_id_fk": {
           "name": "telegram_codigos_user_id_user_id_fk",
           "tableFrom": "telegram_codigos",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "telegram_codigos_hash_unique": {
           "name": "telegram_codigos_hash_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "hash"
-          ]
+          "columns": ["hash"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -9389,25 +8744,19 @@
         "telegram_vinculos_user_id_user_id_fk": {
           "name": "telegram_vinculos_user_id_user_id_fk",
           "tableFrom": "telegram_vinculos",
+          "columnsFrom": ["user_id"],
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "telegram_vinculos_chat_bidx_unique": {
           "name": "telegram_vinculos_chat_bidx_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "chat_bidx"
-          ]
+          "columns": ["chat_bidx"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -9419,23 +8768,12 @@
     "public.income_band": {
       "name": "income_band",
       "schema": "public",
-      "values": [
-        "R5_8K",
-        "R8_15K",
-        "R15_50K",
-        "R50K_PLUS",
-        "DESCOBRINDO"
-      ]
+      "values": ["R5_8K", "R8_15K", "R15_50K", "R50K_PLUS", "DESCOBRINDO"]
     },
     "public.lead_lost_reason": {
       "name": "lead_lost_reason",
       "schema": "public",
-      "values": [
-        "SEM_RENDA",
-        "SEM_INTERESSE",
-        "NAO_RESPONDEU",
-        "OUTRO"
-      ]
+      "values": ["SEM_RENDA", "SEM_INTERESSE", "NAO_RESPONDEU", "OUTRO"]
     },
     "public.lead_source": {
       "name": "lead_source",
@@ -9476,57 +8814,34 @@
     "public.legal_basis": {
       "name": "legal_basis",
       "schema": "public",
-      "values": [
-        "LEGITIMATE_INTEREST",
-        "CONSENT",
-        "CONTRACT"
-      ]
+      "values": ["LEGITIMATE_INTEREST", "CONSENT", "CONTRACT"]
     },
     "public.meeting_origin": {
       "name": "meeting_origin",
       "schema": "public",
-      "values": [
-        "DIRETO",
-        "FOLLOW"
-      ]
+      "values": ["DIRETO", "FOLLOW"]
     },
     "public.meeting_outcome": {
       "name": "meeting_outcome",
       "schema": "public",
-      "values": [
-        "DONE",
-        "NO_SHOW",
-        "RESCHEDULED"
-      ]
+      "values": ["DONE", "NO_SHOW", "RESCHEDULED"]
     },
     "public.role": {
       "name": "role",
       "schema": "public",
-      "values": [
-        "DIRETOR",
-        "HEAD",
-        "SDR",
-        "CLOSER",
-        "ACOMPANHAMENTO"
-      ]
+      "values": ["DIRETOR", "HEAD", "SDR", "CLOSER", "ACOMPANHAMENTO"]
     },
     "public.tier": {
       "name": "tier",
       "schema": "public",
-      "values": [
-        "P0",
-        "P1",
-        "P2",
-        "DESCOBRINDO"
-      ]
+      "values": ["P0", "P1", "P2", "DESCOBRINDO"]
     }
   },
   "schemas": {},
-  "sequences": {},
-  "roles": {},
-  "policies": {},
   "views": {
     "public.mentoria_perfis": {
+      "name": "mentoria_perfis",
+      "schema": "public",
       "columns": {
         "user_id": {
           "name": "user_id",
@@ -9559,12 +8874,13 @@
           "notNull": true
         }
       },
-      "name": "mentoria_perfis",
-      "schema": "public",
-      "isExisting": true,
-      "materialized": false
+      "materialized": false,
+      "isExisting": true
     }
   },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
   "_meta": {
     "columns": {},
     "schemas": {},

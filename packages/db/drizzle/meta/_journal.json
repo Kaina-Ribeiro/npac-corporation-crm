@@ -740,8 +740,15 @@
     {
       "idx": 105,
       "version": "7",
-      "when": 1796241291072,
-      "tag": "0105_comercial_metas",
+      "when": 1796241492663,
+      "tag": "0105_aviso_troca_de_etapa",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796245092663,
+      "tag": "0106_comercial_metas",
       "breakpoints": true
     }
   ]

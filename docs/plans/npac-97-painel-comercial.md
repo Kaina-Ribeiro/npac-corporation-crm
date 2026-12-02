@@ -247,7 +247,7 @@ atual 1,4, projeção 41, "Atrasado".
 
 - [x] Fórmulas das 9 células copiadas da planilha (02/12).
 - [x] Teste do shared: novembro, dia 1, dia 10 e último dia de um mês de 30, mês futuro, meta vazia, meta batida.
-- [x] Migration 0105 + teste de RLS (`db/test/comercial-metas.test.ts`): SDR, closer e Acompanhamento não leem nem gravam;
+- [x] Migration 0106 + teste de RLS (`db/test/comercial-metas.test.ts`): SDR, closer e Acompanhamento não leem nem gravam;
       o teste-guarda do `rls-por-consulta` varre as políticas novas.
 - [x] API, tela, e2e (Head digita 70 → recarrega → continua 70; 409 com duas pessoas; SDR e closer não veem), novidade
       `npac-97-meta-e-ritmo`, `CLAUDE.md`.

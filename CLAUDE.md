@@ -165,7 +165,7 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   ganhos ÷ ganhos de todos os SDRs, `brl` ("-" para `null`). Tela: os rótulos da planilha, o mês anterior embaixo de cada
   número em cinza (`.pc-sdrs`/`.pc-sdr`); até 899 px cada SDR e o Total viram cartão.
   **Meta e ritmo do mês** (Parte 4, 6A e 2A; fórmulas lidas na planilha em 02/12/2026): uma meta de ganhos da equipe por
-  mês em `comercial_metas` (0105: `mes` 'AAAA-MM', `ganhos` 1 a 9999, `version`; RLS `(select app_role()) = 'HEAD'`, sem
+  mês em `comercial_metas` (0106: `mes` 'AAAA-MM', `ganhos` 1 a 9999, `version`; RLS `(select app_role()) = 'HEAD'`, sem
   DELETE: a meta muda, não some), digitada pelo Head e pela Diretoria no próprio bloco (`components/painel-meta.tsx`,
   cliente; salva ao sair do campo, com o "Salvo"). `PUT /reports/painel/meta { month, ganhos, version }` (`version` 0 =
   ainda sem meta; `gravarMeta` faz uma escrita só, então de duas pessoas uma recebe 409 `VERSION_CONFLICT`, e a tela
@@ -1260,6 +1260,10 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   `meeting_reminder_claim` (advisory lock + `meeting_reminders_sent`; 0065 devolve `sdr_id` e `closer_id`,
   nulo se desativado): uma vez por etapa, só a mais recente se a API ficou parada. Sem polling. Testes
   trocam `PUSH_SENDER` e `REMINDER_CLOCK`.
+- **Troca de etapa pelo closer avisa o SDR** (NPAC-101, Igor 02/12/2026, "1A"; 0105): `lead.moved` cria aviso só para o dono do
+  lead, e só quando quem mudou é closer daquele lead (`leads.closer_id` ou reunião não cancelada), liderança que fecha
+  inclusive. Se a mesma ação já avisou o dono (no-show que leva para Em follow-up), não repete (`lead_timeline.at` igual =
+  mesma transação). Nota editada e tarefa seguem sem aviso.
 - **Push do sino** (NPAC-48, Igor 17/11/2026: "cada um recebe os avisos do seu acesso"): todo aviso que
   entra em `notifications` também vai como push às mesmas pessoas (a liderança não ganha os da equipe).
   Sem polling: gatilho `notifications_push` faz `pg_notify('npac_aviso', id)` (entregue no commit) e
