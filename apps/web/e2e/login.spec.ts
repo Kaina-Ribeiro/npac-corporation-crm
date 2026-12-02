@@ -362,6 +362,9 @@ test('HEAD estorna pela ficha preservando recebimento', async ({ page }) => {
 });
 
 test('primeiro acesso exige trocar a senha', async ({ page }) => {
+  const [before] = await owner<{ password: string }[]>`
+    select a.password from account a join "user" u on u.id = a.user_id
+    where u.email = 'igor@npac.com.br'`;
   await owner`update "user" set must_change_password = true where email = 'igor@npac.com.br'`;
   await login(page, 'igor@npac.com.br');
   await expect(page).toHaveURL(/\/conta\/senha/);
@@ -376,6 +379,10 @@ test('primeiro acesso exige trocar a senha', async ({ page }) => {
   await page.getByLabel('Confirme a nova senha').fill('nova-senha-do-igor-123');
   await page.getByRole('button', { name: 'Salvar senha' }).click();
   await page.waitForURL(/\/dashboard/);
+  // Outro teste entra com o Igor: a senha volta.
+  await owner`
+    update account set password = ${before!.password}
+    where user_id = (select id from "user" where email = 'igor@npac.com.br')`;
 });
 
 test('troca a senha quando quiser, pelo menu', async ({ page }) => {

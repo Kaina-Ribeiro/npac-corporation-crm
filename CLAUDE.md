@@ -637,7 +637,10 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   closer não dá renda extra (0103: `sdr_sale_marks.closer_id` = o closer da venda registrada ou, a registrar, o do lead,
   sem ele o da reunião; só os gatilhos gravam; igual a `sdr_id`, `bonus_cents` = 0 e fora do `sdrSaleBonus`). A marcação
   segue ativa (a venda conta) e o valor do catálogo fica em `catalog_bonus_cents`; registrada por outro closer, a renda
-  volta. A venda registrada direto não cria mais marcação (saiu o `recordOwnLeadSaleMark`). Testes:
+  volta. A venda registrada direto não cria mais marcação (saiu o `recordOwnLeadSaleMark`). No
+  Dashboard, quem tem venda no período e nenhuma que paga (próprio lead ou boleto) lê "Nenhuma venda com valor a receber
+  no período", e o balão das reuniões acrescenta ", sem valor a receber" quando há realizadas e o total é zero
+  (`reports.tsx`, e2e `venda-sem-valor.spec.ts`). Testes:
   `db/test/closer-proprio-lead.test.ts` e os blocos NPAC-98 de `sdr-e-closer`, `relatorio-sdr` e `painel`. Ficha: `papel` decide cada botão. A
   novidade abre `/admin?aba=usuarios` (`abaDaUrl` em `lib/admin-tabs.ts`: a aba do link vence a lembrada e vira a
   lembrada). Testes: `shared/test/permissions.test.ts`, `cargos.test.ts`,
