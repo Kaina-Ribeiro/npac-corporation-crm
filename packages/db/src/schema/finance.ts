@@ -160,3 +160,22 @@ export const payments = pgTable(
     ),
   ],
 );
+
+/**
+ * Meta de ganhos da equipe por mês (NPAC-97, Parte 4; 6A, 2A): uma linha por mês 'AAAA-MM', digitada no
+ * Painel comercial. Só a liderança lê e grava (RLS); sem DELETE para o `npac_app`.
+ */
+export const comercialMetas = pgTable(
+  'comercial_metas',
+  {
+    mes: text('mes').primaryKey(),
+    ganhos: integer('ganhos').notNull(),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by').references(() => user.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('comercial_metas_mes', sql`${t.mes} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check('comercial_metas_ganhos', sql`${t.ganhos} between 1 and 9999`),
+  ],
+);
