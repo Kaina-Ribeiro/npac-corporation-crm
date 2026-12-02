@@ -1052,7 +1052,7 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   novo dá 409 "A reunião já está com esse resultado"; a ficha não oferece o botão do resultado atual.
   **Só a primeira realizada do lead, no dia da reunião** (NPAC-83, Igor 27 e 30/11/2026: "se o lead faz reunião dnv
   não conta mais ganhos extras. Conta apenas na primeira vez", "1B, 2B"): no relatório (`calls` em `reports.service.ts`
-  e na cópia `test/reports-legacy.ts`), só a primeira realizada não cancelada do lead (`first_done`, pelo horário,
+  e na cópia `test/reports-legacy.ts`), só a primeira realizada não cancelada do lead (`primeira`, pelo horário,
   qualquer closer, também com filtro de closer) fica DONE, datada pelo `scheduled_at`; as seguintes saem sem resultado.
   Valor, número de realizadas, conversão (vendas ÷ realizadas), comparecimento, Por SDR, Por closer, gráfico e CSV
   contam uma vez por lead, também no passado (calculado na leitura, nenhum dado gravado muda). Corrigir a primeira

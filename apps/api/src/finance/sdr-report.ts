@@ -292,8 +292,8 @@ async function conferenciaDoSdr(
   const reunioes = (
     await tx.execute<Record<string, unknown>>(
       sql`${ctes} select m.id,l.name as lead,m.tier::text as tier,u.name as closer,m.outcome::text as outcome,
-        case when m.outcome='RESCHEDULED' then m.outcome_at else m.scheduled_at end as at,(f.id is not null) as first,(${proprioLead}) as proprio,${meetingValue} as cents
-        from reunioes m left join leads l on l.id=m.lead_id left join "user" u on u.id=m.closer_id left join first_done f on f.id=m.id
+        case when m.outcome='RESCHEDULED' then m.outcome_at else m.scheduled_at end as at,m.primeira as first,(${proprioLead}) as proprio,${meetingValue} as cents
+        from reunioes m left join leads l on l.id=m.lead_id left join "user" u on u.id=m.closer_id
         where m.sdr_id=${sdrId} and m.canceled_at is null and m.outcome is not null
           and ((m.outcome<>'RESCHEDULED' and m.scheduled_at>=${s} and m.scheduled_at<${e})
             or (m.outcome='RESCHEDULED' and m.outcome_at>=${s} and m.outcome_at<${e}))

@@ -170,7 +170,7 @@ const dropSales = <T extends Record<string, unknown>>(o: T) =>
  * partem de `todos` (os mesmos filtros, sem o SDR) e usam o SDR gravado na reunião e na venda. `reunioes` soma as
  * que são de quem pede e a RLS já não mostra, porque o lead mudou de dono.
  * Realizada (NPAC-83, Igor 27 e 30/11/2026, "1B, 2B"): em `calls`, só a primeira realizada do lead
- * (`first_done`, pelo horário, qualquer closer) fica DONE, e o dia dela é o da reunião (`scheduled_at`);
+ * (`primeira`, pelo horário, qualquer closer) fica DONE, e o dia dela é o da reunião (`scheduled_at`);
  * as seguintes saem sem resultado. Valor e número de realizadas contam uma vez por lead, também no passado.
  * No-show (Igor, 02/12/2026, "3A"): também no dia da reunião, e não no dia em que foi anotado. Só a remarcada
  * fica no dia do resultado.
@@ -187,21 +187,26 @@ export function baseCtes(q: ReportQuery, start: Date, end: Date) {
       and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid)),
     ${reunioesCte(q)},
     calls as(select m.lead_id,m.sdr_id,m.closer_id,m.tier,m.origin,m.created_at,m.scheduled_at,
-      case when m.outcome='DONE' and f.id is null then null else m.outcome end as outcome,
-      case when m.outcome='DONE' and f.id is null then null when m.outcome in('DONE','NO_SHOW') then m.scheduled_at else m.outcome_at end as outcome_at
-      from reunioes m left join first_done f on f.id=m.id where m.da_pessoa and m.canceled_at is null
+      case when m.outcome='DONE' and not m.primeira then null else m.outcome end as outcome,
+      case when m.outcome='DONE' and not m.primeira then null when m.outcome in('DONE','NO_SHOW') then m.scheduled_at else m.outcome_at end as outcome_at
+      from reunioes m where m.da_pessoa and m.canceled_at is null
         and (${sdr}::text is null or m.sdr_id=${sdr}) and (${closer}::text is null or m.closer_id=${closer})),
     paid as(select p.amount_cents, p.paid_at from payments p join deals d on d.id=p.deal_id join todos l on l.id=d.lead_id where ${daPessoa(sql`d`)} and d.reversed_at is null and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid) and p.paid_at>=${s} and p.paid_at<${e})`;
 }
 
-/** Todas as reuniões dos leads de `todos` (e as do SDR que perdeu o lead) e a primeira realizada de cada lead. */
+/**
+ * Todas as reuniões dos leads de `todos` (e as do SDR que perdeu o lead); `primeira` = a primeira realizada do lead.
+ * Marcada na própria linha, numa passada só: como CTE à parte, a junção virava laço com o filtro de SDR (o Postgres
+ * esperava 1 reunião e achava milhares) e a busca levava segundos (NPAC-99).
+ */
 const reunioesCte = (
   q: ReportQuery,
-) => sql`reunioes as(select m.id,m.lead_id,m.sdr_id,m.closer_id,m.origin,m.created_at,m.scheduled_at,m.outcome,m.outcome_at,m.canceled_at,l.tier,false as repetida,${daPessoa(sql`m`)} as da_pessoa
+) => sql`reunioes as(select x.*,(${contaPrimeira} and row_number() over(partition by x.lead_id,${contaPrimeira} order by x.scheduled_at,x.id)=1) as primeira from(select m.id,m.lead_id,m.sdr_id,m.closer_id,m.origin,m.created_at,m.scheduled_at,m.outcome,m.outcome_at,m.canceled_at,l.tier,false as repetida,${daPessoa(sql`m`)} as da_pessoa
       from meetings m join todos l on l.id=m.lead_id
       union all select f.id,f.lead_id,f.sdr_id,f.closer_id,f.origin,f.created_at,f.scheduled_at,f.outcome,f.outcome_at,f.canceled_at,f.tier,f.repetida,true
-      from sdr_reunioes_sem_lead() f where ${semFiltroDoLead(q)} and ${q.productId ?? null}::uuid is null),
-    first_done as(select distinct on (m.lead_id) m.id from reunioes m where m.canceled_at is null and m.outcome='DONE' and not m.repetida order by m.lead_id,m.scheduled_at,m.id)`;
+      from sdr_reunioes_sem_lead() f where ${semFiltroDoLead(q)} and ${q.productId ?? null}::uuid is null) x)`;
+/** Realizada que disputa a "primeira do lead" (`x` = a reunião). */
+const contaPrimeira = sql`(x.outcome is not distinct from 'DONE' and x.canceled_at is null and not x.repetida)`;
 
 /**
  * Valor a receber pelas reuniões realizadas no período (`m` = `calls`): o "A pagar" do
