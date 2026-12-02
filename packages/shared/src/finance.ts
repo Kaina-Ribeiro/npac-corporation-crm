@@ -88,7 +88,8 @@ export type ReportRow = {
   follow?: number;
   ticketCents?: number;
   conversionBps?: number;
-  noShowBps?: number;
+  /** No show ÷ marcadas (pela data da reunião); `null` sem reunião marcada. */
+  noShowBps?: number | null;
 };
 /** Últimos acontecimentos da equipe (dashboard do Head): só tipo, autor e nome do lead. */
 export type TeamActivityDTO = {

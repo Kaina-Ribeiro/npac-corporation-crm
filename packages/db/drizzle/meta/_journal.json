@@ -722,6 +722,41 @@
       "when": 1796175566409,
       "tag": "0102_boleto_sem_renda_extra",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796226917674,
+      "tag": "0103_closer_proprio_lead",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796230517674,
+      "tag": "0104_closer_da_marcacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796241492663,
+      "tag": "0105_aviso_troca_de_etapa",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796245092663,
+      "tag": "0106_comercial_metas",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796248692663,
+      "tag": "0107_reuniao_do_sdr_da_epoca",
+      "breakpoints": true
     }
   ]
 }

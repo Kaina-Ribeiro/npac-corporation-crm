@@ -11,6 +11,10 @@ const owner = ownerSql(E2E_DB);
 const atual = brasiliaDay().slice(0, 7);
 const MES = somarMes(atual, -18);
 const tag = `painel-${Date.now()}`;
+/** Mês fechado de 30 dias, longe do `MES` (o anterior a ele fica vazio): as contas de novembro/2026 da planilha (Parte 4). */
+const MES_30 = [-20, -21, -22, -23, -24]
+  .map((n) => somarMes(atual, n))
+  .find((m) => ['04', '06', '09', '11'].includes(m.slice(5)))!;
 
 async function login(page: Page, usuario: string) {
   await page.goto('/login');
@@ -41,6 +45,18 @@ const grande = (page: Page, rotulo: string) =>
 test.beforeAll(async () => {
   await leadComReuniao('feita', 'DONE', '10:00');
   await leadComReuniao('noshow', 'NO_SHOW', '11:00');
+  // 41 ganhos no mês de 30 dias: 41 leads em Venda, cada um com uma reunião realizada.
+  await owner`
+    with l as (
+      insert into leads (name, instagram, income_band, source, tier, stage_id, sdr_id, created_by, created_at)
+      select ${`Lead ${tag} ganho `} || n, ${`${tag}.g`} || n, 'R8_15K', 'BIO', 'P1', s.id, u.id, u.id,
+        ${`${MES_30}-02T12:00:00-03:00`}::timestamptz
+      from generate_series(1, 41) n, "user" u, pipeline_stages s where s.key = 'VENDA' and u.email = 'ale@npac.com.br'
+      returning id)
+    insert into meetings (lead_id, closer_id, scheduled_at, origin, outcome, outcome_at, created_by)
+    select l.id, u.id, ${`${MES_30}-12T10:00:00-03:00`}::timestamptz, 'DIRETO', 'DONE'::meeting_outcome,
+      ${`${MES_30}-12T10:00:00-03:00`}::timestamptz, u.id
+    from l, "user" u where u.email = 'sonia@npac.com.br'`;
 });
 test.beforeEach(async () => {
   await owner`truncate rate_limit`;
@@ -48,6 +64,7 @@ test.beforeEach(async () => {
 test.afterAll(async () => {
   await owner`delete from meetings where lead_id in (select id from leads where name like ${`Lead ${tag}%`})`;
   await owner`delete from leads where name like ${`Lead ${tag}%`}`;
+  await owner`delete from comercial_metas`;
   await closeTestConnections();
 });
 
@@ -77,9 +94,11 @@ for (const usuario of ['diretor', 'ana']) {
     for (const bloco of [
       'Resumo do mês',
       'Por closer',
+      'Por SDR',
       'Por origem',
       'Conferência',
       'Conversão por perfil',
+      'Meta e ritmo do mês',
     ])
       await expect(page.getByRole('heading', { level: 2, name: bloco, exact: true })).toBeVisible();
     for (const rotulo of [
@@ -90,9 +109,8 @@ for (const usuario of ['diretor', 'ana']) {
       'Realizadas repetidas do mesmo lead',
     ])
       await expect(page.getByText(rotulo, { exact: true }).first()).toBeVisible();
-    // Por SDR e Meta e ritmo são das próximas partes: só o lugar reservado.
-    // (Só na página: a sidebar da Diretoria tem o "Em breve" do Acompanhamento.)
-    await expect(page.locator('.pc-pagina').getByText('Em breve')).toHaveCount(2);
+    // Os 7 blocos estão prontos: nenhum lugar reservado na página.
+    await expect(page.locator('.pc-pagina').getByText('Em breve')).toHaveCount(0);
   });
 }
 
@@ -118,6 +136,20 @@ test('trocar o mês muda os números; divisor zero mostra "-"', async ({ page })
   const evento = page.locator('.pc-origem', { hasText: 'Evento' });
   await expect(evento.locator('[data-r="Marcadas"]')).toContainText('2');
 
+  // Por SDR (Parte 3): a Ale é a dona dos dois leads; a feita P1 vale R$ 7. Sem ganho, o custo por
+  // venda e a participação ficam "-"; o mês anterior (vazio) aparece embaixo, em cinza.
+  const ale = page.locator('.pc-sdr', { hasText: 'Ale' });
+  await expect(ale.locator('[data-r="Feitas P1"] b')).toHaveText('1');
+  await expect(ale.locator('[data-r="Total feitas"] b')).toHaveText('1');
+  await expect(ale.locator('[data-r="No Show"] b')).toHaveText('1');
+  await expect(ale.locator('[data-r="% No Show"] b')).toHaveText('50,0%');
+  await expect(ale.locator('[data-r="A pagar (R$)"] b')).toHaveText(/^R\$\s7,00$/);
+  await expect(ale.locator('[data-r="Custo do SDR por venda"] b')).toHaveText('-');
+  await expect(ale.locator('[data-r="Participação nas vendas"] b')).toHaveText('-');
+  await expect(ale.locator('[data-r="A pagar (R$)"] small')).toHaveText(/^R\$\s0,00$/);
+  const total = page.locator('.pc-sdr.total');
+  await expect(total.locator('[data-r="Total feitas"] b')).toHaveText('1');
+
   // P0 sem feitas: a conversão fica "-".
   const p0 = page.locator('.pc-perfil', { hasText: 'P0' });
   await expect(p0.locator('.pc-perfil-v')).toHaveText('-');
@@ -127,6 +159,87 @@ test('trocar o mês muda os números; divisor zero mostra "-"', async ({ page })
   // Endereço com mês que não vale abre no mês atual.
   await page.goto('/relatorios/painel?mes=2099-13');
   await expect(mesSelect(page)).toHaveValue(atual);
+});
+
+// Parte 4: as fórmulas do bloco 7 da planilha. Novembro/2026 fechado, com a meta 70, mostra lá: 41 ganhos,
+// faltam 29, 58,6%, dias restantes "-", ritmo necessário 0,0, ritmo atual 1,4, projeção 41, "Atrasado".
+const campoMeta = (page: Page) => page.getByRole('textbox', { name: 'Meta de ganhos do mês' });
+const dadoMeta = (page: Page, rotulo: string) =>
+  page.locator(`.pc-meta-dados [data-r="${rotulo}"] dd`);
+const salvo = (page: Page) => page.locator('.toast-region').getByText('Salvo');
+
+test('Head digita a meta 70: salva ao sair do campo, os 9 valores são os da planilha e ficam ao recarregar', async ({
+  page,
+}) => {
+  await owner`delete from comercial_metas`;
+  await login(page, 'ana');
+  await page.goto(`/relatorios/painel?mes=${MES_30}`);
+  const bloco = page.locator('.pc-meta');
+  await expect(campoMeta(page)).toHaveValue('');
+  await expect(bloco.locator('.pc-sit b')).toHaveText('Defina a meta');
+  await expect(bloco.locator('.pc-arco b')).toHaveText('-');
+
+  // Fora de 1 a 9999: avisa no campo e não salva.
+  await campoMeta(page).fill('0');
+  await campoMeta(page).blur();
+  await expect(bloco.getByRole('alert')).toHaveText('Digite um número inteiro de 1 a 9999.');
+
+  await campoMeta(page).fill('70');
+  await campoMeta(page).blur();
+  await expect(salvo(page)).toBeVisible();
+  await expect(bloco.getByRole('alert')).toHaveCount(0);
+
+  const conferir = async () => {
+    await expect(campoMeta(page)).toHaveValue('70');
+    await expect(dadoMeta(page, 'Ganhos até agora')).toHaveText('41');
+    await expect(dadoMeta(page, 'Faltam')).toHaveText('29');
+    await expect(bloco.locator('.pc-arco b')).toHaveText('58,6%');
+    await expect(dadoMeta(page, 'Dias restantes')).toHaveText('-');
+    await expect(dadoMeta(page, 'Ritmo necessário (ganhos/dia)')).toHaveText('0,0');
+    await expect(dadoMeta(page, 'Ritmo atual (ganhos/dia)')).toHaveText('1,4');
+    await expect(dadoMeta(page, 'Projeção do mês (ganhos)')).toHaveText('41');
+    await expect(bloco.locator('.pc-sit b')).toHaveText('Atrasado');
+  };
+  await conferir();
+  await page.reload();
+  await conferir();
+
+  // Meta batida; o Enter também salva.
+  await campoMeta(page).fill('41');
+  await campoMeta(page).press('Enter');
+  await expect(bloco.locator('.pc-sit b')).toHaveText('No caminho');
+  await expect(dadoMeta(page, 'Faltam')).toHaveText('0');
+  await expect(bloco.locator('.pc-arco b')).toHaveText('100,0%');
+
+  // Cada mês tem a sua: o outro continua sem meta.
+  await mesSelect(page).selectOption(MES);
+  await page.waitForURL(new RegExp(`mes=${MES}`));
+  await expect(campoMeta(page)).toHaveValue('');
+  await expect(bloco.locator('.pc-sit b')).toHaveText('Defina a meta');
+});
+
+test('duas pessoas mudam a meta: a segunda é avisada e vê o número da primeira', async ({
+  page,
+}) => {
+  await owner`delete from comercial_metas`;
+  await owner`insert into comercial_metas (mes, ganhos) values (${MES_30}, 70)`;
+  await login(page, 'diretor');
+  await page.goto(`/relatorios/painel?mes=${MES_30}`);
+  await expect(campoMeta(page)).toHaveValue('70');
+  // Outra pessoa salvou 80 depois que esta abriu a tela.
+  await owner`update comercial_metas set ganhos = 80, version = version + 1`;
+  await campoMeta(page).fill('90');
+  await campoMeta(page).blur();
+  const aviso = page.locator('.pc-meta').getByRole('alert');
+  await expect(aviso).toHaveText('Outra pessoa mudou este campo; o valor dela foi mantido.');
+  await expect(campoMeta(page)).toHaveValue('80');
+  expect(await owner`select ganhos from comercial_metas`).toEqual([{ ganhos: 80 }]);
+  // Digitar de novo, já vendo o 80, salva.
+  await campoMeta(page).fill('90');
+  await campoMeta(page).blur();
+  await expect(salvo(page)).toBeVisible();
+  await expect(aviso).toHaveCount(0);
+  expect(await owner`select ganhos from comercial_metas`).toEqual([{ ganhos: 90 }]);
 });
 
 for (const usuario of ['ale', 'sonia']) {

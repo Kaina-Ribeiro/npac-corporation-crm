@@ -4,12 +4,14 @@ import { sql } from 'drizzle-orm';
 import {
   baseCtes,
   meetingValue,
+  proprioLead,
   metricsSql,
   numeric,
   people,
   scope,
   sdrSaleBonus,
   sdrSales,
+  vendasDoSdr,
   type ReportQuery,
 } from './reports.service.js';
 
@@ -100,6 +102,10 @@ export type SdrData = {
   conferencia: { reunioes: ConfReuniao[]; vendas: ConfVenda[] };
 };
 
+/** Conferência (NPAC-98): a reunião e a venda do próprio lead aparecem, sem entrar no valor. */
+const MOTIVO_PROPRIO = 'O SDR foi o closer do próprio lead: não recebe';
+/** O lead mudou de dono: quem foi o SDR dele vê a linha e o valor, sem o nome (NPAC-99). */
+const FORA_DO_ACESSO = 'Lead fora do seu acesso';
 const n = (v: unknown) => Number(v ?? 0);
 const taxa = (bps: unknown, base: number) => (base > 0 ? n(bps) / 10000 : null);
 
@@ -125,10 +131,10 @@ export async function sdrData(
     (await tx.execute<Record<string, unknown>>(metricsSql(ctes, w.start, w.end)))[0]!,
   );
 
+  // Só as que pagam: a do próprio lead (NPAC-98) fica em Reuniões realizadas, fora dos ganhos.
   const porPerfilRows = await tx.execute<{ tier: Tier; done: number; cents: number }>(
-    sql`${ctes} select l.tier::text as tier,count(*) as done,coalesce(sum(${meetingValue}),0) as cents
-      from calls m join scope l on l.id=m.lead_id
-      where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e} group by l.tier`,
+    sql`${ctes} select m.tier::text as tier,count(*) filter(where ${proprioLead} is not true) as done,coalesce(sum(${meetingValue}),0) as cents
+      from calls m where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e} group by m.tier`,
   );
   const porPerfil = PERFIS.map((tier) => {
     const r = porPerfilRows.find((x) => x.tier === tier);
@@ -138,7 +144,7 @@ export async function sdrData(
   const [extra] = await tx.execute<Record<string, unknown>>(
     sql`${ctes} select count(*) filter(where m.canceled_at>=${s} and m.canceled_at<${e}) as canceled,
       count(*) filter(where m.canceled_at is null and m.outcome is null and m.created_at>=${s} and m.created_at<${e}) as pending
-      from meetings m where m.lead_id in(select id from scope)`,
+      from reunioes m where m.sdr_id=${sdr.id}`,
   );
 
   const sold = await sdrSales(tx, q, w.start, w.end);
@@ -147,15 +153,7 @@ export async function sdrData(
 
   const produtos = (
     await tx.execute<Record<string, unknown>>(
-      sql`with scope as(select l.id from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q)}),
-      sold as(
-        select k.product_id,exists(select 1 from deals d where d.lead_id=k.lead_id and d.reversed_at is null) as registered
-          from sdr_sale_marks k where k.canceled_at is null and k.marked_at>=${s} and k.marked_at<${e}
-            and k.lead_id in(select id from scope) and k.sdr_id=${sdr.id}
-        union all
-        select d.product_id,true from deals d
-          where d.reversed_at is null and d.closed_at>=${s} and d.closed_at<${e} and d.lead_id in(select id from scope) and d.sdr_id=${sdr.id}
-            and not exists(select 1 from sdr_sale_marks k where k.lead_id=d.lead_id and k.canceled_at is null))
+      sql`${vendasDoSdr(q, w.start, w.end)}
       select p.id,p.name,count(x.product_id) as sales,count(*) filter(where x.registered) as registered
         from products p left join sold x on x.product_id=p.id
        group by p.id,p.name,p.active having p.active or count(x.product_id)>0
@@ -173,7 +171,7 @@ export async function sdrData(
     const [f] = await tx.execute<Record<string, unknown>>(
       sql`${ctes} select coalesce(sum(greatest(d.catalog_price_cents-d.total_cents,0)),0) as discount,
         count(*) filter(where d.catalog_price_cents>d.total_cents) as discounted,
-        (select count(*) from deals r where r.lead_id in(select id from scope) and r.sdr_id=${sdr.id}
+        (select count(*) from deals r where r.lead_id in(select id from todos) and r.sdr_id=${sdr.id}
           and r.reversed_at>=${s} and r.reversed_at<${e}) as reversed
         from deals d where d.id in(select id from sales)`,
     );
@@ -235,7 +233,7 @@ export async function sdrData(
     };
   });
 
-  const conferencia = await conferenciaDoSdr(tx, ctes, q, sdr.id, s, e);
+  const conferencia = await conferenciaDoSdr(tx, ctes, sdr.id, s, e);
   const done = n(m.done);
   const noShow = n(m.noShow);
   return {
@@ -268,7 +266,8 @@ export async function sdrData(
       canceled: n(extra?.canceled),
       pending: n(extra?.pending),
       attendance: taxa(m.attendanceBps, done + noShow),
-      noShowRate: taxa(m.noShowBps, done + noShow),
+      // No show ÷ marcadas, igual ao Painel comercial (NPAC-97, 4A); sem marcada, sem taxa.
+      noShowRate: m.noShowBps === null || m.noShowBps === undefined ? null : n(m.noShowBps) / 10000,
     },
     produtos,
     ...(financeiro ? { financeiro } : {}),
@@ -279,45 +278,49 @@ export async function sdrData(
 }
 
 /**
- * Conferência dos ganhos (4A): cada reunião com resultado no período (realizada pelo dia da reunião, as outras pelo dia
- * do resultado) e se entrou no valor; cada venda marcada (também as canceladas) e as registradas sem marcação. A soma do
+ * Conferência dos ganhos (4A): cada reunião com resultado no período (realizada e no-show pelo dia da reunião, remarcada
+ * pelo dia do resultado) e se entrou no valor; cada venda marcada (também as canceladas) e as registradas sem marcação. A soma do
  * que entrou é o total a receber.
  */
 async function conferenciaDoSdr(
   tx: Tx,
   ctes: ReturnType<typeof baseCtes>,
-  q: ReportQuery,
   sdrId: string,
   s: string,
   e: string,
 ): Promise<SdrData['conferencia']> {
   const reunioes = (
     await tx.execute<Record<string, unknown>>(
-      sql`${ctes} select m.id,l.name as lead,l.tier::text as tier,u.name as closer,m.outcome::text as outcome,
-        case when m.outcome='DONE' then m.scheduled_at else m.outcome_at end as at,(f.id is not null) as first,${meetingValue} as cents
-        from meetings m join leads l on l.id=m.lead_id left join "user" u on u.id=m.closer_id left join first_done f on f.id=m.id
-        where m.lead_id in(select id from scope) and m.canceled_at is null and m.outcome is not null
-          and ((m.outcome='DONE' and m.scheduled_at>=${s} and m.scheduled_at<${e})
-            or (m.outcome<>'DONE' and m.outcome_at>=${s} and m.outcome_at<${e}))
+      sql`${ctes} select m.id,l.name as lead,m.tier::text as tier,u.name as closer,m.outcome::text as outcome,
+        case when m.outcome='RESCHEDULED' then m.outcome_at else m.scheduled_at end as at,(f.id is not null) as first,(${proprioLead}) as proprio,${meetingValue} as cents
+        from reunioes m left join leads l on l.id=m.lead_id left join "user" u on u.id=m.closer_id left join first_done f on f.id=m.id
+        where m.sdr_id=${sdrId} and m.canceled_at is null and m.outcome is not null
+          and ((m.outcome<>'RESCHEDULED' and m.scheduled_at>=${s} and m.scheduled_at<${e})
+            or (m.outcome='RESCHEDULED' and m.outcome_at>=${s} and m.outcome_at<${e}))
         order by 6,m.id`,
     )
   ).map((r): ConfReuniao => {
     const outcome = r.outcome as ConfReuniao['outcome'];
     const tier = r.tier as Tier;
-    const conta = outcome === 'DONE' && r.first === true;
+    const primeira = outcome === 'DONE' && r.first === true;
+    // NPAC-98: o SDR que é o closer do próprio lead não ganha pela reunião.
+    const proprio = r.proprio === true;
+    const conta = primeira && !proprio;
     const motivo =
       outcome === 'NO_SHOW'
         ? 'No-show'
         : outcome === 'RESCHEDULED'
           ? 'Remarcada'
-          : !conta
+          : !primeira
             ? '2ª reunião realizada do mesmo lead (só a primeira conta)'
-            : tier === 'DESCOBRINDO'
-              ? 'Descobrindo renda vale R$ 0,00'
-              : null;
+            : proprio
+              ? MOTIVO_PROPRIO
+              : tier === 'DESCOBRINDO'
+                ? 'Descobrindo renda vale R$ 0,00'
+                : null;
     return {
       at: new Date(r.at as string),
-      lead: r.lead as string,
+      lead: (r.lead as string | null) ?? FORA_DO_ACESSO,
       tier,
       closer: (r.closer as string | null) ?? null,
       outcome,
@@ -328,21 +331,25 @@ async function conferenciaDoSdr(
   });
 
   // Marcações pela data da marcação, como a renda extra (`sdrSaleBonus`); o lead pode estar fora do acesso de quem pede.
+  // O closer é o da venda (o da marcação, que decide o motivo); as canceladas antes da 0103 não têm: vale o da reunião.
   const marcas = (
     await tx.execute<Record<string, unknown>>(
-      sql`select k.marked_at as at,l.name as lead,p.name as product,uc.name as closer,k.bonus_cents,k.canceled_at,k.method,
-        exists(select 1 from deals d where d.lead_id=k.lead_id and d.reversed_at is null) as registered
+      sql`select k.marked_at as at,l.name as lead,p.name as product,uc.name as closer,k.bonus_cents,k.canceled_at,k.method,k.closer_id=k.sdr_id as proprio,
+        (exists(select 1 from deals d where d.lead_id=k.lead_id and d.reversed_at is null)
+          or exists(select 1 from sdr_vendas_sem_lead() d where d.lead_id=k.lead_id)) as registered
         from sdr_sale_marks k join products p on p.id=k.product_id left join leads l on l.id=k.lead_id
-        left join meetings m on m.id=k.meeting_id left join "user" uc on uc.id=coalesce(m.closer_id,l.closer_id)
+        left join meetings m on m.id=k.meeting_id left join "user" uc on uc.id=coalesce(k.closer_id,m.closer_id,l.closer_id)
         where k.sdr_id=${sdrId} and k.marked_at>=${s} and k.marked_at<${e} order by k.marked_at,k.id`,
     )
   ).map((r): ConfVenda => {
     const cancelada = r.canceled_at !== null && r.canceled_at !== undefined;
     // NPAC-96 ("1C"): venda no boleto não gera renda extra (a forma do registro vale sobre a do SDR).
     const boleto = r.method === 'BANK_SLIP';
+    const proprio = r.proprio === true;
+    const paga = !cancelada && !boleto && !proprio;
     return {
       at: new Date(r.at as string),
-      lead: (r.lead as string | null) ?? 'Lead fora do seu acesso',
+      lead: (r.lead as string | null) ?? FORA_DO_ACESSO,
       product: r.product as string,
       closer: (r.closer as string | null) ?? null,
       registrada: r.registered === true,
@@ -350,28 +357,34 @@ async function conferenciaDoSdr(
         ? `Cancelada em ${diaCurto(new Date(r.canceled_at as string))} (venda estornada ou o lead saiu da Venda)`
         : boleto
           ? 'Venda no boleto: não gera renda extra'
-          : 'Ativa',
-      conta: !cancelada && !boleto,
-      cents: cancelada || boleto ? 0 : n(r.bonus_cents),
+          : proprio
+            ? MOTIVO_PROPRIO
+            : 'Ativa',
+      conta: paga,
+      cents: paga ? n(r.bonus_cents) : 0,
     };
   });
 
   const semMarca = (
     await tx.execute<Record<string, unknown>>(
-      sql`with scope as(select l.id from leads l join pipeline_stages s on s.id=l.stage_id where ${scope(q)})
-        select d.closed_at as at,l.name as lead,p.name as product,u.name as closer from deals d
-        join leads l on l.id=d.lead_id join products p on p.id=d.product_id left join "user" u on u.id=d.closer_id
-        where d.reversed_at is null and d.closed_at>=${s} and d.closed_at<${e} and d.lead_id in(select id from scope)
+      sql`with vendas as(select d.id,d.lead_id,d.sdr_id,d.closer_id,d.product_id,d.closed_at from deals d join leads l on l.id=d.lead_id
+          where d.reversed_at is null and l.deleted_at is null union all select * from sdr_vendas_sem_lead())
+        select d.closed_at as at,l.name as lead,p.name as product,u.name as closer,d.closer_id=d.sdr_id as proprio from vendas d
+        left join leads l on l.id=d.lead_id join products p on p.id=d.product_id left join "user" u on u.id=d.closer_id
+        where d.closed_at>=${s} and d.closed_at<${e}
           and d.sdr_id=${sdrId} and not exists(select 1 from sdr_sale_marks k where k.lead_id=d.lead_id and k.canceled_at is null)
         order by d.closed_at,d.id`,
     )
   ).map((r): ConfVenda => ({
     at: new Date(r.at as string),
-    lead: r.lead as string,
+    lead: (r.lead as string | null) ?? FORA_DO_ACESSO,
     product: r.product as string,
     closer: (r.closer as string | null) ?? null,
     registrada: true,
-    situacao: 'Venda registrada pelo closer sem marcação do SDR: não gera renda extra',
+    situacao:
+      r.proprio === true
+        ? MOTIVO_PROPRIO
+        : 'Venda registrada pelo closer sem marcação do SDR: não gera renda extra',
     conta: false,
     cents: 0,
   }));
@@ -397,8 +410,8 @@ export async function sdrsDaEquipe(tx: Tx, w: Periodo): Promise<{ id: string; na
     sql`select u.id,u.name from "user" u
       where (u.active and u.can_prospect)
         or exists(select 1 from leads l where l.sdr_id=u.id and l.deleted_at is null and l.created_at>=${s} and l.created_at<${e})
-        or exists(select 1 from meetings m join leads l on l.id=m.lead_id where l.sdr_id=u.id and l.deleted_at is null
-          and m.canceled_at is null and (m.outcome_at>=${s} and m.outcome_at<${e} or m.scheduled_at>=${s} and m.scheduled_at<${e}))
+        or exists(select 1 from meetings m join leads l on l.id=m.lead_id where m.sdr_id=u.id and l.deleted_at is null
+          and m.canceled_at is null and (m.scheduled_at>=${s} and m.scheduled_at<${e} or m.outcome='RESCHEDULED' and m.outcome_at>=${s} and m.outcome_at<${e}))
         or exists(select 1 from sdr_sale_marks k where k.sdr_id=u.id and k.marked_at>=${s} and k.marked_at<${e})
       order by u.name`,
   );

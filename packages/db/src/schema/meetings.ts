@@ -13,6 +13,14 @@ export const meetings = pgTable(
     closerId: text('closer_id')
       .notNull()
       .references(() => user.id),
+    /**
+     * SDR da reunião (NPAC-99): o dono do lead quando ela aconteceu. Só o banco grava (gatilhos
+     * `meetings_sdr` e `leads_meetings_sdr`, 0107); o valor enviado pela API é ignorado.
+     */
+    sdrId: text('sdr_id')
+      .notNull()
+      .$defaultFn(() => '')
+      .references(() => user.id),
     scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull(),
     origin: meetingOriginEnum('origin').notNull(),
     outcome: meetingOutcomeEnum('outcome'),

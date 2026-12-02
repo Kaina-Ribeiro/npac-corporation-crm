@@ -59,8 +59,8 @@ export const sdrSaleMarks = pgTable(
     // Nulo = venda direta do SDR, sem reunião (NPAC-65, Igor 23/11/2026, "4.1A, 2.1A").
     meetingId: uuid('meeting_id').references(() => meetings.id),
     /**
-     * Renda extra que vale (NPAC-96): o gatilho `sdr_sale_marks_bonus` grava 0 no boleto e, nas outras
-     * formas, `catalog_bonus_cents`. Quem lê a renda soma esta coluna.
+     * Renda extra que vale: o gatilho `sdr_sale_marks_bonus` grava 0 no boleto (NPAC-96) e quando o
+     * SDR é o closer da venda (NPAC-98); senão, `catalog_bonus_cents`. Quem lê a renda soma esta coluna.
      */
     bonusCents: integer('bonus_cents').notNull(),
     /** Valor do catálogo no dia da marcação (NPAC-48, 1A); o boleto não apaga, só zera `bonus_cents`. */
@@ -70,6 +70,11 @@ export const sdrSaleMarks = pgTable(
      * vale a do closer (`deals.method`, gatilhos da 0101). Nulo = marcação de antes, sem a forma.
      */
     method: text('method'),
+    /**
+     * Closer da venda (NPAC-98, Igor 02/12/2026), gravado só pelos gatilhos da 0103: o da venda
+     * registrada ou, ainda a registrar, o do lead (sem ele, o da reunião). Igual a `sdr_id` = sem renda.
+     */
+    closerId: text('closer_id').references(() => user.id),
     markedBy: text('marked_by')
       .notNull()
       .references(() => user.id),
@@ -153,5 +158,24 @@ export const payments = pgTable(
       'payment_receipt_pair',
       sql`(${t.paidAt} is null) = (${t.paidBy} is null) and (${t.paidAt} is null) = (${t.receiptKey} is null)`,
     ),
+  ],
+);
+
+/**
+ * Meta de ganhos da equipe por mês (NPAC-97, Parte 4; 6A, 2A): uma linha por mês 'AAAA-MM', digitada no
+ * Painel comercial. Só a liderança lê e grava (RLS); sem DELETE para o `npac_app`.
+ */
+export const comercialMetas = pgTable(
+  'comercial_metas',
+  {
+    mes: text('mes').primaryKey(),
+    ganhos: integer('ganhos').notNull(),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by').references(() => user.id),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('comercial_metas_mes', sql`${t.mes} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check('comercial_metas_ganhos', sql`${t.ganhos} between 1 and 9999`),
   ],
 );

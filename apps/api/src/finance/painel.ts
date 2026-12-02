@@ -1,10 +1,11 @@
-import { BadRequestException } from '@nestjs/common';
-import type { Tx } from '@npac/db';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { comercialMetas, type Tx } from '@npac/db';
 import { LEAD_SOURCES, spDayRange, TIERS } from '@npac/shared';
 import { somarMes } from '@npac/shared/dashboard-mes';
-import type { Contagem, PainelDTO } from '@npac/shared/painel';
+import type { Contagem, MetaDoMes, PainelDTO, SdrMes } from '@npac/shared/painel';
 import { brasiliaDay } from '@npac/shared/screen-prefs';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import { sdrSaleBonus, valorReunioesPorSdr } from './reports.service.js';
 
 /**
  * Painel comercial (NPAC-97): as contas da planilha "CONTROLE COMERCIAL" sobre as reuniões do CRM.
@@ -33,14 +34,23 @@ const CAMPOS = [
   'noShow',
 ] as const satisfies readonly (keyof Contagem)[];
 
-type Linha = Record<(typeof CAMPOS)[number] | 'semResultado' | 'repetidas', unknown> & {
-  /** Qual recorte: 7 = o mês, 3 = por closer, 5 = por origem, 6 = por perfil (`grouping`). */
+type Linha = Record<
+  (typeof CAMPOS)[number] | 'semResultado' | 'repetidas' | 'p0' | 'p1' | 'p2',
+  unknown
+> & {
+  /**
+   * Qual recorte: 7 = o mês ou por SDR, 3 = por closer, 5 = por origem, 6 = por perfil (`grouping`);
+   * `gs` = 0 só na linha por SDR.
+   */
   g: number;
+  gs: number;
   atual: boolean;
   closerId: string | null;
   closerName: string | null;
   origem: string | null;
   perfil: string | null;
+  sdrId: string | null;
+  sdrName: string | null;
 };
 
 function inteiro(v: unknown): number {
@@ -71,7 +81,7 @@ export async function painelDados(tx: Tx, mes: string, agora: Date): Promise<Pai
   const ate = inicio(somarMes(mes, 1));
   const linhas = await tx.execute<Linha>(sql`
     with janela as(
-      select m.id,m.lead_id,m.closer_id,m.scheduled_at,m.outcome,l.source::text as origem,l.tier::text as perfil,s.key as etapa
+      select m.id,m.lead_id,m.closer_id,m.sdr_id,m.scheduled_at,m.outcome,l.source::text as origem,l.tier::text as perfil,s.key as etapa
       from meetings m join leads l on l.id=m.lead_id join pipeline_stages s on s.id=l.stage_id
       where m.canceled_at is null and l.deleted_at is null
         and m.scheduled_at>=${de}::timestamptz and m.scheduled_at<${ate}::timestamptz),
@@ -80,7 +90,7 @@ export async function painelDados(tx: Tx, mes: string, agora: Date): Promise<Pai
       where m.lead_id in(select lead_id from janela where outcome='DONE') and m.canceled_at is null and m.outcome='DONE'
       order by m.lead_id,m.scheduled_at,m.id),
     r as(
-      select j.closer_id,j.origem,j.perfil,j.etapa,j.scheduled_at>=${meio}::timestamptz as atual,
+      select j.closer_id,j.sdr_id,j.origem,j.perfil,j.etapa,j.scheduled_at>=${meio}::timestamptz as atual,
         case when j.outcome='DONE' and f.id is not null then 'FEITA'
           when j.outcome='DONE' then 'REPETIDA'
           when j.outcome='NO_SHOW' then 'NO_SHOW'
@@ -89,7 +99,7 @@ export async function painelDados(tx: Tx, mes: string, agora: Date): Promise<Pai
           else 'FUTURA' end as grupo
       from janela j left join first_done f on f.id=j.id),
     x as(
-      select grouping(closer_id,origem,perfil)::int as g,atual,closer_id,origem,perfil,
+      select grouping(closer_id,origem,perfil)::int as g,grouping(sdr_id)::int as gs,atual,closer_id,sdr_id,origem,perfil,
         count(*) as marcadas,
         count(*) filter(where grupo='FEITA') as feitas,
         count(*) filter(where grupo='FEITA' and etapa='VENDA') as ganhos,
@@ -98,15 +108,19 @@ export async function painelDados(tx: Tx, mes: string, agora: Date): Promise<Pai
         count(*) filter(where grupo='REAGENDOU') as reagendou,
         count(*) filter(where grupo='NO_SHOW') as no_show,
         count(*) filter(where grupo='SEM_RESULTADO') as sem_resultado,
-        count(*) filter(where grupo='REPETIDA') as repetidas
-      from r group by grouping sets((atual),(atual,closer_id),(atual,origem),(atual,perfil))
+        count(*) filter(where grupo='REPETIDA') as repetidas,
+        count(*) filter(where grupo='FEITA' and perfil='P0') as p0,
+        count(*) filter(where grupo='FEITA' and perfil='P1') as p1,
+        count(*) filter(where grupo='FEITA' and perfil='P2') as p2
+      from r group by grouping sets((atual),(atual,closer_id),(atual,origem),(atual,perfil),(atual,sdr_id))
       having atual or grouping(closer_id,origem,perfil)=7)
-    select x.g,x.atual,x.closer_id as "closerId",u.name as "closerName",x.origem,x.perfil,
+    select x.g,x.gs,x.atual,x.closer_id as "closerId",u.name as "closerName",x.sdr_id as "sdrId",us.name as "sdrName",x.origem,x.perfil,x.p0,x.p1,x.p2,
       x.marcadas,x.feitas,x.ganhos,x.agendou,x.perdas,x.reagendou,x.no_show as "noShow",
       x.sem_resultado as "semResultado",x.repetidas
-    from x left join "user" u on u.id=x.closer_id`);
+    from x left join "user" u on u.id=x.closer_id left join "user" us on us.id=x.sdr_id`);
 
-  const total = (atual: boolean) => linhas.find((l) => l.g === 7 && l.atual === atual);
+  const total = (atual: boolean) =>
+    linhas.find((l) => l.g === 7 && l.gs === 1 && l.atual === atual);
   const doMes = total(true);
   const ordemOrigem = (origem: string) => {
     const i = (LEAD_SOURCES as readonly string[]).indexOf(origem);
@@ -120,6 +134,7 @@ export async function painelDados(tx: Tx, mes: string, agora: Date): Promise<Pai
       .filter((l) => l.g === 3)
       .map((l) => ({ id: l.closerId!, name: l.closerName ?? '', ...contagem(l) }))
       .sort(porMarcadas((a, b) => a.name.localeCompare(b.name, 'pt-BR'))),
+    porSdr: await porSdr(tx, linhas, { de, meio, ate }),
     porOrigem: linhas
       .filter((l) => l.g === 5)
       .map((l) => ({ origem: l.origem!, ...contagem(l) }))
@@ -132,5 +147,95 @@ export async function painelDados(tx: Tx, mes: string, agora: Date): Promise<Pai
       semResultado: inteiro(doMes?.semResultado),
       repetidas: inteiro(doMes?.repetidas),
     },
+    meta: await lerMeta(tx, mes),
+    hoje: brasiliaDay(agora),
   };
+}
+
+/** A meta de ganhos do mês (Parte 4); sem nenhuma gravada, nula e versão 0. */
+async function lerMeta(tx: Tx, mes: string): Promise<MetaDoMes> {
+  const [m] = await tx
+    .select({ ganhos: comercialMetas.ganhos, version: comercialMetas.version })
+    .from(comercialMetas)
+    .where(eq(comercialMetas.mes, mes));
+  return m ?? { ganhos: null, version: 0 };
+}
+
+/**
+ * Grava a meta por cima da `version` que a pessoa viu (0 = ainda não havia). Cada caminho é uma escrita só:
+ * de duas pessoas ao mesmo tempo, uma entra e a outra não acha a linha e recebe 409.
+ */
+export async function gravarMeta(
+  tx: Tx,
+  por: string,
+  { mes, ganhos, version }: { mes: string; ganhos: number; version: number },
+): Promise<MetaDoMes> {
+  const volta = { ganhos: comercialMetas.ganhos, version: comercialMetas.version };
+  const [m] = version
+    ? await tx
+        .update(comercialMetas)
+        .set({ ganhos, version: version + 1, updatedBy: por, updatedAt: new Date() })
+        .where(and(eq(comercialMetas.mes, mes), eq(comercialMetas.version, version)))
+        .returning(volta)
+    : await tx
+        .insert(comercialMetas)
+        .values({ mes, ganhos, updatedBy: por })
+        .onConflictDoNothing()
+        .returning(volta);
+  if (!m) throw new ConflictException({ code: 'VERSION_CONFLICT' });
+  return m;
+}
+
+/**
+ * Por SDR (Parte 3): as contagens pelo SDR da reunião, o da época (NPAC-99), e, do que ele recebe, as contas que o Dashboard e o
+ * Excel do SDR já fazem (`valorReunioesPorSdr`, `sdrSaleBonus`), para o painel seguir sozinho quando elas
+ * mudarem. Entra quem teve reunião ou renda extra no mês ou no anterior.
+ */
+async function porSdr(
+  tx: Tx,
+  linhas: Linha[],
+  datas: { de: string; meio: string; ate: string },
+): Promise<PainelDTO['porSdr']> {
+  const [de, meio, ate] = [new Date(datas.de), new Date(datas.meio), new Date(datas.ate)];
+  // Uma consulta por vez: todas na mesma transação.
+  const valorAtual = await valorReunioesPorSdr(tx, meio, ate);
+  const valorAnterior = await valorReunioesPorSdr(tx, de, meio);
+  const rendaAtual = await sdrSaleBonus(tx, null, meio, ate, true);
+  const rendaAnterior = await sdrSaleBonus(tx, null, de, meio, true);
+  const nomes = new Map<string, string>();
+  const ids = new Set<string>();
+  for (const l of linhas)
+    if (l.gs === 0 && l.sdrId) {
+      ids.add(l.sdrId);
+      nomes.set(l.sdrId, l.sdrName ?? '');
+    }
+  for (const b of [...(rendaAtual.bySdr ?? []), ...(rendaAnterior.bySdr ?? [])]) {
+    ids.add(b.id);
+    if (!nomes.has(b.id)) nomes.set(b.id, b.name);
+  }
+  const mes = (id: string, atual: boolean): SdrMes => {
+    const l = linhas.find((x) => x.gs === 0 && x.sdrId === id && x.atual === atual);
+    const renda = (atual ? rendaAtual : rendaAnterior).bySdr?.find((b) => b.id === id);
+    return {
+      ...contagem(l),
+      p0: inteiro(l?.p0),
+      p1: inteiro(l?.p1),
+      p2: inteiro(l?.p2),
+      aPagarCents: (atual ? valorAtual : valorAnterior).get(id) ?? 0,
+      rendaExtraCents: renda?.cents ?? 0,
+    };
+  };
+  return [...ids]
+    .map((id) => ({
+      id,
+      name: nomes.get(id) ?? '',
+      atual: mes(id, true),
+      anterior: mes(id, false),
+    }))
+    .sort(
+      (a, b) =>
+        b.atual.ganhos - a.atual.ganhos ||
+        b.atual.marcadas - a.atual.marcadas ||
+        a.name.localeCompare(b.name, 'pt-BR'),
+    );
 }

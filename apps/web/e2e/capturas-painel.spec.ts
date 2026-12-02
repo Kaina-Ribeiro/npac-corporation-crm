@@ -14,6 +14,7 @@ const owner = ownerSql(E2E_DB);
 const LARGURAS = [375, 768, 1024, 1440];
 const MES = somarMes(brasiliaDay().slice(0, 7), -19);
 const tag = `cappainel-${Date.now()}`;
+const SDRS = ['ale', 'igor', 'murilo'];
 
 type Resultado = 'DONE' | 'NO_SHOW' | 'RESCHEDULED';
 // [closer, origem, faixa, etapa do lead, resultado, quantas] por mês (0 = analisado, -1 = anterior).
@@ -33,6 +34,8 @@ const MESES: [number, Linha[]][] = [
       ['ronaldo', 'YOUTUBE', 'R5_8K', 'PERDIDO', 'DONE', 2],
       ['ronaldo', 'CALCULADORA', 'R8_15K', 'EM_FOLLOW', 'RESCHEDULED', 3],
       ['ronaldo', 'BIO', 'R5_8K', 'EM_FOLLOW', 'NO_SHOW', 1],
+      // Terceiro closer: em 1440 os cartões ficam lado a lado e estreitos, com zeros.
+      ['ana', 'BIO', 'R8_15K', 'VENDA', 'DONE', 1],
     ],
   ],
   [
@@ -68,19 +71,31 @@ test.beforeAll(async () => {
         n++;
         const dia = String((n % 26) + 1).padStart(2, '0');
         const quando = `${mes}-${dia}T${String(9 + (n % 9)).padStart(2, '0')}:00:00-03:00`;
+        // Por SDR (Parte 3): os leads se dividem entre três SDRs.
+        const sdr = SDRS[n % SDRS.length]!;
         const [l] = await owner<{ id: string }[]>`
           insert into leads (name, instagram, income_band, source, stage_id, sdr_id, created_by, created_at)
           select ${`Lead ${tag} ${n}`}, ${`${tag}.${n}`}, ${faixa}, ${origem}, s.id, u.id, u.id, ${`${mes}-01T12:00:00-03:00`}
-          from "user" u join pipeline_stages s on s.key = ${etapa} where u.username = 'ale'
+          from "user" u join pipeline_stages s on s.key = ${etapa} where u.username = ${sdr}
           returning id`;
+        // Venda marcada pelo SDR: a renda extra entra no custo por venda.
+        if (etapa === 'VENDA')
+          await owner`
+            insert into sdr_sale_marks (lead_id, sdr_id, product_id, bonus_cents, catalog_bonus_cents, method, marked_by, marked_at)
+            select ${l!.id}, u.id, (select id from products order by code limit 1), 0, 2000, 'PIX', u.id, ${quando}
+            from "user" u where u.username = ${sdr}`;
         await owner`
           insert into meetings (lead_id, closer_id, scheduled_at, origin, outcome, outcome_at, created_by)
           select ${l!.id}, u.id, ${quando}, 'DIRETO', ${resultado}::meeting_outcome, ${quando}, u.id
           from "user" u where u.username = ${closer}`;
       }
   }
+  // Meta e ritmo (Parte 4): 11 ganhos no mês, meta 18 → "Atrasado".
+  await owner`insert into comercial_metas (mes, ganhos) values (${MES}, 18)`;
 });
 test.afterAll(async () => {
+  await owner`delete from comercial_metas`;
+  await owner`delete from sdr_sale_marks where lead_id in (select id from leads where name like ${`Lead ${tag}%`})`;
   await owner`delete from meetings where lead_id in (select id from leads where name like ${`Lead ${tag}%`})`;
   await owner`delete from leads where name like ${`Lead ${tag}%`}`;
   await closeTestConnections();
@@ -96,6 +111,21 @@ for (const tema of ['light', 'dark'] as const) {
       await page.getByRole('heading', { level: 1, name: 'Painel comercial' }).waitFor();
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${PASTA}/painel-${largura}${sufixo}.png`, fullPage: true });
+      // O bloco Meta e ritmo do mês nos três estados da Situação.
+      const bloco = page.locator('.pc-meta');
+      await bloco.screenshot({ path: `${PASTA}/meta-${largura}${sufixo}-atrasado.png` });
+      for (const [estado, ganhos] of [
+        ['no-caminho', 10],
+        ['sem-meta', null],
+      ] as const) {
+        if (ganhos) await owner`update comercial_metas set ganhos = ${ganhos} where mes = ${MES}`;
+        else await owner`delete from comercial_metas where mes = ${MES}`;
+        await page.reload();
+        await bloco.waitFor();
+        await page.waitForTimeout(400);
+        await bloco.screenshot({ path: `${PASTA}/meta-${largura}${sufixo}-${estado}.png` });
+      }
+      await owner`insert into comercial_metas (mes, ganhos) values (${MES}, 18)`;
     });
   }
 }

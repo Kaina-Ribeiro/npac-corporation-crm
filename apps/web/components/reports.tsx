@@ -50,6 +50,13 @@ import { CloserDesk, SdrTable, TeamFeed } from './dashboard-team';
 import { CountUp } from './count-up';
 import { useCrmRefresh } from './shell/live-updates';
 
+/**
+ * % No Show = no show ÷ reuniões marcadas, pela data da reunião (NPAC-97, 4A), no formato do Painel comercial
+ * ("16,4%"); sem reunião marcada, "-".
+ */
+const noShowPct = (bps: number | null | undefined) =>
+  bps === null || bps === undefined ? '-' : `${(bps / 100).toFixed(1).replace('.', ',')}%`;
+
 function Breakdown({ title, rows }: { title: string; rows: ReportRow[] }) {
   const columns = (
     [
@@ -109,7 +116,9 @@ function Breakdown({ title, rows }: { title: string; rows: ReportRow[] }) {
                       {key.endsWith('Cents')
                         ? money(r[key] ?? 0)
                         : key.endsWith('Bps')
-                          ? `${((r[key] ?? 0) / 100).toFixed(2)}%`
+                          ? r[key] === null
+                            ? '-'
+                            : `${((r[key] ?? 0) / 100).toFixed(2)}%`
                           : (r[key] ?? 0)}
                     </td>
                   ))}
@@ -134,12 +143,15 @@ const SP = 'America/Sao_Paulo';
  */
 function SaleBonusHero({
   bonus,
+  vendas,
   daily,
   team,
   monthly,
   ateHoje,
 }: {
   bonus: NonNullable<ReportDTO['saleBonus']>;
+  /** Vendas do período, também as que não pagam: boleto (NPAC-96) e o próprio lead (NPAC-98). */
+  vendas: number;
   daily: ReportDTO['daily'];
   team: boolean;
   monthly: boolean;
@@ -164,6 +176,8 @@ function SaleBonusHero({
             {parts.join(' · ')} · {bonus.count}{' '}
             {bonus.count === 1 ? 'venda feita' : 'vendas feitas'}
           </>
+        ) : vendas ? (
+          'Nenhuma venda com valor a receber no período'
         ) : (
           'Nenhuma venda feita no período'
         )
@@ -416,6 +430,7 @@ export function Reports({
     ? data.daily.map((d) => ({ ...d, meetingValueCents: ganhoDia.get(d.date) ?? 0 }))
     : data.daily;
   const realizadas = asSdr ? asSdr.done : (m.done ?? 0);
+  const valorReunioes = (asSdr ?? m).meetingValueCents;
   const bonus = data.saleBonus ?? { cents: 0, count: 0, byProduct: [], daily: [] };
   /** Mês fechado (NPAC-88): os balões mostram o mês inteiro, sem o "Hoje" no fim da linha. */
   const fechado = mesFechado(periodo);
@@ -528,6 +543,7 @@ export function Reports({
                   P0 R$ 9 · P1 R$ 7 · P2 R$ 5 · Descobrindo renda R$ 0 por reunião realizada ·{' '}
                   {realizadas} {realizadas === 1 ? 'realizada' : 'realizadas'}
                   {asSdr && ' nos seus leads'}
+                  {realizadas > 0 && !valorReunioes && ', sem valor a receber'}
                 </>
               }
             />
@@ -540,6 +556,7 @@ export function Reports({
           node: (
             <SaleBonusHero
               bonus={bonus}
+              vendas={m.sales ?? 0}
               daily={data.daily}
               team={head && !sdrId}
               monthly={mensal}
@@ -554,7 +571,7 @@ export function Reports({
           node: (
             <ChartCard
               title="Funil"
-              subtitle={`No-show ${((m.noShowBps ?? 0) / 100).toFixed(0)}% das reuniões decididas`}
+              subtitle={`No-show ${noShowPct(m.noShowBps)} das reuniões marcadas`}
             >
               <Funnel metrics={m} />
             </ChartCard>
@@ -970,8 +987,8 @@ export function Reports({
               Realizadas: <b>{m.done}</b> · No-show: <b>{m.noShow}</b>
             </span>
             <span>
-              Comparecimento: <b>{((m.attendanceBps ?? 0) / 100).toFixed(2)}%</b> · No-show:{' '}
-              <b>{((m.noShowBps ?? 0) / 100).toFixed(2)}%</b>
+              Comparecimento: <b>{((m.attendanceBps ?? 0) / 100).toFixed(2)}%</b> das decididas ·
+              No-show: <b>{noShowPct(m.noShowBps)}</b> das marcadas
             </span>
             {m.conversionBps !== undefined && (
               <span>

@@ -267,3 +267,113 @@ describe('venda no boleto na conferência (NPAC-96)', () => {
     expect(Number(boleto!.at(-1))).toBe(0);
   });
 });
+
+describe('SDR que é o closer do próprio lead (NPAC-98)', () => {
+  it('a reunião conta como realizada, sem valor; a venda aparece sem renda extra', async () => {
+    // O Murilo: dois leads em que ele mesmo foi o closer e um com a Sônia de closer.
+    const novo = async (instagram: string, closerId: string) => {
+      const [l] = await owner<{ id: string }[]>`
+        insert into leads (name, instagram, income_band, source, tier, stage_id, sdr_id, closer_id, created_by)
+        values (${`Lead ${instagram}`}, ${instagram}, 'R8_15K', 'BIO', 'P1',
+          (select id from pipeline_stages where key = 'VENDA'), ${ids.murilo!}, ${closerId}, ${ids.murilo!}) returning id`;
+      const [m] = await owner<{ id: string }[]>`
+        insert into meetings (lead_id, closer_id, scheduled_at, origin, outcome, outcome_at, created_by)
+        values (${l!.id}, ${closerId}, now() - interval '1 hour', 'DIRETO', 'DONE', now(), ${ids.murilo!}) returning id`;
+      return { lead: l!.id, reuniao: m!.id };
+    };
+    const marcada = await novo('proprio.marcada', ids.murilo!);
+    const registrada = await novo('proprio.registrada', ids.murilo!);
+    const outro = await novo('outro.closer', ids.sonia!);
+    const [produto] = await owner<{ id: string }[]>`
+      select id from products where sdr_bonus_cents > 0 and mentoria is null order by name limit 1`;
+    for (const x of [marcada, outro])
+      await owner`insert into sdr_sale_marks (lead_id, sdr_id, product_id, meeting_id, bonus_cents, method, marked_by)
+        values (${x.lead}, ${ids.murilo!}, ${produto!.id}, ${x.reuniao}, 1000, 'PIX', ${ids.murilo!})`;
+    await owner`insert into deals ${owner({
+      lead_id: registrada.lead,
+      product_id: produto!.id,
+      product_name: 'Produto',
+      catalog_price_cents: 250000,
+      closer_id: ids.murilo!,
+      sdr_id: ids.murilo!,
+      total_cents: 250000,
+      method: 'PIX',
+      request_key: crypto.randomUUID(),
+      created_by: ids.murilo!,
+    })}`;
+
+    const { abas } = await planilha(head, { ...periodo, sdrId: ids.murilo });
+    const rel = abas['Relatório']!;
+    const conf = abas['Conferência dos ganhos']!;
+    // Nos números: as três realizadas e as três vendas.
+    expect(linha(rel, 'Reuniões realizadas')[1]).toBe(3);
+    expect(linha(rel, 'Vendas')[1]).toBe(3);
+    // Nos ganhos: só a do lead com outro closer (quantidade × valor = total).
+    expect(linha(rel, 'Reuniões realizadas P1').slice(1, 4)).toEqual([1, 7, 7]);
+    const renda = linha(rel, 'Renda extra das vendas');
+    expect([renda[1], renda[3]]).toEqual([1, 10]);
+    expect(linha(rel, 'Total a receber')[3]).toBe(17);
+    // Conferência: cada linha do próprio lead com o motivo, fora da soma.
+    const doProprio = conf.filter((l) => l.some((c) => String(c).startsWith('Lead proprio.')));
+    expect(doProprio).toHaveLength(4);
+    for (const l of doProprio) {
+      expect(l).toContain('Não');
+      expect(l.some((c) => String(c).includes('O SDR foi o closer'))).toBe(true);
+      expect(l.at(-1)).toBe(0);
+    }
+    const tela = (await h.post('/api/reports/search', { ...periodo, sdrId: ids.murilo }, head))
+      .body;
+    expect(tela.metrics.meetingValueCents + tela.saleBonus.cents).toBe(1700);
+  });
+
+  it('na conferência, a venda mostra o closer da venda e a reunião, o da reunião', async () => {
+    // Lead do Murilo: a reunião foi com a Sônia e quem fechou e registrou a venda foi ele.
+    const [l] = await owner<{ id: string }[]>`
+      insert into leads (name, instagram, income_band, source, tier, stage_id, sdr_id, closer_id, created_by)
+      values ('Lead fechado por ele', 'fechado.por.ele', 'R8_15K', 'BIO', 'P1',
+        (select id from pipeline_stages where key = 'VENDA'), ${ids.murilo!}, ${ids.sonia!}, ${ids.murilo!}) returning id`;
+    const [m] = await owner<{ id: string }[]>`
+      insert into meetings (lead_id, closer_id, scheduled_at, origin, outcome, outcome_at, created_by)
+      values (${l!.id}, ${ids.sonia!}, now() - interval '1 hour', 'DIRETO', 'DONE', now(), ${ids.murilo!}) returning id`;
+    const [produto] = await owner<{ id: string }[]>`
+      select id from products where sdr_bonus_cents > 0 and mentoria is null order by name limit 1`;
+    await owner`insert into sdr_sale_marks (lead_id, sdr_id, product_id, meeting_id, bonus_cents, method, marked_by)
+      values (${l!.id}, ${ids.murilo!}, ${produto!.id}, ${m!.id}, 1000, 'PIX', ${ids.murilo!})`;
+    const linhas = async () => {
+      const { abas } = await planilha(head, { ...periodo, sdrId: ids.murilo });
+      const r = abas['Conferência dos ganhos']!.filter((x) => x.includes('Lead fechado por ele'));
+      expect(r).toHaveLength(2);
+      return { reuniao: r[0]!, venda: r[1]! };
+    };
+    const nome = async (id: string) =>
+      (await owner<{ name: string }[]>`select name from "user" where id = ${id}`)[0]!.name;
+    const [sonia, murilo] = [await nome(ids.sonia!), await nome(ids.murilo!)];
+
+    // A registrar: o closer da venda é o do lead, a Sônia, e a renda vale.
+    const antes = await linhas();
+    expect(antes.reuniao).toContain(sonia);
+    expect(antes.venda).toContain(sonia);
+    expect([antes.reuniao.at(-1), antes.venda.at(-1)]).toEqual([7, 10]);
+
+    await owner`insert into deals ${owner({
+      lead_id: l!.id,
+      product_id: produto!.id,
+      product_name: 'Produto',
+      catalog_price_cents: 250000,
+      closer_id: ids.murilo!,
+      sdr_id: ids.murilo!,
+      total_cents: 250000,
+      method: 'PIX',
+      request_key: crypto.randomUUID(),
+      created_by: ids.murilo!,
+    })}`;
+    const depois = await linhas();
+    expect(depois.reuniao).toContain(sonia);
+    expect(depois.reuniao.at(-1)).toBe(7);
+    // O motivo "O SDR foi o closer" fica ao lado do nome dele, não do closer da reunião.
+    expect(depois.venda.some((c) => String(c).includes('O SDR foi o closer'))).toBe(true);
+    expect(depois.venda).toContain(murilo);
+    expect(depois.venda).not.toContain(sonia);
+    expect(depois.venda.at(-1)).toBe(0);
+  });
+});

@@ -1,29 +1,33 @@
 import { LEAD_SOURCE_LABELS, TIER_LABELS } from '@npac/shared/enums';
 import {
+  brl,
   conversao,
   conversaoFechada,
+  custoPorVenda,
   feitasPorMarcadas,
   ganhosPorMarcadas,
   noShow,
+  participacao,
+  pct,
+  somarSdrs,
   taxa,
   variacao,
   type Contagem,
   type PainelDTO,
+  type SdrMes,
 } from '@npac/shared/painel';
 import { Avatar, AVATAR_OUTRO } from '@/components/avatar';
 import { PainelMes } from '@/components/painel-mes';
+import { PainelMeta } from '@/components/painel-meta';
 
 /*
  * Painel comercial (NPAC-97, Parte 2), opção D do protótipo `docs/prototipos/npac-97/` (mistura da A
  * com a B, Gabriel 02/12/2026): o Resumo do mês num painel escuro (anéis das taxas e a barra das
- * marcadas) e, embaixo, um cartão por closer, Por origem com barras e Conversão por perfil em
- * ladrilhos. Componente de servidor: só o seletor de mês (`PainelMes`) vai ao navegador. CSS `.pc-*`
- * em `app/(app)/(comercial)/relatorios/painel/painel.css`. Rótulos copiados da planilha.
+ * marcadas) e, embaixo, um cartão por closer, a tabela Por SDR (Parte 3), Por origem com barras e
+ * Conversão por perfil em ladrilhos. Componente de servidor: só o seletor de mês (`PainelMes`) e o bloco
+ * Meta e ritmo do mês (`PainelMeta`, Parte 4) vão ao navegador. CSS `.pc-*` em `app/(app)/(comercial)/relatorios/painel/painel.css`. Rótulos copiados da planilha.
  */
 
-/** Pontos-base → "31,5%"; divisor zero (`null`) → "-", nunca "0%". */
-const pct = (bps: number | null) =>
-  bps === null ? '-' : `${(bps / 100).toFixed(1).replace('.', ',')}%`;
 /** Largura de uma barra de taxa (0 a 100%). */
 const larg = (bps: number | null) => `${bps === null ? 0 : Math.min(100, bps / 100)}%`;
 
@@ -268,6 +272,89 @@ function Closer({ c, photo }: { c: PainelDTO['porCloser'][number]; photo?: strin
   );
 }
 
+/** Colunas do Por SDR, com os rótulos da planilha; `total` = a linha Total do mesmo mês. */
+const COLUNAS_SDR: [string, (s: SdrMes, total: SdrMes) => number | string][] = [
+  ['Feitas P0', (s) => s.p0],
+  ['Feitas P1', (s) => s.p1],
+  ['Feitas P2', (s) => s.p2],
+  ['Total feitas', (s) => s.feitas],
+  ['Ganhos', (s) => s.ganhos],
+  ['No Show', (s) => s.noShow],
+  ['% Conversão', (s) => pct(conversao(s))],
+  ['% No Show', (s) => pct(noShow(s))],
+  ['A pagar (R$)', (s) => brl(s.aPagarCents)],
+  ['Custo do SDR por venda', (s) => brl(custoPorVenda(s))],
+  ['Participação nas vendas', (s, t) => pct(participacao(s, t))],
+];
+
+/** Um número do mês analisado com o do mês anterior embaixo, em cinza. */
+function Par({ atual, anterior }: { atual: number | string; anterior: number | string }) {
+  return (
+    <>
+      <b>{typeof atual === 'number' ? <Zero n={atual} /> : atual}</b>
+      <small title="Mês anterior">{anterior}</small>
+    </>
+  );
+}
+
+/**
+ * Por SDR (Parte 3): pelo SDR da reunião (NPAC-99), com o que ele recebe. O "A pagar" e a renda extra são as contas
+ * do Dashboard e do Excel do SDR; aqui só se divide e soma.
+ */
+function Sdrs({
+  linhas,
+  photos,
+  anterior,
+}: {
+  linhas: PainelDTO['porSdr'];
+  photos: Record<string, string>;
+  anterior: string;
+}) {
+  if (!linhas.length) return <p className="pc-vazio">Nenhuma reunião neste mês.</p>;
+  const total = somarSdrs(linhas.map((l) => l.atual));
+  const totalAnt = somarSdrs(linhas.map((l) => l.anterior));
+  const celulas = (a: SdrMes, b: SdrMes) =>
+    COLUNAS_SDR.map(([rot, f]) => (
+      <span key={rot} className="n" data-r={rot}>
+        <Par atual={f(a, total)} anterior={f(b, totalAnt)} />
+      </span>
+    ));
+  return (
+    <>
+      <div className="pc-sdrs">
+        <span className="th nome">SDR</span>
+        {COLUNAS_SDR.map(([rot]) => (
+          <span key={rot} className="th">
+            {rot}
+          </span>
+        ))}
+        {linhas.map((l) => (
+          <div key={l.id} className="pc-sdr">
+            <span className="nome">
+              <Avatar
+                name={l.name}
+                photo={photos[l.id]}
+                className={`size-7 text-xs ${AVATAR_OUTRO}`}
+              />
+              {l.name}
+            </span>
+            {celulas(l.atual, l.anterior)}
+          </div>
+        ))}
+        <div className="pc-sdr total">
+          <span className="nome">Total</span>
+          {celulas(total, totalAnt)}
+        </div>
+      </div>
+      <p className="pc-nota">
+        Em cinza, embaixo de cada número: o mês anterior ({anterior.toLowerCase()}). Custo do SDR
+        por venda = (a pagar + renda extra das vendas) ÷ ganhos. Participação nas vendas = ganhos do
+        SDR ÷ ganhos de todos os SDRs.
+      </p>
+    </>
+  );
+}
+
 function Origens({ linhas }: { linhas: PainelDTO['porOrigem'] }) {
   const max = Math.max(1, ...linhas.map((o) => o.marcadas));
   const w = (n: number) => ({ ['--w' as string]: `${(100 * n) / max}%` });
@@ -428,50 +515,6 @@ function Conferencia({ c }: { c: PainelDTO['conferencia'] }) {
   );
 }
 
-/** Lugar reservado das próximas partes (Por SDR, Meta e ritmo): desenho apagado, sem dado. */
-function EmBreve({ titulo, alto }: { titulo: string; alto?: boolean }) {
-  if (alto)
-    return (
-      <section className="pc-embreve alto">
-        <div className="pc-eb-cab">
-          <h2>{titulo}</h2>
-          <span className="tag">Em breve</span>
-        </div>
-        <div className="pc-fantasma-ritmo" aria-hidden="true">
-          <svg
-            viewBox="0 0 120 68"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="10"
-            strokeLinecap="round"
-          >
-            <path d="M10 60a50 50 0 0 1 100 0" opacity=".1" />
-            <path d="M10 60a50 50 0 0 1 38-48.5" opacity=".16" />
-          </svg>
-          <div>
-            <i style={{ width: '72%' }} />
-            <i style={{ width: '92%' }} />
-            <i style={{ width: '54%' }} />
-          </div>
-        </div>
-      </section>
-    );
-  return (
-    <section className="pc-embreve">
-      <h2>{titulo}</h2>
-      <div className="pc-fantasma" aria-hidden="true">
-        {[64, 88, 52].map((w) => (
-          <span key={w}>
-            <i className="bola" />
-            <i style={{ width: w }} />
-          </span>
-        ))}
-      </div>
-      <span className="tag">Em breve</span>
-    </section>
-  );
-}
-
 export function PainelComercial({
   dados,
   mesLongo,
@@ -517,7 +560,10 @@ export function PainelComercial({
             <p className="pc-vazio">Nenhuma reunião neste mês.</p>
           )}
         </section>
-        <EmBreve titulo="Por SDR" />
+        <section className="glass-card pc-cartao" aria-labelledby="pc-sdr">
+          <h2 id="pc-sdr">Por SDR</h2>
+          <Sdrs linhas={dados.porSdr} photos={photos} anterior={anteriorLongo} />
+        </section>
         <div className="pc-duas">
           <section className="glass-card pc-cartao" aria-labelledby="pc-origem">
             <h2 id="pc-origem">Por origem</h2>
@@ -526,11 +572,17 @@ export function PainelComercial({
           <Conferencia c={dados.conferencia} />
         </div>
         <div className="pc-duas">
-          <section className="glass-card pc-cartao" aria-labelledby="pc-perfil">
+          <section className="glass-card pc-cartao pc-cartao-perfil" aria-labelledby="pc-perfil">
             <h2 id="pc-perfil">Conversão por perfil</h2>
             <Perfis linhas={dados.porPerfil} />
           </section>
-          <EmBreve titulo="Meta e ritmo do mês" alto />
+          <PainelMeta
+            key={dados.mes}
+            mes={dados.mes}
+            hoje={dados.hoje}
+            ganhos={a.ganhos}
+            gravada={dados.meta}
+          />
         </div>
       </div>
     </div>

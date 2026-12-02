@@ -69,12 +69,12 @@ export class LeadImportController {
     return { texto: await planilhaParaTexto(Buffer.from(arquivo, 'base64')) };
   }
 
-  /** "Baixar modelo": as colunas, o telefone como texto e a renda numa lista. */
+  /** "Baixar planilha de exemplo": aba "Leads" para preencher e aba "Exemplo" preenchida. */
   @Get('modelo')
   @Can('lead:create')
   async modelo(@Res({ passthrough: true }) reply: FastifyReply) {
     reply.header('Content-Type', XLSX);
-    reply.header('Content-Disposition', 'attachment; filename="modelo-importar-leads.xlsx"');
+    reply.header('Content-Disposition', 'attachment; filename="exemplo-importar-leads.xlsx"');
     return modeloXlsx();
   }
 }

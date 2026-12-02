@@ -3,7 +3,7 @@
  * CSS só desta tela (como o `chat/chat.css`), para não pesar nas outras. Tudo sob `.pc-pagina`, que é
  * um container: as quebras seguem a largura da página (com ou sem a sidebar), não a da tela.
  * Cores: dourado = ganho e taxa de avanço; cinzas = perdas, reagendou e no show; vermelho só na
- * Conferência com algo a corrigir. A variação é sempre cinza (negativo não é erro).
+ * Conferência com algo a corrigir e na Situação "Atrasado". A variação é sempre cinza (negativo não é erro).
  */
 .pc-pagina {
   container: pc / inline-size;
@@ -210,95 +210,117 @@
   margin-top: 12px;
 }
 
-/* ── Lugar reservado (Por SDR, Meta e ritmo) ── */
-.pc-embreve {
+/* ── Meta e ritmo do mês (Parte 4): o arco dourado é o quanto da meta já veio ── */
+.pc-meta {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 72px;
-  padding: 16px 22px;
-  border-radius: 20px;
-  border: 1.5px dashed color-mix(in srgb, var(--ink) 20%, transparent);
-  color: var(--ink2);
-}
-.pc-pagina .pc-embreve h2 {
-  color: var(--ink2);
-  font-size: 16px;
-  white-space: nowrap;
-}
-.pc-embreve .tag {
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--pc-chip);
-  white-space: nowrap;
-}
-.pc-fantasma {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 22px;
-  overflow: hidden;
-}
-.pc-fantasma span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-.pc-fantasma i {
-  display: block;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--pc-faixa);
-}
-.pc-fantasma i.bola {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-}
-.pc-embreve.alto {
   flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  gap: 0;
-  padding: 22px;
 }
-.pc-eb-cab {
+.pc-meta-topo {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+.pc-arco {
+  position: relative;
+  text-align: center;
+}
+.pc-arco svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+.pc-arco .fundo {
+  stroke: var(--pc-faixa);
+}
+.pc-arco .cheio {
+  stroke: var(--pc-ganhos);
+}
+.pc-arco div {
+  position: absolute;
+  inset: auto 0 0;
+}
+.pc-arco b {
+  display: block;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+.pc-arco span,
+.pc-meta-dados dt {
+  font-size: 12px;
+  color: var(--ink2);
+  line-height: 1.25;
+}
+.pc-meta-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pc-meta-campo .field {
+  width: 100%;
+  height: 48px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.pc-meta-erro {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--danger);
+}
+.pc-meta-dados {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+  margin: 16px 0;
+}
+.pc-meta-dados div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.pc-meta-dados dd {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+/* Situação: vermelho só no "Atrasado", como na planilha. */
+.pc-sit {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  margin-top: auto;
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-size: 13px;
+  color: var(--ink2);
+  background: var(--pc-tile);
+  box-shadow: inset 0 0 0 1px var(--pc-tile-borda);
 }
-.pc-fantasma-ritmo {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  padding: 24px 0 8px;
+.pc-sit b {
+  font-size: 15px;
+  font-weight: 700;
   color: var(--ink);
 }
-.pc-fantasma-ritmo svg {
-  width: 150px;
-  height: auto;
+.pc-sit.atrasado {
+  background: var(--pc-erro-fundo);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 32%, transparent);
 }
-.pc-fantasma-ritmo div {
-  align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.pc-fantasma-ritmo i {
-  display: block;
-  height: 9px;
-  border-radius: 5px;
-  background: var(--pc-faixa);
+.pc-sit.atrasado b {
+  color: var(--danger);
 }
 
 /* ── Conferência: zero é sossego (cinza com o visto); acima de zero é dado a corrigir (vermelho) ── */
@@ -631,6 +653,7 @@
   gap: 14px;
 }
 .pc-closer {
+  container: pc-closer / inline-size;
   padding: 20px;
   border-radius: 18px;
   background: var(--pc-tile);
@@ -683,7 +706,8 @@
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.pc-nums span {
+/* Só o rótulo: o zero também é um <span> e fica do tamanho dos outros números. */
+.pc-nums div > span:last-child {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -691,11 +715,18 @@
   font-weight: 500;
   color: var(--ink2);
   letter-spacing: 0;
+  white-space: nowrap;
 }
 .pc-nums .pc-ponto {
   width: 8px;
   height: 8px;
   border-radius: 2.5px;
+}
+/* Com três ou mais closers lado a lado, seis colunas não cabem no cartão. */
+@container pc-closer (max-width: 479px) {
+  .pc-nums {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .pc-taxas2 {
   display: grid;
@@ -809,6 +840,70 @@
   background: var(--pc-ganhos);
 }
 
+/* ── Por SDR (Parte 3): a tabela da planilha, o mês anterior embaixo de cada número ── */
+.pc-sdrs {
+  display: grid;
+  grid-template-columns: minmax(110px, 1.6fr) repeat(11, minmax(0, auto));
+  column-gap: 14px;
+  align-items: end;
+}
+.pc-sdrs .th {
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--ink2);
+  text-align: right;
+  padding-bottom: 8px;
+  max-width: 76px;
+  justify-self: end;
+}
+.pc-sdrs .th.nome {
+  text-align: left;
+  justify-self: start;
+}
+.pc-sdr {
+  display: contents;
+}
+.pc-sdr > * {
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  align-self: stretch;
+}
+.pc-sdr .nome {
+  gap: 10px;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pc-sdr .n {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+.pc-sdr .n b {
+  font-weight: 600;
+}
+.pc-sdr .n small {
+  font-size: 12px;
+  color: var(--ink2);
+}
+.pc-sdr.total > * {
+  border-top: 1.5px solid color-mix(in srgb, var(--ink) 28%, transparent);
+}
+.pc-sdr.total .n b {
+  font-weight: 700;
+}
+.pc-nota {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
 /* ── Conversão por perfil: um ladrilho por perfil ── */
 .pc-perfis {
   display: grid;
@@ -873,18 +968,49 @@
   border-radius: 3px;
 }
 
+/* Ao lado da Meta e ritmo do mês (mais alta), os perfis ficam dois a dois, com as contas à direita. */
+@container pc (min-width: 900px) {
+  .pc-cartao-perfil {
+    display: flex;
+    flex-direction: column;
+  }
+  .pc-perfis {
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pc-perfil {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    gap: 2px 16px;
+  }
+  .pc-perfil .tier {
+    justify-self: start;
+  }
+  .pc-perfil-v {
+    font-size: 36px;
+    margin-top: 14px;
+  }
+  .pc-perfil dl {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-content: center;
+    gap: 6px 8px;
+    margin: 0;
+    padding: 0 0 0 16px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .pc-parte {
+    grid-column: 1 / -1;
+    margin-top: 12px;
+  }
+}
+
 /* ── Página até 899 px: tudo em uma coluna, linhas viram cartões ── */
 @container pc (max-width: 899px) {
   .pc-duas {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .pc-fantasma-ritmo {
-    display: none;
-  }
-  .pc-embreve.alto {
-    padding: 16px 22px;
-    min-height: 72px;
-    justify-content: center;
   }
   .pc-hero {
     padding: 20px;
@@ -947,6 +1073,54 @@
     font-weight: 600;
     gap: 2px;
   }
+  .pc-sdrs {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .pc-sdrs .th {
+    display: none;
+  }
+  .pc-sdr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 8px;
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--pc-tile);
+    box-shadow:
+      inset 0 0 0 1px var(--pc-tile-borda),
+      0 1px 2px rgba(0, 0, 0, 0.03);
+  }
+  .pc-sdr > *,
+  .pc-sdr.total > * {
+    padding: 0;
+    border: 0;
+    min-height: 0;
+  }
+  .pc-sdr .nome {
+    grid-column: 1 / -1;
+  }
+  .pc-sdr .n {
+    align-items: flex-start;
+    justify-content: flex-start;
+    white-space: normal;
+    font-size: 16px;
+  }
+  .pc-sdr .n::before {
+    content: attr(data-r);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink2);
+    line-height: 1.2;
+    margin-bottom: 2px;
+  }
+  .pc-sdr.total {
+    box-shadow:
+      inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 28%, transparent),
+      0 1px 2px rgba(0, 0, 0, 0.03);
+  }
   .pc-origem .n::before {
     content: attr(data-r);
     font-size: 11.5px;
@@ -965,9 +1139,6 @@
   .pc-mes .field {
     width: 100%;
     font-size: 16px;
-  }
-  .pc-fantasma {
-    display: none;
   }
   .pc-cels {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -997,6 +1168,9 @@
     padding: 16px;
   }
   .pc-origens {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pc-sdr {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .pc-funil div {
