@@ -268,7 +268,8 @@ export async function sdrData(
       canceled: n(extra?.canceled),
       pending: n(extra?.pending),
       attendance: taxa(m.attendanceBps, done + noShow),
-      noShowRate: taxa(m.noShowBps, done + noShow),
+      // No show ÷ marcadas, igual ao Painel comercial (NPAC-97, 4A); sem marcada, sem taxa.
+      noShowRate: m.noShowBps === null || m.noShowBps === undefined ? null : n(m.noShowBps) / 10000,
     },
     produtos,
     ...(financeiro ? { financeiro } : {}),

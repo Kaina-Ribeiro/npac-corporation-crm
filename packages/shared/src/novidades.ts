@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-97-no-show-marcadas',
+    data: '2026-12-02',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'chart',
+    titulo: 'No-show agora é das reuniões marcadas',
+    texto:
+      'O “No-show” em porcentagem passou a ser os no-shows divididos por todas as reuniões marcadas no período, pela data da reunião, como na planilha de controle. Vale no Dashboard, em Relatórios e nas planilhas exportadas, por isso o número pode mudar. O “Comparecimento” continua igual, então os dois não somam mais 100%.',
+    onde: 'Dashboard → “Funil” e Relatórios',
+  },
+  {
     id: 'npac-97-painel-comercial',
     data: '2026-12-02',
     para: ['comercial'],

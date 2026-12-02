@@ -212,6 +212,11 @@ test('liderança vê vendas e comparecimento', async ({ page }) => {
   await login(page, 'ana@npac.com.br');
   for (const id of ['kpi-sold', 'revenue', 'kpi-done', 'kpi-missed', 'meeting-value'])
     await expect(card(page, id)).toBeVisible();
+  // % No Show = no show ÷ marcadas, igual ao Painel comercial (NPAC-97, 4A).
+  await expect(card(page, 'funnel')).toContainText('das reuniões marcadas');
+  await expect(card(page, 'kpi-done')).toContainText('das reuniões decididas');
+  await page.goto('/relatorios');
+  await expect(page.getByText('das marcadas')).toBeVisible();
 });
 
 test('SDR não vê valores de venda em Relatórios', async ({ page }) => {

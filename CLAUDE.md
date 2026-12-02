@@ -154,6 +154,13 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   `feitasPorMarcadas`, `ganhosPorMarcadas`, `conversaoFechada` = ganhos ÷ (ganhos + perdas), `variacao` ("+12", "-15",
   "+6,8 pp"). Testes: `shared/test/painel.test.ts`, `api/test/painel.e2e.test.ts` (o cenário chama `painelDados` com um
   "agora" fixo; a rota usa o relógio de verdade).
+  **% No Show nas telas de hoje** (Parte 5, Gabriel 02/12/2026 "Sim, em tudo"): o `noShowBps` do Dashboard, de
+  Relatórios (resumo e Por closer), do CSV do período e do Excel do SDR (`noShowRate`) é a conta do painel: no show ÷
+  reuniões marcadas, as duas pela `scheduled_at` no período (`calls` traz `scheduled_at`; `metricsSql` e `people`), e
+  `null` sem marcada (tela "-", CSV célula vazia, Excel "Sem dados no período"; `numeric` mantém o nulo só nessa chave).
+  O Comparecimento (`attendanceBps`) não mudou, então os dois não somam mais 100% ("das decididas" × "das marcadas").
+  No mês corrente o Dashboard vai até hoje e o painel conta o mês inteiro (reuniões futuras também). Teste
+  `api/test/no-show-marcadas.e2e.test.ts` (30 em 183 = 1639).
 - **Cores e contraste** (achados de design de 17/11/2026, plano `docs/plans/achados-design-17-11.md`): todo texto
   passa de 4,5:1 (WCAG AA) no claro e no escuro. Cada cor tem um significado: **dourado = marca, progresso e
   seleção** (barras da jornada, do PME e das metas; `--gold-deep` em barra/borda, `--gold-text` em texto dourado);

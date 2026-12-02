@@ -85,7 +85,7 @@ Divisor zero mostra `-` (como a planilha), nunca `0%`. Conferido contra novembro
 | 2 | Tela "Painel comercial" (liderança) com esses blocos | Parte 1 | ✅ 02/12 |
 | 3 | Por SDR com A pagar, custo por venda e participação (bloco 3) | Parte 1 + perguntas 1 e 2 | ⏳ |
 | 4 | Meta e ritmo (bloco 7) | Parte 2 + pergunta 3 | ⏳ |
-| 5 | % No Show = no show ÷ marcadas no Dashboard, Relatórios e exportações | nada (Gabriel, 02/12: "Sim, em tudo") | ⏳ |
+| 5 | % No Show = no show ÷ marcadas no Dashboard, Relatórios e exportações | nada (Gabriel, 02/12: "Sim, em tudo") | ✅ 02/12 |
 
 ### Parte 1 — Contas e dados
 
@@ -230,8 +230,14 @@ Hoje `noShowBps = no show ÷ (realizadas + no show)` em `metricsSql` e em `peopl
 "das reuniões decididas" vira "das reuniões marcadas"), CSV de `exportReport`. "Comparecimento" (`attendanceBps`) não
 muda, então Comparecimento + No-show deixa de somar 100%: conferir as telas onde aparecem lado a lado.
 
-- [ ] Aprovado pelo Gabriel em 02/12 ("Sim, em tudo"). Novidade para `comercial` (o número muda na tela de todo mundo).
-- [ ] Teste: 30 no-shows em 183 marcadas → 1639; o `reports.e2e.test.ts` passa com a cópia nova.
+- [x] Aprovado pelo Gabriel em 02/12 ("Sim, em tudo"). Novidade `npac-97-no-show-marcadas` para `comercial`.
+- [x] Teste: 30 no-shows em 183 marcadas → 1639 (`api/test/no-show-marcadas.e2e.test.ts`: painel, busca, linha do
+  closer, SDR, CSV e Excel); o `reports.e2e.test.ts` passa com a cópia nova.
+- Feito: `noShowBps` = `round(no show ÷ marcadas)` pela `scheduled_at` (resumo e Por closer; a linha do closer entra
+  também quando só tem reunião marcada no período), `null` sem marcada (tela "-", CSV célula vazia, Excel "Sem dados no
+  período"). Na tela, no formato do painel ("16,4%"): "No-show X das reuniões marcadas" no Funil e "das marcadas" em
+  Relatórios; o Comparecimento ganhou "das decididas". No **mês corrente** o Dashboard vai até hoje e o painel conta o
+  mês inteiro (com as reuniões futuras): o % só é igual num mês fechado ou sem reunião futura marcada.
 
 **Pronto quando:** Dashboard, Relatórios, CSV e Excel mostram o mesmo % que o painel para o mesmo mês.
 

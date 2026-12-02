@@ -50,6 +50,13 @@ import { CloserDesk, SdrTable, TeamFeed } from './dashboard-team';
 import { CountUp } from './count-up';
 import { useCrmRefresh } from './shell/live-updates';
 
+/**
+ * % No Show = no show ÷ reuniões marcadas, pela data da reunião (NPAC-97, 4A), no formato do Painel comercial
+ * ("16,4%"); sem reunião marcada, "-".
+ */
+const noShowPct = (bps: number | null | undefined) =>
+  bps === null || bps === undefined ? '-' : `${(bps / 100).toFixed(1).replace('.', ',')}%`;
+
 function Breakdown({ title, rows }: { title: string; rows: ReportRow[] }) {
   const columns = (
     [
@@ -109,7 +116,9 @@ function Breakdown({ title, rows }: { title: string; rows: ReportRow[] }) {
                       {key.endsWith('Cents')
                         ? money(r[key] ?? 0)
                         : key.endsWith('Bps')
-                          ? `${((r[key] ?? 0) / 100).toFixed(2)}%`
+                          ? r[key] === null
+                            ? '-'
+                            : `${((r[key] ?? 0) / 100).toFixed(2)}%`
                           : (r[key] ?? 0)}
                     </td>
                   ))}
@@ -554,7 +563,7 @@ export function Reports({
           node: (
             <ChartCard
               title="Funil"
-              subtitle={`No-show ${((m.noShowBps ?? 0) / 100).toFixed(0)}% das reuniões decididas`}
+              subtitle={`No-show ${noShowPct(m.noShowBps)} das reuniões marcadas`}
             >
               <Funnel metrics={m} />
             </ChartCard>
@@ -970,8 +979,8 @@ export function Reports({
               Realizadas: <b>{m.done}</b> · No-show: <b>{m.noShow}</b>
             </span>
             <span>
-              Comparecimento: <b>{((m.attendanceBps ?? 0) / 100).toFixed(2)}%</b> · No-show:{' '}
-              <b>{((m.noShowBps ?? 0) / 100).toFixed(2)}%</b>
+              Comparecimento: <b>{((m.attendanceBps ?? 0) / 100).toFixed(2)}%</b> das decididas ·
+              No-show: <b>{noShowPct(m.noShowBps)}</b> das marcadas
             </span>
             {m.conversionBps !== undefined && (
               <span>

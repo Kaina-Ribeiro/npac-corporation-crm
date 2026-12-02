@@ -106,10 +106,13 @@ export function scope(q: ReportQuery) {
     );
   return sql.join(a, sql` and `);
 }
+/** Taxas sem número quando o divisor é zero (a tela mostra "-"), como no Painel comercial. */
+const SEM_DIVISOR = new Set(['noShowBps']);
 export function numeric(row: Record<string, unknown>) {
   return Object.fromEntries(
     Object.entries(row).map(([k, v]) => {
       if (k === 'name' || k === 'id' || k === 'date') return [k, v];
+      if (v === null && SEM_DIVISOR.has(k)) return [k, null];
       const n = Number(v ?? 0);
       if (!Number.isSafeInteger(n)) throw new BadRequestException('Total fora do limite suportado');
       return [k, n];
@@ -150,14 +153,19 @@ export function baseCtes(q: ReportQuery, start: Date, end: Date) {
     sales as(select d.id,d.sdr_id,d.closer_id,d.product_id,d.total_cents,d.closed_at from deals d where d.lead_id in(select id from scope) and d.reversed_at is null and d.closed_at>=${s} and d.closed_at<${e}
       and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid)),
     first_done as(select distinct on (m.lead_id) m.id from meetings m where m.lead_id in(select id from scope) and m.canceled_at is null and m.outcome='DONE' order by m.lead_id,m.scheduled_at,m.id),
-    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,
+    calls as(select m.lead_id,m.closer_id,m.origin,m.created_at,m.scheduled_at,
       case when m.outcome='DONE' and f.id is null then null else m.outcome end as outcome,
       case when m.outcome='DONE' then case when f.id is null then null else m.scheduled_at end else m.outcome_at end as outcome_at
       from meetings m left join first_done f on f.id=m.id where m.lead_id in(select id from scope) and m.canceled_at is null and (${closer}::text is null or m.closer_id=${closer})),
     paid as(select p.amount_cents, p.paid_at from payments p join deals d on d.id=p.deal_id where d.lead_id in(select id from scope) and d.reversed_at is null and (${sdr}::text is null or d.sdr_id=${sdr}) and (${closer}::text is null or d.closer_id=${closer}) and (${product}::uuid is null or d.product_id=${product}::uuid) and p.paid_at>=${s} and p.paid_at<${e})`;
 }
 
-/** Métricas, conversão e taxas numa consulta só (cada CTE é lido uma vez, com `filter`). */
+/**
+ * Métricas, conversão e taxas numa consulta só (cada CTE é lido uma vez, com `filter`).
+ * % No Show (NPAC-97, 4A, Gabriel 02/12/2026): no show ÷ reuniões marcadas, as duas pela data da reunião
+ * (`scheduled_at`) no período, igual ao Painel comercial; sem reunião marcada, `null` ("-"). O Comparecimento
+ * segue realizadas ÷ (realizadas + no show) pelo dia do resultado, então os dois não somam mais 100%.
+ */
 export function metricsSql(base: SQL, start: Date, end: Date) {
   const s = start.toISOString();
   const e = end.toISOString();
@@ -170,7 +178,9 @@ export function metricsSql(base: SQL, start: Date, end: Date) {
       count(*) filter(where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e}) as done,
       count(*) filter(where m.outcome='NO_SHOW' and m.outcome_at>=${s} and m.outcome_at<${e}) as no_show,
       count(*) filter(where m.outcome='RESCHEDULED' and m.outcome_at>=${s} and m.outcome_at<${e}) as rescheduled,
-      coalesce(sum(${meetingValue}) filter(where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e}),0) as value
+      coalesce(sum(${meetingValue}) filter(where m.outcome='DONE' and m.outcome_at>=${s} and m.outcome_at<${e}),0) as value,
+      count(*) filter(where m.scheduled_at>=${s} and m.scheduled_at<${e}) as booked,
+      count(*) filter(where m.outcome='NO_SHOW' and m.scheduled_at>=${s} and m.scheduled_at<${e}) as booked_no_show
       from calls m join scope l on l.id=m.lead_id),
     sm as(select count(*) as sales,coalesce(sum(total_cents),0) as cents from sales),
     pm as(select coalesce(sum(amount_cents),0) as cents from paid),
@@ -178,7 +188,7 @@ export function metricsSql(base: SQL, start: Date, end: Date) {
     select lm.leads,lm.p0,lm.p1,lm.p2,lm.descobrindo,cm.meetings,cm.direct,cm.follow,cm.done,cm.no_show as "noShow",cm.rescheduled,
       cm.value as "meetingValueCents",sm.sales,sm.cents as "soldCents",pm.cents as "receivedCents",om.cents as "outstandingCents",
       coalesce(round(10000.0*sm.sales/nullif(cm.done,0)),0) as "conversionBps",
-      coalesce(round(10000.0*cm.no_show/nullif(cm.done+cm.no_show,0)),0) as "noShowBps",
+      round(10000.0*cm.booked_no_show/nullif(cm.booked,0)) as "noShowBps",
       coalesce(round(10000.0*cm.done/nullif(cm.done+cm.no_show,0)),0) as "attendanceBps"
     from lm,cm,sm,pm,om`;
 }
@@ -201,10 +211,12 @@ export async function people(tx: Tx, base: SQL, start: Date, end: Date) {
   const byCloser = await tx.execute<Record<string, unknown>>(
     sql`${base}, a as(select closer_id as id,count(*) filter(where created_at>=${s} and created_at<${e}) as meetings,
      count(*) filter(where outcome='DONE' and outcome_at>=${s} and outcome_at<${e}) as done,
-     count(*) filter(where outcome='NO_SHOW' and outcome_at>=${s} and outcome_at<${e}) as no_show from calls
-     where (created_at>=${s} and created_at<${e}) or (outcome_at>=${s} and outcome_at<${e}) group by closer_id),
+     count(*) filter(where outcome='NO_SHOW' and outcome_at>=${s} and outcome_at<${e}) as no_show,
+     count(*) filter(where scheduled_at>=${s} and scheduled_at<${e}) as booked,
+     count(*) filter(where outcome='NO_SHOW' and scheduled_at>=${s} and scheduled_at<${e}) as booked_no_show from calls
+     where (created_at>=${s} and created_at<${e}) or (outcome_at>=${s} and outcome_at<${e}) or (scheduled_at>=${s} and scheduled_at<${e}) group by closer_id),
     b as(select closer_id as id,count(*) as sales,sum(total_cents) as cents from sales group by closer_id),actors as(select id from a union select id from b)
-    select u.id,u.name,coalesce(a.meetings,0) as meetings,coalesce(a.done,0) as done,coalesce(a.no_show,0) as "noShow",coalesce(b.sales,0) as sales,coalesce(b.cents,0) as "soldCents",coalesce(round(10000.0*b.sales/nullif(a.done,0)),0) as "conversionBps",coalesce(round(10000.0*a.no_show/nullif(a.done+a.no_show,0)),0) as "noShowBps"
+    select u.id,u.name,coalesce(a.meetings,0) as meetings,coalesce(a.done,0) as done,coalesce(a.no_show,0) as "noShow",coalesce(b.sales,0) as sales,coalesce(b.cents,0) as "soldCents",coalesce(round(10000.0*b.sales/nullif(a.done,0)),0) as "conversionBps",round(10000.0*a.booked_no_show/nullif(a.booked,0)) as "noShowBps"
     from actors x join "user" u on u.id=x.id left join a on a.id=x.id left join b on b.id=x.id order by coalesce(b.cents,0) desc,u.name`,
   );
   return { bySdr: bySdr.map(numeric), byCloser: byCloser.map(numeric) };
@@ -366,7 +378,7 @@ export async function sdrSales(tx: Tx, q: ReportQuery, start: Date, end: Date) {
 function withSdrSales<T extends Record<string, unknown>>(
   rows: T[],
   sold: SoldRow[],
-  empty: Record<string, number>,
+  empty: Record<string, number | null>,
 ) {
   const count = new Map(sold.map((r) => [r.id, r.sales]));
   const known = new Set(rows.map((r) => r.id));
@@ -527,7 +539,7 @@ export class ReportsService {
         meetings: 0,
         done: 0,
         noShow: 0,
-        noShowBps: 0,
+        noShowBps: null,
       }),
       saleBonus,
     };
@@ -599,7 +611,9 @@ export class ReportsService {
       key.endsWith('Cents')
         ? reais(Number(v ?? 0))
         : key.endsWith('Bps')
-          ? pct(Number(v ?? 0))
+          ? v === null
+            ? '' // taxa sem divisor: célula vazia ("-" viraria "'-" pela neutralização de fórmula)
+            : pct(Number(v ?? 0))
           : (v ?? 0);
     const day = (iso: string) =>
       new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
