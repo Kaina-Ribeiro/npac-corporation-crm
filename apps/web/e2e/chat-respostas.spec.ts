@@ -184,6 +184,37 @@ test('original apagada na hora de enviar: avisa, e "Tentar de novo" manda sem a 
     .toEqual({ body: 'Resposta atrasada', resposta: null });
 });
 
+test('atalhos ao lado da mensagem: inteiros na conversa em toda largura, sem ela andar para o lado', async ({
+  page,
+}) => {
+  const comprida =
+    'Uma mensagem bem comprida, que ocupa a largura toda da conversa e quebra a linha.';
+  await mensagem('ana', comprida, 4);
+  await mensagem('ana', 'Oi', 3);
+  await mensagem('igor', comprida.toUpperCase(), 2);
+  await mensagem('igor', 'Ok', 1);
+  await entrar(page, 'igor');
+  const rola = page.locator('.ch-rola');
+  for (const width of [768, 1024, 1199, 1200, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const texto of [comprida, 'Oi', comprida.toUpperCase(), 'Ok']) {
+      const alvo = page
+        .locator('[data-msg]')
+        .filter({ has: page.getByText(texto, { exact: true }) });
+      await alvo.hover();
+      await alvo.getByRole('button', { name: 'Reagir', exact: true }).focus();
+      const c = (await rola.boundingBox())!;
+      const a = (await alvo.locator('.ch-atalhos').boundingBox())!;
+      expect(a.x, `${texto} em ${width}px`).toBeGreaterThanOrEqual(c.x);
+      expect(a.x + a.width, `${texto} em ${width}px`).toBeLessThanOrEqual(c.x + c.width);
+      expect(
+        await rola.evaluate((el) => [el.scrollLeft, el.scrollWidth - el.clientWidth]),
+        `${texto} em ${width}px`,
+      ).toEqual([0, 0]);
+    }
+  }
+});
+
 test('tocar na citação busca as antigas até a original, e ela pisca uma vez', async ({ page }) => {
   await owner`
     insert into chat_messages (channel_id, author_id, body, created_at)

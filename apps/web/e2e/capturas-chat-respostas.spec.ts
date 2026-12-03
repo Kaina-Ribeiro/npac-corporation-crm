@@ -30,36 +30,38 @@ async function mensagem(
       ${mais.lead ? owner`(select id from leads where sdr_id = (select id from "user" where username = 'igor') limit 1)` : null},
       (select id from chat_messages where body like ${`${mais.responde ?? '?'}%`} order by id limit 1)
     from chat_channels c, "user" u where c.kind = 'GENERAL' and u.username = ${autor}`;
-  for (const [quem, emoji] of Object.entries(mais.reacoes ?? {}))
-    await owner`
-      update chat_messages set reacoes = reacoes
-        || jsonb_build_object((select id from "user" where username = ${quem}), ${emoji}::text)
-      where id = (select max(id) from chat_messages)`;
+  for (const [quem, emoji] of Object.entries(mais.reacoes ?? {})) await reagirNaUltima(quem, emoji);
 }
 const fogos = { ana: '👏', sonia: '🔥', murilo: '🔥', ronaldo: '🔥', diretor: '👏' };
 const NOVEMBRO = 'Novembro fechou com 29 reuniões marcadas. Que mês, time!';
 const CAROLINA = 'A Carolina remarcou para sexta às 15h. Consegue confirmar com ela?';
 
-/** O quadro da semana, enviado pelo Igor pela API (a foto existe de verdade). */
-async function quadro() {
+/** Arquivo enviado pela API, como a tela faz (a foto existe de verdade). */
+async function enviar(
+  autor: string,
+  arquivo: { name: string; mimeType: string; buffer: Buffer },
+  campos: Record<string, string>,
+  responde?: string,
+) {
   const api = await request.newContext({
     baseURL: WEB_ORIGIN,
     extraHTTPHeaders: { origin: WEB_ORIGIN },
   });
   await api.post('/api/auth/sign-in/username', {
-    data: { username: 'igor', password: E2E_PASSWORD },
+    data: { username: autor, password: E2E_PASSWORD },
   });
   const [g] = await owner<{ id: string }[]>`select id from chat_channels where kind = 'GENERAL'`;
-  const foto = { name: 'quadro.jpg', mimeType: 'image/jpeg', buffer: readFileSync(QUADRO) };
+  const [o] = responde
+    ? await owner<{ id: string }[]>`select id from chat_messages where body = ${responde}`
+    : [];
   const r = await api.post(`/api/chat/channels/${g!.id}/anexos`, {
     multipart: {
       requestKey: crypto.randomUUID(),
-      nome: 'quadro.jpg',
-      body: 'O quadro da semana. Faltam duas.',
-      largura: '800',
-      altura: '500',
-      arquivo: foto,
-      mini: foto,
+      nome: arquivo.name,
+      ...campos,
+      ...(o ? { replyToId: String(o.id) } : {}),
+      arquivo,
+      ...(arquivo.mimeType === 'image/jpeg' ? { mini: arquivo } : {}),
     },
   });
   if (!r.ok()) throw new Error(`${r.status()} ${await r.text()}`);
@@ -69,6 +71,28 @@ async function quadro() {
       (date_trunc('day', now() at time zone 'America/Sao_Paulo') + time '00:20') at time zone 'America/Sao_Paulo'
     where id = (select max(id) from chat_messages)`;
 }
+const enviarFoto = (autor: string, body: string, responde?: string) =>
+  enviar(
+    autor,
+    { name: 'quadro.jpg', mimeType: 'image/jpeg', buffer: readFileSync(QUADRO) },
+    { body, largura: '800', altura: '500' },
+    responde,
+  );
+const enviarPdf = (autor: string, responde?: string) =>
+  enviar(
+    autor,
+    {
+      name: 'Material RDV.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(1_900_000)]),
+    },
+    { body: '' },
+    responde,
+  );
+const reagirNaUltima = (quem: string, emoji: string) => owner`
+  update chat_messages set reacoes = reacoes
+    || jsonb_build_object((select id from "user" where username = ${quem}), ${emoji}::text)
+  where id = (select max(id) from chat_messages)`;
 
 test.beforeEach(async () => {
   await owner`truncate rate_limit, chat_reads, chat_messages, chat_members`;
@@ -83,7 +107,7 @@ test.beforeEach(async () => {
 });
 test.afterAll(async () => closeTestConnections());
 
-async function entrar(page: Page, tema: 'light' | 'dark') {
+async function entrar(page: Page, tema: 'light' | 'dark', texto = 'Confirmado!') {
   await page.emulateMedia({ colorScheme: tema, reducedMotion: 'reduce' });
   await page.addInitScript((t) => localStorage.setItem('theme', t), tema);
   await page.goto('/login');
@@ -93,7 +117,7 @@ async function entrar(page: Page, tema: 'light' | 'dark') {
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   await page.goto('/chat');
   await page.getByRole('button', { name: /^Geral/ }).click();
-  await bolha(page, 'Confirmado!').waitFor();
+  await bolha(page, texto).first().waitFor();
 }
 const foto = (page: Page, nome: string) =>
   page.waitForTimeout(400).then(() => page.screenshot({ path: `${PASTA}/${nome}.png` }));
@@ -137,13 +161,13 @@ for (const tema of ['light', 'dark'] as const)
           await pergunta.hover();
           await pergunta.getByRole('button', { name: 'Responder' }).click();
         }
-        await campo.fill('Confirmado! Já está na agenda.');
+        await campo.pressSequentially('Confirmado! Já está na agenda.');
         await foto(page, n('respondendo'));
         await campo.press('Escape');
         await campo.fill('');
         await campo.blur();
 
-        await quadro();
+        await enviarFoto('igor', 'O quadro da semana. Faltam duas.');
         await mensagem('murilo', '00:22', 'Faltam duas mesmo? Achei que era uma.', {
           responde: 'O quadro',
         });
@@ -152,5 +176,27 @@ for (const tema of ['light', 'dark'] as const)
         await bolha(page, 'Faltam duas mesmo?').locator('.ch-cita').click();
         await page.waitForTimeout(200);
         await page.screenshot({ path: `${PASTA}/${n('piscando')}.png` });
+      });
+
+      // Cada tipo de mensagem, curta e sem texto, com resposta e com reação.
+      test('todos os tipos', async ({ page }) => {
+        const n = (nome: string) => `${nome}-${w}${tema === 'dark' ? '-escuro' : ''}`;
+        await owner`truncate chat_reads, chat_messages`;
+        await mensagem('ana', '00:01', 'Oi', { reacoes: { igor: '👍', ...fogos } });
+        await mensagem('igor', '00:02', 'Sim', { responde: 'Oi', reacoes: { ana: '❤️' } });
+        await enviarFoto('igor', '', 'Sim');
+        await reagirNaUltima('ana', '🔥');
+        await enviarPdf('igor', 'Sim');
+        await reagirNaUltima('ana', '🔥');
+        await mensagem('ana', '00:24', 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view', {
+          responde: 'Sim',
+          reacoes: { igor: '🎉', sonia: '🎉' },
+        });
+        await owner`update chat_messages set body = '', deleted_at = now(), reacoes = '{}' where body = 'Oi'`;
+        await entrar(page, tema, 'Mensagem apagada');
+        await page.locator('.ch-rola').evaluate((el) => (el.scrollTop = 0));
+        await foto(page, n('tipos-cima'));
+        await page.locator('.ch-rola').evaluate((el) => (el.scrollTop = el.scrollHeight));
+        await foto(page, n('tipos-baixo'));
       });
     });

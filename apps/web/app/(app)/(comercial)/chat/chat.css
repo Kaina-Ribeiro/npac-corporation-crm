@@ -211,20 +211,22 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  /* A bolha arrastada para responder sai da coluna sem abrir rolagem para o lado. */
   overflow-x: hidden;
   overscroll-behavior: contain;
   /* O ponto de leitura é mantido por `marcarPonto` (chat.tsx), igual em todo navegador. */
   overflow-anchor: none;
-  padding: var(--ch-pt) 14px calc(var(--ch-eb) + var(--ch-escreve, 44px) + 18px);
+  padding: var(--ch-pt) 0 calc(var(--ch-eb) + var(--ch-escreve, 44px) + 18px);
   scrollbar-width: thin;
 }
 .ch-coluna {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 760px;
+  max-width: 788px;
   margin: auto auto 0;
+  padding: 0 14px;
+  /* Nada daqui abre rolagem para o lado: nem a bolha arrastada, nem os atalhos, nem o balão. */
+  overflow-x: clip;
 }
 .ch-borda {
   position: absolute;
@@ -670,10 +672,10 @@
   right: calc(100% + 10px);
 }
 /* Conversa estreita (tablet e computador pequeno): na bolha comprida eles ficam por cima da ponta dela, dentro
-   da tela. A conta é o que sobra da largura sem o menu, a lista, as margens e os três botões. */
+   da tela. A conta é o que sobra da largura sem o menu, a lista, as margens (60 px) e os três botões (102 px). */
 @media (min-width: 48rem) and (max-width: 74.99rem) {
   .ch-atalhos {
-    --ch-cabe: calc(100vw - 56px - var(--lw) - 28px - 102px);
+    --ch-cabe: calc(100vw - 56px - var(--lw) - 60px - 102px);
     left: min(100% + 10px, var(--ch-cabe) - 40px);
   }
   .ch-grupo[data-eu] .ch-atalhos {
@@ -682,7 +684,7 @@
 }
 @media (min-width: 64rem) and (max-width: 74.99rem) {
   .ch-atalhos {
-    --ch-cabe: calc(100vw - 236px - var(--lw) - 28px - 102px);
+    --ch-cabe: calc(100vw - 236px - var(--lw) - 60px - 102px);
   }
 }
 /* O vão entre a bolha e o botão: o mouse passa por ele sem o botão sumir. */
