@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeTestConnections, ownerSql } from '@npac/db/testing';
 import { E2E_DB, E2E_PASSWORD } from './env.js';
@@ -60,6 +61,16 @@ async function cabe(page: Page, alvo: Locator, onde: string) {
     onde,
   ).toBeLessThanOrEqual(1);
 }
+/** Área de toque, com o `::after` de `.toque` (que aumenta sem mudar o desenho). */
+const toques = (alvo: Locator) =>
+  alvo.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      const a = getComputedStyle(el, '::after');
+      const lado = (x: string) => (a.position === 'absolute' ? parseFloat(x) || 0 : 0);
+      return Math.min(Math.max(r.width, lado(a.width)), Math.max(r.height, lado(a.height)));
+    }),
+  );
 const alturas = (alvo: Locator) =>
   alvo.evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetHeight));
 /** Inteira entre o topo da conversa e a caixa de escrever. */
@@ -130,4 +141,92 @@ test('editando com o teclado aberto, a mensagem continua à vista', async ({ pag
     await cancelar.tap();
     await expect(page.getByText('Editando mensagem')).toHaveCount(0);
   }
+});
+
+test('foto, PDF e tela cheia: cabem na tela, com toques de 44 px', async ({ page }) => {
+  const midia = (nome: string) =>
+    fileURLToPath(new URL(`../../../docs/prototipos/npac-102/midia/${nome}`, import.meta.url));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await abrirGeral(page);
+  const conversa = page.getByRole('region', { name: /^Conversa / });
+
+  // No toque o clipe vai direto ao menu do aparelho (fotos, câmera e arquivos), sem o nosso.
+  const [escolha] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Anexar foto ou PDF' }).tap(),
+  ]);
+  await expect(page.getByRole('menu', { name: 'Anexar' })).toHaveCount(0);
+  await escolha.setFiles([midia('quadro.jpg'), midia('print.jpg')]);
+  await conversa.locator('input[type="file"]').setInputFiles([
+    {
+      name: 'Um nome de arquivo bem comprido, sem fim, de uma proposta.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4 x'),
+    },
+  ]);
+  await expect(page.getByRole('img', { name: 'print.jpg' })).toBeVisible();
+  for (const [width, height] of [...TELAS, [390, 520], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await cabe(page, page.locator('.ch-escreve'), `cápsula em ${width}x${height}`);
+    for (const t of await toques(conversa.getByRole('button', { name: /^(Tirar|Anexar)/ })))
+      expect(t, `${width}px`).toBeGreaterThanOrEqual(44);
+  }
+
+  // Primeiro sem conexão, depois de verdade.
+  await page.route('**/anexos', (rota) => rota.abort(), { times: 3 });
+  await page.getByRole('textbox', { name: 'Mensagem', exact: true }).fill('Da reunião de hoje');
+  await page.getByRole('button', { name: 'Enviar', exact: true }).tap();
+  await expect(conversa.getByText('Não enviada')).toHaveCount(3);
+  for (const t of await toques(conversa.getByRole('button', { name: /^(Tentar|Descartar)/ })))
+    expect(t).toBeGreaterThanOrEqual(44);
+  // A barra de baixo voltou e o pé cresceu: os botões continuam à vista, acima da cápsula.
+  await page.getByRole('textbox', { name: 'Mensagem', exact: true }).blur();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const pe = [...document.querySelectorAll('.ch-conv button')]
+          .filter((b) => b.textContent === 'Descartar')
+          .at(-1)!;
+        return (
+          document.querySelector('.ch-escreve')!.getBoundingClientRect().top -
+          pe.getBoundingClientRect().bottom
+        );
+      }),
+    )
+    .toBeGreaterThanOrEqual(0);
+  for (let i = 3; i > 0; i--) {
+    await conversa.getByRole('button', { name: 'Tentar de novo' }).first().tap();
+    await expect(conversa.getByText('Não enviada')).toHaveCount(i - 1);
+  }
+  const fotos = conversa.getByRole('button', { name: 'Abrir foto' });
+  await expect(fotos).toHaveCount(2);
+  await expect(conversa.getByRole('link', { name: /PDF, / })).toBeVisible();
+
+  for (const [width, height] of TELAS) {
+    await page.setViewportSize({ width, height });
+    for (const alvo of [fotos.first(), conversa.getByRole('link', { name: /PDF, / })]) {
+      await alvo.scrollIntoViewIfNeeded();
+      const r = (await alvo.boundingBox())!;
+      const c = (await page.locator('.ch-rola').boundingBox())!;
+      expect(r.x, `${width}px`).toBeGreaterThanOrEqual(c.x);
+      expect(r.x + r.width, `${width}px`).toBeLessThanOrEqual(c.x + c.width);
+    }
+    await fotos.first().scrollIntoViewIfNeeded();
+    await fotos.first().tap();
+    const visor = page.getByRole('dialog', { name: 'Foto' });
+    await cabe(page, visor, `tela cheia em ${width}px`);
+    await cabe(page, visor.locator('.ch-cena img'), `foto em tela cheia em ${width}px`);
+    for (const t of await toques(visor.locator('header .bt')))
+      expect(t, `${width}px`).toBeGreaterThanOrEqual(44);
+    // O voltar do aparelho fecha a foto e fica na conversa.
+    await page.goBack();
+    await expect(visor).toHaveCount(0);
+    await expect(conversa).toBeVisible();
+  }
+
+  // Segurar a foto abre o menu, sem abrir a tela cheia.
+  await fotos.first().scrollIntoViewIfNeeded();
+  await segurar(bolha(page, 'Da reunião de hoje'));
+  await cabe(page, menuDaMensagem(page), 'menu da foto');
+  await expect(page.getByRole('dialog', { name: 'Foto' })).toHaveCount(0);
 });

@@ -100,8 +100,7 @@ variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`.
   `CAPTURAS=<pasta> … e2e/capturas-chat.spec.ts` (mesmas telas do protótipo)
 - **Editar e apagar no Chat** (NPAC-102, Parte 1, 0109; Igor 02/12/2026: "editar msg, ter um tempo pra apagar, anexar
   print, vídeo, etc, parecido com telegram"; Gabriel "1A, 2A, 3B"; plano `docs/plans/npac-102-chat.md`, desenho
-  `docs/prototipos/npac-102/`; Partes 2 (foto, PDF e **vídeo só por link do Google Drive**, não sobe) e 3 (responder e
-  reagir) em sessões próprias). Quem escreveu edita e apaga até **48 h** do envio (`CHAT_PRAZO_MS` em `sh/chat.ts`,
+  `docs/prototipos/npac-102/`; Parte 2 no item seguinte; Parte 3 (responder e reagir) em sessão própria). Quem escreveu edita e apaga até **48 h** do envio (`CHAT_PRAZO_MS` em `sh/chat.ts`,
   `@npac/shared/chat` = `chat_prazo()` no banco; mudou um, mude o outro); editar não renova o prazo. A apagada **some sem
   deixar nada**: texto e menção saem do banco, fica a linha vazia com `deleted_at`. Head e Diretoria apagam qualquer mensagem
   do **Geral**, sem prazo; nas privadas, nunca. O `npac_app` segue só com SELECT e INSERT: escrita por `chat_editar(id,
@@ -118,6 +117,29 @@ texto, lead)` e `chat_apagar(id)` (SECURITY DEFINER; invisível, de outro ou já
   leitura (`overflow-anchor: none`), e `acertarRolagem()` mantém a mensagem em edição à vista com o teclado aberto. Testes:
   `db/test/chat-mensagens.test.ts`, `api/test/chat-editar-apagar.e2e.test.ts`, `e2e/chat-mensagem.spec.ts` (puro),
   `e2e/chat-editar-apagar.spec.ts`, `e2e/mobile-layout-chat.spec.ts` (`segurar`, `abrirMenu`, `bolha` em `chat-helpers.ts`)
+- **Foto, PDF e link do Drive no Chat** (NPAC-102, Parte 2, 0110; mesmo plano e desenho, 02/12/2026). **Um arquivo por
+  mensagem**, nas colunas `anexo_*` de `chat_messages` (tipo `FOTO`/`PDF`, mime, bytes, nome, medidas, `anexo_chave` e
+  `anexo_chave_mini` no `MEDIA_DIR`): a RLS da conversa vale para o arquivo e o `npac_app` segue só com SELECT e INSERT.
+  Corpo vazio só com arquivo. **Vídeo não sobe**: vai por link do Google Drive, que mora no texto. Arquivo que sai da mensagem
+  (apagar, LGPD, linha excluída) vai pelo gatilho `chat_anexo_fora` para a fila do Acompanhamento (`mentoria_midia_exclusao`),
+  que o `media-worker` esvazia. API `collab/chat-anexos.controller.ts` + `chat-arquivo.ts`:
+  `POST /chat/channels/:id/anexos` (multipart `arquivo` até 20 MB + `mini` até 512 KB; tipo pelos bytes, foto sem EXIF/GPS;
+  413, 415 e 429 de 60 arquivos por hora por pessoa, com a frase pronta) e `GET /chat/anexos/:id` e `/mini` (404 a quem não lê
+  a conversa; foto `inline`, PDF `attachment`). **`requestKey`** (único por autor, também no `POST …/messages`): "Tentar de
+  novo" nunca duplica nem avisa duas vezes. Push e Telegram iguais aos do texto. `lastMessage.kind` (`FOTO`, `PDF`, `DRIVE`) põe o
+  ícone na prévia da lista. **Tela:** cápsula `components/chat-anexos.tsx` (clipe, Ctrl+V, arrastar, até 5 por vez, prévias),
+  redução no navegador `lib/chat-foto.ts` (2560 px + miniatura de 800 px; a conversa só carrega a miniatura), regras puras
+  `lib/chat-anexo.ts`, envio por XHR com porcentagem `lib/chat-envio.ts`. Os **envios desta tela** ficam em `envios` de
+  `chat.tsx`, fora da página (`comEnvios`, `sobram`): ID negativo até a mensagem de verdade chegar, trocar de conversa não
+  perde, e `daqui` guarda a chave e a prévia para a foto não piscar; pé do bloco `chat-pe.tsx` ("Enviando N%", "Não enviada",
+  "Tentar de novo", "Descartar"). Tela cheia `chat-visor.tsx` (`next/dynamic`; foto com setas e baixar, ou o player do Drive),
+  com passo próprio no histórico (`PASSO_VISOR`): o voltar fecha só ela. **Links** (`partesDaMensagem` em `sh/drive.ts`,
+  `@npac/shared/drive`, fora do barril; `idDoDrive` também da gravação das reuniões): `https` abre em outra aba, o primeiro
+  arquivo do Drive vira o cartão "Google Drive" e nada é pedido ao Google antes do toque. A CSP não mudou (prévia em `data:`).
+  **O Next cortava envio acima de 10 MB, sem erro**: `experimental.proxyClientMaxBodySize` (26 MB) em `next.config.ts`; rota
+  nova com corpo maior que isso precisa subir esse número. Testes: `db/test/chat-anexos.test.ts`,
+  `api/test/chat-anexos.e2e.test.ts`, `shared/test/drive.test.ts`, `e2e/chat-anexo.spec.ts` (puro), `e2e/chat-anexos.spec.ts`,
+  `mobile-layout-chat.spec.ts`; capturas `CAPTURAS=<pasta> … e2e/capturas-chat-anexos.spec.ts`
 - **Telas:** leads `components/leads-browser.tsx`, `lead-filters.tsx` · ficha/venda `lead-detail.tsx`,
   `sale-flow.tsx`, `finance-panel.tsx` · `pipeline.tsx`, `today.tsx`, `reports.tsx`, `dashboard-*.tsx`
   (cards reordenáveis: `dashboard-board.tsx`, `lib/dashboard-layout.ts`, `lib/board-motion.ts`) ·
@@ -237,8 +259,8 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
 - **Acompanhamento (mentorados), v2 em 5 partes** (plano `docs/superpowers/plans/2026-11-10-acompanhamento-v2-fase-1.md`, protótipo `docs/acompanhamento/prototipo/canvas/`):
   API `api/mentoria/*` (guarda 404 + MFA: `MentoriaController` em `mentoria.guard.ts`; perfil `perfil.guard.ts`,
   `perfis.*`; inscrição e ficha `inscricoes.*`, `ficha.service.ts`, `historico.ts`; mídia `midia.controller.ts`,
-  `media-store.ts`, `media-sniff.ts` (`semMetadados`: foto sem EXIF/GPS; MP4/MOV com `udta`/`meta`/`uuid` virando `free`
-  zerado, mesmo tamanho e posições, NPAC-57; PDF como veio), `media-worker.ts`; cifra `mentoria-crypto.ts`; onboarding e Caixa `onboarding.*`
+  `media-store.ts`, `media-sniff.ts` e `media-worker.ts` em `api/common/media` desde o NPAC-102 (`semMetadados`: foto sem EXIF/GPS; MP4/MOV com `udta`/`meta`/`uuid` virando `free`
+  zerado, mesmo tamanho e posições, NPAC-57; PDF como veio); cifra `mentoria-crypto.ts`; onboarding e Caixa `onboarding.*`
   (regras puras `sh/mentoria/onboarding.ts`; CAIXA e IDR são derivadas, gatilhos da 0048); importação `importacao/*`, junção das
   fontes `sh/mentoria/importacao.ts`, planilha lida por título em `ler-planilha.ts`, CPF descartado ali; `importacao_chave` impede
   reimportar quem foi renomeado; reimportar só acrescenta, quem já está não muda; tela em Configurações > Importação, com
@@ -246,7 +268,7 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   remarcar/excluir no banco; IDR realizada → `data_idr`/início de Brasília + ATIVO + ações em `iniciarPelaIdr`;
   reunião realizada conclui a ação do mesmo `reuniao_tipo`; Especialista vê só inscrições/reuniões que conduz,
   nunca IDR; **gravação** NPAC-78, 0090: na reunião Realizada, card "Gravação" (`reuniao-gravacao.tsx`) com o link do
-  Google Drive colado (`gravacao` no PATCH, cifrado com AAD, só arquivo do Drive por `idDoDrive` em `sh/mentoria/reunioes.ts`,
+  Google Drive colado (`gravacao` no PATCH, cifrado com AAD, só arquivo do Drive por `idDoDrive` em `sh/drive.ts`,
   senão 400 "Cole o link da gravação no Google Drive") e o vídeo pela prévia do Drive num `<iframe>` (CSP `frame-src
 https://drive.google.com` em `proxy.ts`); quem edita o registro cola, quem vê a reunião assiste; fora do CSV, histórico
   só com o nome do campo, a anonimização apaga; o vídeo não sobe para o sistema); Fila do dia `fila.*` (0053: `mentoria_fila(agora)` calcula na leitura, SECURITY INVOKER;
@@ -915,10 +937,10 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   pelo endereço inteiro: `parseSearch` trata como e-mail texto com `@` no meio, sem espaço nem `/`.
   Na ficha é texto, sem `mailto:`.
 - Timeline append-only: tipo, IDs e nomes de campos, **nunca valores**. Auditoria sem e-mail nem nome.
-- API com `Cache-Control: no-store` (o gancho de `app.setup.ts` só não sobrescreve rota que define o próprio: hoje só
-  a foto do perfil, com a versão na URL). SSE só manda `{ type }`.
+- API com `Cache-Control: no-store` (o gancho de `app.setup.ts` só não sobrescreve rota que define o próprio: a
+  foto do perfil, com a versão na URL, e o arquivo do Chat, `private` por 1 dia com `Vary: Cookie`). SSE só manda `{ type }`.
 - Chat: DM privada por RLS mesmo para liderança; a mensagem só muda por `chat_editar` e `chat_apagar` (NPAC-102), sem
-  guardar o texto antigo.
+  guardar o texto antigo. Foto e PDF: só quem lê a conversa (RLS); nome do arquivo nunca em URL, log ou auditoria.
 - LGPD: eliminação só via `lgpd_anonymize_lead`; nada de outro caminho que apague fato financeiro.
 - CSV com contato: liderança e, na planilha de Leads, o SDR com os leads dele (NPAC-80); auditado, fórmulas neutralizadas.
 

@@ -1,7 +1,7 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import type { Db } from '@npac/db';
 import { sql } from 'drizzle-orm';
-import { DB } from '../common/db/db.module.js';
+import { DB } from '../db/db.module.js';
 import { MEDIA_STORE, type MediaStore } from './media-store.js';
 
 /**

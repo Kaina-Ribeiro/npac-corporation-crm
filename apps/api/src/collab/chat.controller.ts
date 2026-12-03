@@ -17,17 +17,20 @@ import { entityId, validate } from '../common/validate.js';
 import { ChatService } from './chat.service.js';
 
 const message = z
-  .object({ body: z.string().trim().min(1).max(2000), leadId: z.uuid().optional() })
+  .object({
+    body: z.string().trim().min(1).max(2000),
+    leadId: z.uuid().optional(),
+    requestKey: z.uuid().optional(),
+  })
   .strict();
-const edit = z
-  .object({ body: z.string().trim().min(1).max(2000), leadId: z.uuid().nullable() })
-  .strict();
+/** A legenda do arquivo pode sair; quem diz que a mensagem de texto precisa de texto é o serviço. */
+const edit = z.object({ body: z.string().trim().max(2000), leadId: z.uuid().nullable() }).strict();
 const dm = z.object({ userId: z.string().min(1) }).strict();
 const read = z.object({ lastReadId: z.number().int().nonnegative() }).strict();
 const cursor = z.coerce.number().int().positive().optional();
 const revision = z.coerce.number().int().nonnegative().optional();
 /** ID de mensagem é um número inteiro; qualquer outra coisa é 404, como mensagem que não existe. */
-const messageId = (id: string) => {
+export const messageId = (id: string) => {
   const r = z.coerce.number().int().positive().safeParse(id);
   if (!r.success) throw new NotFoundException();
   return r.data;

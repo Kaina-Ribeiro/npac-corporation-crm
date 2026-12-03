@@ -1,10 +1,19 @@
 // Mensagens do Chat na tela (NPAC-102): quem pode o quê e como a página nova se junta ao que já está
 // carregado. Só funções puras, sem 'use client' (testes em `e2e/chat-mensagem.spec.ts`).
 import { CHAT_PRAZO_MS } from '@npac/shared/chat';
+import type { TipoDoAnexo } from './chat-anexo';
 import { hora } from './chat-format';
 
+export type Anexo = {
+  tipo: TipoDoAnexo;
+  nome: string;
+  bytes: number;
+  /** Medidas da foto (nulas no PDF): o quadro já nasce do tamanho certo. */
+  largura: number | null;
+  altura: number | null;
+};
 export type Mensagem = {
-  /** Negativo = rascunho desta tela, ainda sem ID do servidor. */
+  /** Negativo = envio desta tela, ainda sem ID do servidor. */
   id: number;
   authorId: string;
   authorName: string;
@@ -12,8 +21,35 @@ export type Mensagem = {
   createdAt: string;
   editedAt?: string | null;
   lead: { id: string; name: string | null } | null;
-  failed?: boolean;
-  /** Rascunho já gravado: o ID que a API devolveu (sai quando a mensagem real chega). */
+  anexo?: Anexo | null;
+  // Só nos envios desta tela:
+  indo?: boolean;
+  /** Quanto do arquivo já subiu (0 a 1). */
+  pct?: number;
+  falhou?: boolean;
+  /** Por que a API recusou; sem conexão, fica vazio. */
+  motivo?: string;
+  /** Miniatura que já está neste aparelho. */
+  previa?: string;
+};
+/** Arquivo pronto para subir: a foto já reduzida, com a miniatura. */
+export type ArquivoPronto = Anexo & { dados: Blob; mini: Blob | null; previa?: string };
+/**
+ * Mensagem enviada daqui que o servidor ainda não devolveu. Fica fora da página para trocar de conversa
+ * não perder o envio. `requestKey`: "Tentar de novo" nunca manda a mesma mensagem duas vezes.
+ */
+export type Envio = {
+  id: number;
+  canal: string;
+  requestKey: string;
+  body: string;
+  lead: Mensagem['lead'];
+  createdAt: string;
+  arquivo?: ArquivoPronto;
+  pct?: number;
+  falhou?: boolean;
+  motivo?: string;
+  /** Já gravado: o ID que a API devolveu (sai quando a mensagem de verdade chega). */
   gravada?: number;
 };
 /**
@@ -60,21 +96,68 @@ export function oQueDa(m: Mensagem, { meId, geral, lideranca }: Quem, agora: num
   };
 }
 
+/** O texto da mensagem ou, sem ele, o que ela leva. */
+export const rotulo = (m: Pick<Mensagem, 'body' | 'anexo'>) =>
+  m.body || (m.anexo?.tipo === 'FOTO' ? 'Foto' : (m.anexo?.nome ?? ''));
+
 /** A última mensagem da pessoa, se ainda dá para editar (seta para cima com o campo vazio). */
 export function ultimaMinha(lista: Mensagem[], meId: string, agora: number) {
-  const m = lista.filter((x) => x.id > 0 && x.authorId === meId).at(-1);
+  const m = lista.filter((x) => x.authorId === meId).at(-1);
   return m && agora < prazo(m) ? m : undefined;
 }
 
 /**
- * Rascunhos que ficam ao chegar a página do servidor: os que falharam, os que ainda estão indo e os
- * gravados que a página ainda não trouxe. Assim a mensagem enviada nunca some e volta.
+ * A conversa com os envios desta tela no fim. O já gravado fica até a mensagem de verdade chegar, na
+ * mesma troca: assim ela nunca some e volta.
  */
-const rascunhosQueFicam = (tela: Mensagem[], page: Mensagem[]) =>
-  tela.filter(
-    (m) =>
-      m.id < 0 && (m.failed || m.gravada === undefined || !page.some((p) => p.id === m.gravada)),
+export function comEnvios(
+  messages: Mensagem[],
+  envios: Envio[],
+  canal: string | null,
+  meId: string,
+): Mensagem[] {
+  const meus = envios.filter((e) => e.canal === canal && !messages.some((m) => m.id === e.gravada));
+  if (!meus.length) return messages;
+  return [
+    ...messages,
+    ...meus.map(({ id, body, lead, createdAt, arquivo, pct, falhou, motivo, gravada }) => ({
+      id,
+      authorId: meId,
+      authorName: 'Você',
+      body,
+      createdAt,
+      lead,
+      anexo: arquivo && {
+        tipo: arquivo.tipo,
+        nome: arquivo.nome,
+        bytes: arquivo.bytes,
+        largura: arquivo.largura,
+        altura: arquivo.altura,
+      },
+      indo: !falhou && gravada === undefined,
+      pct: arquivo && (pct ?? 0),
+      falhou,
+      motivo,
+      previa: arquivo?.previa,
+    })),
+  ];
+}
+
+/** Os envios que a tela ainda precisa guardar: sai o gravado que a página já trouxe ou que foi apagado. */
+export function sobram(
+  envios: Envio[],
+  page: Pick<PaginaDaApi, 'messages' | 'removed'>,
+  canal: string,
+): Envio[] {
+  const ultima = page.messages.at(-1)?.id ?? 0;
+  const ficam = envios.filter(
+    (e) =>
+      e.canal !== canal ||
+      e.gravada === undefined ||
+      (e.gravada > ultima && !page.removed?.includes(e.gravada)),
   );
+  return ficam.length === envios.length ? envios : ficam;
+}
 
 /** A resposta é de antes de uma mudança que a tela já tem (chegou atrasada). */
 export const atrasada = (tela: Pagina, page: PaginaDaApi, canal: string) =>
@@ -91,13 +174,13 @@ export function juntarPagina(tela: Pagina, page: PaginaDaApi, canal: string): Pa
   const antes =
     primeira && page.hasMore && !page.reset
       ? atual.messages
-          .filter((m) => m.id > 0 && m.id < primeira && !sairam.has(m.id))
+          .filter((m) => m.id < primeira && !sairam.has(m.id))
           .map((m) => mudaram.get(m.id) ?? m)
       : [];
   return {
     canal,
     rev: page.rev,
-    messages: [...antes, ...page.messages, ...rascunhosQueFicam(atual.messages, page.messages)],
+    messages: [...antes, ...page.messages],
     hasMore: antes.length ? atual.hasMore : page.hasMore,
   };
 }
@@ -107,7 +190,7 @@ export function juntarPagina(tela: Pagina, page: PaginaDaApi, canal: string): Pa
  * mudança passou no meio, o próximo aviso ao vivo a busca.
  */
 export function juntarAntigas(tela: Pagina, page: PaginaDaApi): Pagina {
-  const primeira = tela.messages.find((m) => m.id > 0)?.id ?? Infinity;
+  const primeira = tela.messages[0]?.id ?? Infinity;
   return {
     ...tela,
     rev: Math.min(tela.rev ?? 0, page.rev ?? 0),

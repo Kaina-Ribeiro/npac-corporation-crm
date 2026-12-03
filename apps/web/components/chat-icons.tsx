@@ -1,4 +1,6 @@
 // Ícones do Chat (redesign A1), traço como os do protótipo. Sem 'use client': só SVG.
+import type { ReactNode } from 'react';
+
 const props = {
   viewBox: '0 0 24 24',
   fill: 'none',
@@ -85,9 +87,44 @@ export const icCheck = (
   </svg>
 );
 
-/** Ícone do canal Geral e da menção: tinta com o # dourado. */
-export const Canal = ({ className = '' }: { className?: string }) => (
+export const icClipe = (
+  <svg {...props} strokeWidth={1.9}>
+    <path d="m20 11.6-8.2 8.2a5.2 5.2 0 0 1-7.4-7.4l8.5-8.4a3.5 3.5 0 0 1 4.9 4.9l-8.4 8.5a1.7 1.7 0 0 1-2.5-2.5l7.6-7.5" />
+  </svg>
+);
+export const icFoto = (
+  <svg {...props} strokeWidth={1.9}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+    <circle cx="9" cy="10" r="1.7" />
+    <path d="m4 17 4.6-4 3.4 3 3.2-3.2 5 4.6" />
+  </svg>
+);
+export const icDoc = (
+  <svg {...props} strokeWidth={1.9}>
+    <path d="M13.5 3.5H7.8A2.3 2.3 0 0 0 5.5 5.8v12.4a2.3 2.3 0 0 0 2.3 2.3h8.4a2.3 2.3 0 0 0 2.3-2.3V8.5Z" />
+    <path d="M13.5 3.5v5h5M9 13h6M9 16.5h4" />
+  </svg>
+);
+export const icBaixar = (
+  <svg {...props} strokeWidth={2.1}>
+    <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
+  </svg>
+);
+export const icTocar = (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M8 6c0-.9 1-1.5 1.8-1l9.3 5.9c.8.5.8 1.7 0 2.2L9.8 19c-.8.5-1.8-.1-1.8-1Z" />
+  </svg>
+);
+export const icAlerta = (
+  <svg {...props} strokeWidth={2.3}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7.5v5.2M12 16.2h.01" />
+  </svg>
+);
+
+/** Ícone do canal Geral e da menção: tinta com o # dourado; nos arquivos, com o ícone deles. */
+export const Canal = ({ className = '', icone }: { className?: string; icone?: ReactNode }) => (
   <span aria-hidden="true" className={`ch-canal ${className}`}>
-    #
+    {icone ?? '#'}
   </span>
 );
