@@ -178,6 +178,9 @@ test('Duda dá a tag "Carteira"; a pessoa entra e vê só os mentorados dela', a
   // Celular (toque): na lista da Diretoria, tocar na tag "Carteira" abre a dica, inteira na tela.
   const cel = await browser.newContext(CELULAR);
   const d = await cel.newPage();
+  // A tela não pode se refazer ao abrir (erro #418 do React): a dica dentro do `<p>` do nome é só texto.
+  const erros: string[] = [];
+  d.on('pageerror', (e) => erros.push(e.message));
   await entrar(d, 'diretor');
   await d.goto('/admin');
   const tag = d.locator('li').filter({ hasText: USUARIO }).first().locator('.role-TAG');
@@ -205,6 +208,7 @@ test('Duda dá a tag "Carteira"; a pessoa entra e vê só os mentorados dela', a
   await expect(dica).toBeVisible();
   await d.evaluate(() => scrollBy(0, -60));
   await expect(dica).toBeHidden();
+  expect(erros).toEqual([]);
   await cel.close();
 });
 

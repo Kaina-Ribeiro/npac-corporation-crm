@@ -31,7 +31,8 @@ const RECUO = 6;
  * No toque fica aberta, para dar tempo de ler: fecha ao tocar fora, tocar de novo no alvo ou rolar. Fica
  * na camada de cima do navegador (`popover`), acima de janelinha, e nunca passa da borda da tela: abaixo do
  * alvo (sem cobrir o nome ao lado dele), ou acima se não couber. O texto também é a descrição acessível do
- * alvo (`aria-describedby`), aberta ou não.
+ * alvo (`aria-describedby`), aberta ou não. O balão é `<span>`: a etiqueta fica dentro de `<p>` no Admin, e um
+ * `<div>` ali fecha o parágrafo no HTML do servidor e faz o React refazer a tela ao abrir (erro #418).
  */
 export function ComDica({
   texto,
@@ -41,7 +42,7 @@ export function ComDica({
   children: (alvo: AlvoDaDica) => ReactElement;
 }) {
   const id = useId();
-  const dica = useRef<HTMLDivElement>(null);
+  const dica = useRef<HTMLSpanElement>(null);
   const alvo = useRef<HTMLElement | null>(null);
   const [aberta, setAberta] = useState(false);
 
@@ -107,7 +108,7 @@ export function ComDica({
         onFocus: (e) => e.currentTarget.matches(':focus-visible') && abrir(e.currentTarget),
         onBlur: fechar,
       })}
-      <div
+      <span
         ref={dica}
         id={id}
         role="tooltip"
@@ -116,7 +117,7 @@ export function ComDica({
         data-aberta={aberta || undefined}
       >
         {texto}
-      </div>
+      </span>
     </>
   );
 }
