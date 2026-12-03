@@ -1,21 +1,17 @@
 'use client';
 import { entrouHa } from '@npac/shared/acessos';
 import { MOTIVO, podeGerenciar, type ContaAreas } from '@npac/shared/areas';
-import {
-  ALCANCE_LABEL,
-  ALCANCE_TITULO,
-  ALCANCES_NA_TELA,
-  type Alcance,
-} from '@npac/shared/alcance';
+import { ALCANCE_TITULO, type Alcance } from '@npac/shared/alcance';
 import { CARGO_INFO, MODULO_ADMIN_LABEL, type Cargo } from '@npac/shared/cargos';
 import { PERFIL_LABEL, PERFIS, type Perfil } from '@npac/shared/mentoria';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { CargoDica } from '@/components/cargo-field';
 import { control, Field, FormError } from '@/components/crm-ui';
 import { showToast } from '@/components/toast';
 import { clientApi } from '@/lib/client-api';
 import { contaDaRegra, convitePorEmail, type ContaEquipe } from '@/lib/equipe';
 import type { AccessRequest } from '@/components/access-requests';
+import { AcessosCampo, AcessosOpcoes } from './acessos';
 import { Dialogo } from './dialogo';
 import { Rostos } from './ui';
 import { button, quietButton } from '@/lib/button';
@@ -50,71 +46,6 @@ type Confirmar = { titulo: string; texto: string; rotulo: string; acao: () => Pr
 /** O alcance só vale no perfil Acompanhamento sem o selo (Fase 3B). */
 const temAlcance = (perfil: Perfil | '' | null, admin: boolean) =>
   perfil === 'ACOMPANHAMENTO' && !admin;
-
-/**
- * "Acessos" com as tags "Carteira" e "Todos os mentorados" (Fase 3B, desenho A aprovado em 19/11): uma
- * escolha única (`radiogroup`: setas trocam, Tab entra na marcada), no visual de tag; a marcada tem ✓ e
- * o fundo de seleção, a outra só a borda.
- */
-function AlcanceCampo({
-  value,
-  onChange,
-  nome,
-  disabled,
-  title,
-}: {
-  value: Alcance;
-  onChange: (a: Alcance) => void;
-  nome?: string;
-  disabled?: boolean;
-  title?: string;
-}) {
-  const botoes = useRef<(HTMLButtonElement | null)[]>([]);
-  const escolher = (a: Alcance) => value !== a && onChange(a);
-  function teclas(e: KeyboardEvent, i: number) {
-    const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!passo) return;
-    e.preventDefault();
-    const n = ALCANCES_NA_TELA.length;
-    const j = (i + passo + n) % n;
-    botoes.current[j]?.focus();
-    escolher(ALCANCES_NA_TELA[j]!);
-  }
-  return (
-    <div className="pf-alcance" title={title}>
-      <span aria-hidden="true">{ALCANCE_TITULO}</span>
-      <div
-        className="acessos"
-        role="radiogroup"
-        aria-label={nome ? `${ALCANCE_TITULO} de ${nome}` : ALCANCE_TITULO}
-      >
-        {ALCANCES_NA_TELA.map((a, i) => (
-          <button
-            key={a}
-            ref={(b) => {
-              botoes.current[i] = b;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={value === a}
-            tabIndex={value === a ? 0 : -1}
-            className="acesso-tag toque"
-            disabled={disabled}
-            onClick={() => escolher(a)}
-            onKeyDown={(e) => teclas(e, i)}
-          >
-            {value === a && (
-              <svg viewBox="0 0 12 12" aria-hidden="true">
-                <path d="M2.5 6.4 4.9 8.7 9.5 3.6" />
-              </svg>
-            )}
-            {ALCANCE_LABEL[a]}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /**
  * Configurações > Perfis (NPAC-54, Fase 3; opção 1A aprovada em 19/11): a equipe do
@@ -263,11 +194,15 @@ export function PerfisAdmin({
         </section>
       )}
 
-      <section className="card overflow-hidden" aria-label="Equipe do Acompanhamento">
+      <section
+        className={`card overflow-hidden pf-lista ${diretoria ? 'com-admin' : ''}`}
+        aria-label="Equipe do Acompanhamento"
+      >
         {linhas.length > 0 && (
           <div className="pf pf-cab" aria-hidden="true">
             <span className="pf-cab-pessoa">Pessoa</span>
             <span className="pf-cab-perfil">Perfil</span>
+            <span className="pf-cab-acessos">{ALCANCE_TITULO}</span>
             {diretoria && <span className="pf-cab-admin">{MODULO_ADMIN_LABEL}</span>}
           </div>
         )}
@@ -286,7 +221,7 @@ export function PerfisAdmin({
           const motivo = !conta.ok && !voce ? conta.motivo : null;
           const outra = u.outraArea || u.areas.some((a) => a.area === 'COMERCIAL');
           return (
-            <div className={`pf ${diretoria ? 'pf-dir' : ''}`} key={u.id}>
+            <div className="pf" key={u.id}>
               <Rostos pessoas={[{ nome: u.name, fotoMidiaId: null }]} />
               <div className="nm">
                 <b>
@@ -322,9 +257,10 @@ export function PerfisAdmin({
                 ))}
               </select>
               {temAlcance(u.perfil, !!u.moduloAdmin) && (
-                <AlcanceCampo
+                <AcessosCampo
                   value={u.alcance ?? 'TODOS'}
                   nome={u.name}
+                  rosto={<Rostos pessoas={[{ nome: u.name, fotoMidiaId: null }]} />}
                   disabled={voce || !u.active || !cargo.ok}
                   title={!voce && !cargo.ok ? cargo.motivo : undefined}
                   onChange={(a) => u.perfil && void definirPerfil(u, u.perfil, false, a)}
@@ -499,7 +435,7 @@ function Pedido({
         </button>
       </div>
       {temAlcance(perfil, false) && (
-        <AlcanceCampo value={alcance} nome={r.name} onChange={setAlcance} />
+        <AcessosOpcoes value={alcance} nome={r.name} onChange={setAlcance} />
       )}
     </li>
   );
@@ -601,7 +537,7 @@ function Convite({
             {MODULO_ADMIN_LABEL}
           </label>
         )}
-        {comAlcance && <AlcanceCampo value={alcance} onChange={setAlcance} />}
+        {comAlcance && <AcessosOpcoes value={alcance} onChange={setAlcance} />}
       </div>
     </Dialogo>
   );

@@ -149,7 +149,9 @@ describe('troca de etapa pelo closer', () => {
     expect(r.status).toBeLessThan(300);
     const [t] = await owner<
       { n: number }[]
-    >`select count(*)::int as n from lead_timeline where lead_id = ${leadId} and kind = 'lead.moved'`;
+    >`select count(*)::int as n from lead_timeline
+      where lead_id = ${leadId} and kind = 'lead.moved' and actor_id = ${ids.sonia!}`;
+    // A troca do SDR ao agendar (NPAC-105) fica fora da conta: aqui vale a do closer.
     expect(t!.n).toBe(1);
     expect(await avisos(ale)).toEqual(['meeting.no_show', 'lead.created']);
   });

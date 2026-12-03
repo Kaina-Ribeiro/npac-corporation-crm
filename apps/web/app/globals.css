@@ -224,6 +224,22 @@ body {
   }
 }
 
+/* Rolagem leve (NPAC-106): com o mouse parado e a página rolando, o conteúdo passa embaixo do
+   ponteiro e entra e sai do hover dezenas de vezes por segundo; cada troca iniciava as transições
+   de hover, que redesenham a camada inteira a cada quadro (Dashboard: ~900 repinturas por segundo,
+   GPU de 0% a 12%, 90% numa placa antiga). Enquanto algo rola, o script de `lib/rolando.ts` marca
+   o `<html>` e o conteúdo fica sem transição: o hover troca na hora, sem animar. Só com mouse (no
+   toque não há hover e a regra custaria um recálculo de estilo por gesto). Fora de `@layer` para
+   vencer componentes e utilitários. Efeito de hover novo com `@keyframes` não é coberto: use
+   transição. Medir: `apps/web/scripts/gpu-rolagem.mjs`; e2e `rolagem-leve.spec.ts`. */
+@media (hover: hover) and (pointer: fine) {
+  html[data-rolando] main *,
+  html[data-rolando] main *::before,
+  html[data-rolando] main *::after {
+    transition: none !important;
+  }
+}
+
 @layer components {
   /* `-webkit-backdrop-filter` sempre ANTES de `backdrop-filter` (também nos `none`): na ordem
      contrária o Lightning CSS do build descarta a linha sem prefixo e o Chrome/Android perdem o
@@ -1536,6 +1552,80 @@ html[data-nav-pending] .ac > :not(.top, nav, .nav-skeleton) {
     opacity: 0;
     transform: translate(-6px, -50%);
   }
+}
+
+/* Dica (`ComDica`, NPAC-54 Fase 3B): balão na cor do tema, com o bico no alvo. Na camada de cima
+   (`popover`); fora dela, `data-aberta` mostra. A posição e o bico (`--bico`) vêm do componente. */
+.dica-tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  display: none;
+  width: max-content;
+  max-width: min(270px, calc(100vw - 24px));
+  padding: 10px 13px;
+  border: 0;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow:
+    0 14px 40px -10px rgba(0, 0, 0, 0.4),
+    0 0 0 0.5px rgba(60, 60, 67, 0.22);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: left;
+  text-wrap: pretty;
+  white-space: normal;
+  /* O UA põe `overflow: auto` no popover: cortaria o bico. */
+  overflow: visible;
+  pointer-events: none;
+  animation: dica-in 160ms var(--ease-out);
+}
+.dica-tip[data-aberta] {
+  display: block;
+}
+/* Bico: um quadradinho girado no meio do alvo, do lado em que ele está. */
+.dica-tip::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: var(--bico, 50%);
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  rotate: 45deg;
+  border-radius: 3px 0 0 0;
+  background: inherit;
+  box-shadow: -0.5px -0.5px 0 0.5px rgba(60, 60, 67, 0.16);
+}
+.dica-tip[data-lado='cima']::before {
+  top: auto;
+  bottom: -5px;
+  rotate: 225deg;
+}
+.dark .dica-tip {
+  background: #3a3a3e;
+  box-shadow:
+    0 18px 44px -10px rgba(0, 0, 0, 0.8),
+    0 0 0 0.5px rgba(235, 235, 245, 0.2);
+}
+.dark .dica-tip::before {
+  box-shadow: -0.5px -0.5px 0 0.5px rgba(235, 235, 245, 0.14);
+}
+@keyframes dica-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+/* Tag focável só pela dica: anel de foco no padrão do resto. */
+.dica-alvo {
+  cursor: default;
+}
+.dica-alvo:focus-visible {
+  outline: 2px solid var(--gold-deep);
+  outline-offset: 2px;
 }
 
 /* Rolagem interna discreta (colunas do Pipeline, listas do Chat): trilho fino e transparente. */

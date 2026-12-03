@@ -100,7 +100,7 @@ export const CARGO_DICA: Record<Cargo, string> = {
   CLOSER: 'Faz as reuniões e registra vendas e pagamentos.',
   HEAD: 'Vê e gerencia todo o comercial. Administra SDRs e Closers.',
   DIRETOR: 'Tudo do Head. Dá cargos de liderança e é Admin do Acompanhamento.',
-  ACOMPANHAMENTO: 'Cuida da jornada de todos os mentorados.',
+  ACOMPANHAMENTO: 'Cuida da jornada dos mentorados.',
   OPERACAO: 'Cadastra inscrições, onboarding, Caixa e agenda de reuniões.',
   ESPECIALISTA: 'Vê só os mentorados das reuniões que conduz.',
   MENTOR: 'Aparece como condutor das reuniões. Ainda sem acesso: o painel chega depois.',

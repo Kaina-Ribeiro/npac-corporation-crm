@@ -21,7 +21,12 @@ import { DB } from '../common/db/db.module.js';
 import { exigirSdrDoLead } from '../common/sdr-filtro.js';
 import { recordActivity } from '../leads/activity.js';
 import { lockLead } from '../leads/lead-mutations.service.js';
-import { applyNoShowNext, checkNoShowNext, type NoShowNext } from '../leads/next-step.js';
+import {
+  applyNoShowNext,
+  checkNoShowNext,
+  moveToAgendado,
+  type NoShowNext,
+} from '../leads/next-step.js';
 import { recordLoggedMeetingSaleMark } from '../leads/sale-mark.js';
 import { assertIncomeKnown } from '../leads/stage-fields.js';
 import { ReminderScheduler } from '../push/reminders.js';
@@ -213,8 +218,12 @@ export class MeetingsService {
   }
   async create(u: AuthUser, input: Schedule) {
     const result = await withUser(this.db, u.id, async (tx) => {
-      exigirSdrDoLead(u, await lockLead(tx, input.leadId));
-      return scheduleMeeting(tx, u, input);
+      const lead = await lockLead(tx, input.leadId);
+      exigirSdrDoLead(u, lead);
+      const created = await scheduleMeeting(tx, u, input);
+      // NPAC-105: com a reunião marcada, o lead vai para o Agendado (mesma transação).
+      await moveToAgendado(tx, u, lead);
+      return created;
     });
     void this.reminders.rearm();
     return result;

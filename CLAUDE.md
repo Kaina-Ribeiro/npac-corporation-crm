@@ -264,6 +264,15 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   modal, depois `close()`) · aviso "Salvo" `components/toast.ts` (`showToast()`, sem React: região `role="status"` do layout, um por vez, 2,5 s;
   único texto aprovado, D3) · `startNavProgress(href)` (`shell/nav-progress.tsx`) antes de `router.push` ·
   movimento reduzido zera duração e atraso (`globals.css`, `prefers-reduced-motion`) · e2e `e2e/resposta-imediata.spec.ts`
+- **Rolagem leve** (NPAC-106, 03/12/2026; Gabriel: a GPU de uma placa antiga batia 90% ao rolar o Dashboard): com o mouse
+  parado e a página rolando, o conteúdo passa embaixo do ponteiro e entra e sai do hover dezenas de vezes por segundo; cada
+  troca iniciava as transições de hover (sombra e escala do card do Dashboard, fundo da linha em Hoje e Leads), que
+  redesenham a camada inteira a cada quadro (~900 repinturas por segundo). Um script embutido no HTML pelo layout raiz
+  (`lib/rolando.ts`, com o nonce da CSP, **fora dos pacotes de JS**) marca o `<html>` com `data-rolando` enquanto algo rola
+  e até 300 ms depois; `html[data-rolando] main *` (`globals.css`, só com mouse) deixa o conteúdo sem transição nesse
+  intervalo: o hover troca na hora, sem animar. Nada muda no clique nem no arrastar. Efeito de hover novo: **transição**,
+  nunca `@keyframes` (a regra não cobre), e nada que anime sozinho com a tela parada. Rolar não pode iniciar animação
+  (e2e `e2e/rolagem-leve.spec.ts`). Medir a GPU de verdade: `apps/web/scripts/gpu-rolagem.mjs` (Comandos).
 - **Celular** (Fase 1, 18/11/2026; regras no fim de `globals.css`, e2e `e2e/mobile-layout-celular.spec.ts`, projeto `iphone`):
   na tela de toque (`pointer: coarse`) campo de texto e select têm 16 px (abaixo disso o iPhone dá zoom ao tocar; campo
   novo maior que 16 px entra na exceção da regra), `.btn` tem 44 px de altura e `.toque` aumenta a área de toque para 44 px
@@ -644,13 +653,24 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   responsável (política da inscrição; API força no cadastro e dá 403 na troca; ficha `pode.responsavel`). Fila só "Minha"
   (API força `escopo`), CSV só da carteira (RLS), push "a todos do perfil" sem ela (`mentoria_destinatarios`,
   `mentoria_avisos_candidatos.acomp_todos`), inscrição tirada da carteira some na hora. `GET mentoria/eu` traz
-  `soCarteira`; `admin/users` e `/api/me` trazem `alcance`. Tela (desenho A, Gabriel 19/11): "Acessos" com as tags de
-  escolha única "Carteira" / "Todos os mentorados" na aba Perfis (linha, Convidar, pedido; `.acessos`/`.acesso-tag` em
-  `modulo.css`); nas listas, o selo "Acompanhamento" e a tag neutra "Carteira" ao lado (`.role-TAG`, `CargoTag`); no quadro
-  "Acessos", a frase do cargo com a tag (`FraseAcesso.tag`). Nunca "Acompanhamento · só a carteira" (reprovado). Extras por pessoa
+  `soCarteira`; `admin/users` e `/api/me` trazem `alcance`. Tela: nas listas, o selo "Acompanhamento"
+  e a tag neutra "Carteira" ao lado (`.role-TAG`, `CargoTag`); no quadro "Acessos", a frase do cargo com a tag
+  (`FraseAcesso.tag`). Nunca "Acompanhamento · só a carteira" (reprovado).
+  **Escolha "Acessos"** (opção A, Gabriel 03/12/2026; `components/acompanhamento/acessos.tsx`, CSS `.acs*` em `modulo.css`,
+  textos `ALCANCE_DICA`): quem dá o acesso lê as duas opções antes de escolher. Na aba Perfis, `AcessosCampo` é um campo
+  igual ao do Perfil com o acesso atual; tocar abre as duas explicadas (folha de baixo até 767 px, menu preso ao campo
+  depois; `<dialog>` com `menuitemradio`), só a escolha troca (setas, Esc, fora e rolar não mudam nada). Em "Convidar" e no pedido,
+  `AcessosOpcoes` deixa as duas abertas (`radiogroup`, setas trocam). A lista vira uma linha por pessoa, com a coluna
+  "Acessos", quando o cartão tem largura (container query `perfis`, não a da tela); sem ela o campo fica embaixo do Perfil
+  e, no tablet em pé, ao lado.
+  A tag das listas (`TagAcesso`, `components/tag-acesso.tsx`) explica com `ComDica` (`components/dica.tsx`, `.dica-tip`): abre
+  **embaixo** da tag, com bico, no mouse, no foco e no toque (fica até tocar fora, tocar de novo ou rolar), liga por
+  `aria-describedby`, na camada `popover`, sem passar da borda. `CargoTag` mora em `components/cargo-tag.tsx` (fora de
+  `role-tag.tsx`, que entra no JS de `/leads`). Extras por pessoa
   (ex.: Envios) ficam para quando houver o primeiro extra real. Rótulos e regra pura em `sh/alcance.ts`
   (`@npac/shared/alcance`, fora de `cargos.ts` pelo peso de `/leads`). Testes: `db/test/carteira.test.ts`,
-  `api/test/carteira.e2e.test.ts`, `e2e/acompanhamento-carteira.spec.ts`.
+  `api/test/carteira.e2e.test.ts`, `e2e/acompanhamento-carteira.spec.ts`, `e2e/mobile-layout-acessos.spec.ts` (iPhone);
+  capturas `CAPTURAS=<pasta> … e2e/capturas-carteira.spec.ts`.
 - **Pessoa em duas áreas** (NPAC-54, Fase 4, 19/11/2026): só a Diretoria põe, troca ou tira alguém de uma área, por
   `PUT admin/users/:id/areas/:area` (`{ cargo, head? }`; `head` só no Acompanhamento, ausente mantém) e
   `DELETE admin/users/:id/areas/:area` (`definirArea`/`removerArea` em `admin/users.ts`; a última área não sai, 400). O
@@ -1093,6 +1113,16 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   Concluir tarefa aceitam horário passado, de qualquer dia, sem limite; a reunião entra agendada, sem resultado
   (lembretes só olham reunião futura, então nada dispara). Mover para Agendado (`stageMeetingSchema`) e o POST
   `/meetings` ("Agendar reunião" da ficha) seguem só futuro.
+- **Agendar reunião pela ficha leva para o Agendado** (NPAC-105, Igor 02/12/2026: "criei o lead, ele ficou em criando
+  relacionamento e quando agendei a reunião ele continuou"): o `POST /meetings` ("Agendar reunião" da ficha), depois de
+  criar a reunião, move o lead na mesma transação (`moveToAgendado` em `api/leads/next-step.ts`, timeline `lead.moved`):
+  Criando Relacionamento → Agendado Direto; Em follow-up e a etapa do "Ligar para a pessoa" → Agendado do Follow; nas
+  outras etapas o lead fica. É a regra do "Agendou reunião" do Concluir tarefa (`agendadoDe`, um lugar só). Reunião
+  recusada (closer inválido, mesmo minuto) não muda a etapa. Na ficha, "Origem do agendamento" já vem "Direto" em Criando
+  Relacionamento e Agendado Direto e "Follow-up" nas demais (antes sempre "Direto"); a pessoa ainda pode trocar. A 0112
+  levou para o Agendado quem já tinha reunião marcada (futura, sem resultado) e ficou nessas etapas; "A reunião já
+  aconteceu" (`POST /meetings/done`) não move. Testes: `api/test/agendar-pela-ficha.e2e.test.ts`,
+  `db/test/agendado-pela-ficha.test.ts`, `e2e/agendar-pela-ficha.spec.ts`.
 - Ficha: botões WhatsApp (`wa.me`, conversa) e Instagram (perfil, `instagram.com/<usuario>/`, NPAC-41 "3B").
 - **Vendas a registrar no Hoje** (NPAC-51, Gabriel 18/11/2026): `salesToRegister` em `POST /today/search`
   (`api/today/today.service.ts`) lista os leads em Venda sem venda ativa, com o produto, para quem
@@ -1502,6 +1532,11 @@ VARREDURA_URL=https://crm-itodev… VARREDURA_SENHA=… VARREDURA_OUT=<pasta> no
 # Varredura do celular (WebKit, 375 e 768, claro e escuro): toque < 44 px, zoom ao tocar, barra cobrindo,
 # teclado, janelinha e tabela larga; local, aponte para um `next start` (o `API_INTERNAL_URL` entra no build)
 VARREDURA_URL=http://localhost:3150 VARREDURA_SENHA=senha-do-e2e-123 VARREDURA_OUT=<pasta> node apps/web/scripts/varredura-celular.mjs <usuário>…
+# GPU ao rolar (NPAC-106): Chrome instalado, placa de verdade; rola cada tela e lê o uso da GPU (o número do Gerenciador
+# de Tarefas), parado e rolando. GPU_TRACO=1 mostra repinturas, hovers e o que anima; um arquivo { "nome": "css" } testa
+# um suspeito sem recompilar. Sem janela o resultado é estável (janela coberta por outra quase não desenha).
+# No Git Bash: MSYS2_ENV_CONV_EXCL=GPU_TELAS, senão "/hoje" vira caminho do Windows.
+GPU_URL=http://localhost:3150 GPU_SENHA=senha-do-e2e-123 [GPU_TELAS=/dashboard,/hoje,/leads] [GPU_TRACO=1] node apps/web/scripts/gpu-rolagem.mjs <usuário> [variantes.json]
 ```
 
 - Endereço que não existe é 404 com a navegação do cargo (`app/not-found.tsx`); não há mais a página
