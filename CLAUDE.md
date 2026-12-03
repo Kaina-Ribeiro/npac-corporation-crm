@@ -264,6 +264,15 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   modal, depois `close()`) · aviso "Salvo" `components/toast.ts` (`showToast()`, sem React: região `role="status"` do layout, um por vez, 2,5 s;
   único texto aprovado, D3) · `startNavProgress(href)` (`shell/nav-progress.tsx`) antes de `router.push` ·
   movimento reduzido zera duração e atraso (`globals.css`, `prefers-reduced-motion`) · e2e `e2e/resposta-imediata.spec.ts`
+- **Rolagem leve** (NPAC-106, 03/12/2026; Gabriel: a GPU de uma placa antiga batia 90% ao rolar o Dashboard): com o mouse
+  parado e a página rolando, o conteúdo passa embaixo do ponteiro e entra e sai do hover dezenas de vezes por segundo; cada
+  troca iniciava as transições de hover (sombra e escala do card do Dashboard, fundo da linha em Hoje e Leads), que
+  redesenham a camada inteira a cada quadro (~900 repinturas por segundo). Um script embutido no HTML pelo layout raiz
+  (`lib/rolando.ts`, com o nonce da CSP, **fora dos pacotes de JS**) marca o `<html>` com `data-rolando` enquanto algo rola
+  e até 300 ms depois; `html[data-rolando] main *` (`globals.css`, só com mouse) deixa o conteúdo sem transição nesse
+  intervalo: o hover troca na hora, sem animar. Nada muda no clique nem no arrastar. Efeito de hover novo: **transição**,
+  nunca `@keyframes` (a regra não cobre), e nada que anime sozinho com a tela parada. Rolar não pode iniciar animação
+  (e2e `e2e/rolagem-leve.spec.ts`). Medir a GPU de verdade: `apps/web/scripts/gpu-rolagem.mjs` (Comandos).
 - **Celular** (Fase 1, 18/11/2026; regras no fim de `globals.css`, e2e `e2e/mobile-layout-celular.spec.ts`, projeto `iphone`):
   na tela de toque (`pointer: coarse`) campo de texto e select têm 16 px (abaixo disso o iPhone dá zoom ao tocar; campo
   novo maior que 16 px entra na exceção da regra), `.btn` tem 44 px de altura e `.toque` aumenta a área de toque para 44 px
@@ -1523,6 +1532,11 @@ VARREDURA_URL=https://crm-itodev… VARREDURA_SENHA=… VARREDURA_OUT=<pasta> no
 # Varredura do celular (WebKit, 375 e 768, claro e escuro): toque < 44 px, zoom ao tocar, barra cobrindo,
 # teclado, janelinha e tabela larga; local, aponte para um `next start` (o `API_INTERNAL_URL` entra no build)
 VARREDURA_URL=http://localhost:3150 VARREDURA_SENHA=senha-do-e2e-123 VARREDURA_OUT=<pasta> node apps/web/scripts/varredura-celular.mjs <usuário>…
+# GPU ao rolar (NPAC-106): Chrome instalado, placa de verdade; rola cada tela e lê o uso da GPU (o número do Gerenciador
+# de Tarefas), parado e rolando. GPU_TRACO=1 mostra repinturas, hovers e o que anima; um arquivo { "nome": "css" } testa
+# um suspeito sem recompilar. Sem janela o resultado é estável (janela coberta por outra quase não desenha).
+# No Git Bash: MSYS2_ENV_CONV_EXCL=GPU_TELAS, senão "/hoje" vira caminho do Windows.
+GPU_URL=http://localhost:3150 GPU_SENHA=senha-do-e2e-123 [GPU_TELAS=/dashboard,/hoje,/leads] [GPU_TRACO=1] node apps/web/scripts/gpu-rolagem.mjs <usuário> [variantes.json]
 ```
 
 - Endereço que não existe é 404 com a navegação do cargo (`app/not-found.tsx`); não há mais a página

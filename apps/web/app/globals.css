@@ -224,6 +224,22 @@ body {
   }
 }
 
+/* Rolagem leve (NPAC-106): com o mouse parado e a página rolando, o conteúdo passa embaixo do
+   ponteiro e entra e sai do hover dezenas de vezes por segundo; cada troca iniciava as transições
+   de hover, que redesenham a camada inteira a cada quadro (Dashboard: ~900 repinturas por segundo,
+   GPU de 0% a 12%, 90% numa placa antiga). Enquanto algo rola, o script de `lib/rolando.ts` marca
+   o `<html>` e o conteúdo fica sem transição: o hover troca na hora, sem animar. Só com mouse (no
+   toque não há hover e a regra custaria um recálculo de estilo por gesto). Fora de `@layer` para
+   vencer componentes e utilitários. Efeito de hover novo com `@keyframes` não é coberto: use
+   transição. Medir: `apps/web/scripts/gpu-rolagem.mjs`; e2e `rolagem-leve.spec.ts`. */
+@media (hover: hover) and (pointer: fine) {
+  html[data-rolando] main *,
+  html[data-rolando] main *::before,
+  html[data-rolando] main *::after {
+    transition: none !important;
+  }
+}
+
 @layer components {
   /* `-webkit-backdrop-filter` sempre ANTES de `backdrop-filter` (também nos `none`): na ordem
      contrária o Lightning CSS do build descarta a linha sem prefixo e o Chrome/Android perdem o
