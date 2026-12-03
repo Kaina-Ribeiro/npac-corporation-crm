@@ -2,6 +2,7 @@
 import { entrouHa } from '@npac/shared/acessos';
 import { MOTIVO, podeGerenciar, type ContaAreas } from '@npac/shared/areas';
 import {
+  ALCANCE_DICA,
   ALCANCE_LABEL,
   ALCANCE_TITULO,
   ALCANCES_NA_TELA,
@@ -11,6 +12,7 @@ import { CARGO_INFO, MODULO_ADMIN_LABEL, type Cargo } from '@npac/shared/cargos'
 import { PERFIL_LABEL, PERFIS, type Perfil } from '@npac/shared/mentoria';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CargoDica } from '@/components/cargo-field';
+import { ComDica } from '@/components/dica';
 import { control, Field, FormError } from '@/components/crm-ui';
 import { showToast } from '@/components/toast';
 import { clientApi } from '@/lib/client-api';
@@ -54,7 +56,8 @@ const temAlcance = (perfil: Perfil | '' | null, admin: boolean) =>
 /**
  * "Acessos" com as tags "Carteira" e "Todos os mentorados" (Fase 3B, desenho A aprovado em 19/11): uma
  * escolha única (`radiogroup`: setas trocam, Tab entra na marcada), no visual de tag; a marcada tem ✓ e
- * o fundo de seleção, a outra só a borda.
+ * o fundo de seleção, a outra só a borda. O que cada acesso libera: dica no mouse e no teclado; na tela de
+ * toque, onde tocar já troca o acesso, a explicação da marcada fica escrita embaixo (`.acesso-texto`).
  */
 function AlcanceCampo({
   value,
@@ -89,29 +92,36 @@ function AlcanceCampo({
         aria-label={nome ? `${ALCANCE_TITULO} de ${nome}` : ALCANCE_TITULO}
       >
         {ALCANCES_NA_TELA.map((a, i) => (
-          <button
-            key={a}
-            ref={(b) => {
-              botoes.current[i] = b;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={value === a}
-            tabIndex={value === a ? 0 : -1}
-            className="acesso-tag toque"
-            disabled={disabled}
-            onClick={() => escolher(a)}
-            onKeyDown={(e) => teclas(e, i)}
-          >
-            {value === a && (
-              <svg viewBox="0 0 12 12" aria-hidden="true">
-                <path d="M2.5 6.4 4.9 8.7 9.5 3.6" />
-              </svg>
+          <ComDica key={a} texto={ALCANCE_DICA[a]} noToque={false}>
+            {(alvo) => (
+              <button
+                {...alvo}
+                ref={(b) => {
+                  botoes.current[i] = b;
+                }}
+                type="button"
+                role="radio"
+                aria-checked={value === a}
+                tabIndex={value === a ? 0 : -1}
+                className="acesso-tag toque"
+                disabled={disabled}
+                onClick={() => escolher(a)}
+                onKeyDown={(e) => teclas(e, i)}
+              >
+                {value === a && (
+                  <svg viewBox="0 0 12 12" aria-hidden="true">
+                    <path d="M2.5 6.4 4.9 8.7 9.5 3.6" />
+                  </svg>
+                )}
+                {ALCANCE_LABEL[a]}
+              </button>
             )}
-            {ALCANCE_LABEL[a]}
-          </button>
+          </ComDica>
         ))}
       </div>
+      <p className="acesso-texto" aria-hidden="true">
+        {ALCANCE_DICA[value]}
+      </p>
     </div>
   );
 }

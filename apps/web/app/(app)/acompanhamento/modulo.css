@@ -1136,6 +1136,20 @@
   .acesso-tag:disabled {
     cursor: default;
   }
+  /* O que o acesso marcado libera: só na tela de toque (no computador é a dica do mouse). */
+  .acesso-texto {
+    display: none;
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink2);
+  }
+  @media (pointer: coarse) {
+    .acesso-texto {
+      display: block;
+    }
+  }
   .pf .pf-alcance {
     grid-row: 3;
   }
