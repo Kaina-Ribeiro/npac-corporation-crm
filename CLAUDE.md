@@ -1538,7 +1538,9 @@ VARREDURA_URL=http://localhost:3150 VARREDURA_SENHA=senha-do-e2e-123 VARREDURA_O
 # de Tarefas), parado e rolando. GPU_TRACO=1 mostra repinturas, hovers e o que anima; um arquivo { "nome": "css" } testa
 # um suspeito sem recompilar. Sem janela o resultado é estável (janela coberta por outra quase não desenha).
 # No Git Bash: MSYS2_ENV_CONV_EXCL=GPU_TELAS, senão "/hoje" vira caminho do Windows.
-GPU_URL=http://localhost:3150 GPU_SENHA=senha-do-e2e-123 [GPU_TELAS=/dashboard,/hoje,/leads] [GPU_TRACO=1] node apps/web/scripts/gpu-rolagem.mjs <usuário> [variantes.json]
+# GPU_SEM_REGRA=1 mede também sem a proteção da rolagem leve (antes e depois na mesma execução). O percentual muda com o
+# estado da placa (a mesma tela deu 1,4% numa hora e 6% noutra): compare só variantes da mesma execução.
+GPU_URL=http://localhost:3150 GPU_SENHA=senha-do-e2e-123 [GPU_TELAS=/dashboard,/hoje,/leads] [GPU_TRACO=1] [GPU_SEM_REGRA=1] node apps/web/scripts/gpu-rolagem.mjs <usuário> [variantes.json]
 ```
 
 - Endereço que não existe é 404 com a navegação do cargo (`app/not-found.tsx`); não há mais a página
