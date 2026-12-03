@@ -98,6 +98,66 @@ sourceOther? }`; refaz a leitura na transação com os locks do cadastro, pula q
 variante="chat"`. Campos de 17 px ficam fora da regra dos 16 px com `.ch-campo`. e2e `chat-redesign.spec.ts`,
   `chat-celular.spec.ts`, ajudantes `e2e/chat-helpers.ts` (`novaConversa`, `buscarLead`, `naConversa`); capturas
   `CAPTURAS=<pasta> … e2e/capturas-chat.spec.ts` (mesmas telas do protótipo)
+- **Editar e apagar no Chat** (NPAC-102, Parte 1, 0109; Igor 02/12/2026: "editar msg, ter um tempo pra apagar, anexar
+  print, vídeo, etc, parecido com telegram"; Gabriel "1A, 2A, 3B"; plano `docs/plans/npac-102-chat.md`, desenho
+  `docs/prototipos/npac-102/`; Partes 2 e 3 nos itens seguintes). Quem escreveu edita e apaga até **48 h** do envio (`CHAT_PRAZO_MS` em `sh/chat.ts`,
+  `@npac/shared/chat` = `chat_prazo()` no banco; mudou um, mude o outro); editar não renova o prazo. A apagada **some sem
+  deixar nada**: texto e menção saem do banco, fica a linha vazia com `deleted_at`. Head e Diretoria apagam qualquer mensagem
+  do **Geral**, sem prazo; nas privadas, nunca. O `npac_app` segue só com SELECT e INSERT: escrita por `chat_editar(id,
+texto, lead)` e `chat_apagar(id)` (SECURITY DEFINER; invisível, de outro ou já apagada = não acha, 404; fora do prazo
+  `CHAT_PRAZO`, 409). **`rev`** = número da mudança por conversa (`chat_channels.rev`, gravado em `chat_messages.rev`): sobe a
+  cada edição, exclusão ou reação, nunca com mensagem nova. `GET /chat/channels` traz o `rev`; a tela só rebusca quando ele difere do
+  dela (edição em outra conversa não busca nada) e manda `?rev=`, que devolve `changed`, `removed` e `reset` (mais de 200
+  mudanças). `PATCH`/`DELETE /chat/messages/:id` → 200 `{ rev }`. Editar e apagar não geram push, Telegram nem não lida;
+  apagada sai da prévia, das não lidas e do `chatUnread`. Auditoria `chat.message.edited`/`deleted` só com `{ kind, own }`.
+  Tela: `components/chat-bolha.tsx` (gesto de segurar 450 ms, "…" e botão direito), `chat-menu.tsx` (`popover` na camada de
+  cima, posição calculada pela bolha; véu liso no toque), `chat-apagar.tsx` (foco no "Cancelar"), regras puras
+  `lib/chat-mensagem.ts`. A edição acontece na cápsula (faixa "Editando mensagem", Enter salva, Esc devolve o rascunho, seta
+  para cima com o campo vazio edita a última). Rolagem: `marcarPonto()` antes de trocar as mensagens guarda o ponto de
+  leitura (`overflow-anchor: none`), e `acertarRolagem()` mantém a mensagem em edição à vista com o teclado aberto. Testes:
+  `db/test/chat-mensagens.test.ts`, `api/test/chat-editar-apagar.e2e.test.ts`, `e2e/chat-mensagem.spec.ts` (puro),
+  `e2e/chat-editar-apagar.spec.ts`, `e2e/mobile-layout-chat.spec.ts` (`segurar`, `abrirMenu`, `bolha` em `chat-helpers.ts`)
+- **Foto, PDF e link do Drive no Chat** (NPAC-102, Parte 2, 0110; mesmo plano e desenho, 02/12/2026). **Um arquivo por
+  mensagem**, nas colunas `anexo_*` de `chat_messages` (tipo `FOTO`/`PDF`, mime, bytes, nome, medidas, `anexo_chave` e
+  `anexo_chave_mini` no `MEDIA_DIR`): a RLS da conversa vale para o arquivo e o `npac_app` segue só com SELECT e INSERT.
+  Corpo vazio só com arquivo. **Vídeo não sobe**: vai por link do Google Drive, que mora no texto. Arquivo que sai da mensagem
+  (apagar, LGPD, linha excluída) vai pelo gatilho `chat_anexo_fora` para a fila do Acompanhamento (`mentoria_midia_exclusao`),
+  que o `media-worker` esvazia. API `collab/chat-anexos.controller.ts` + `chat-arquivo.ts`:
+  `POST /chat/channels/:id/anexos` (multipart `arquivo` até 20 MB + `mini` até 512 KB; tipo pelos bytes, foto sem EXIF/GPS;
+  413, 415 e 429 de 60 arquivos por hora por pessoa, com a frase pronta) e `GET /chat/anexos/:id` e `/mini` (404 a quem não lê
+  a conversa; foto `inline`, PDF `attachment`). **`requestKey`** (único por autor, também no `POST …/messages`): "Tentar de
+  novo" nunca duplica nem avisa duas vezes. Push e Telegram iguais aos do texto. `lastMessage.kind` (`FOTO`, `PDF`, `DRIVE`) põe o
+  ícone na prévia da lista. **Tela:** cápsula `components/chat-anexos.tsx` (clipe, Ctrl+V, arrastar, até 5 por vez, prévias),
+  redução no navegador `lib/chat-foto.ts` (2560 px + miniatura de 800 px; a conversa só carrega a miniatura), regras puras
+  `lib/chat-anexo.ts`, envio por XHR com porcentagem `lib/chat-envio.ts`. Os **envios desta tela** ficam em `envios` de
+  `chat.tsx`, fora da página (`comEnvios`, `sobram`): ID negativo até a mensagem de verdade chegar, trocar de conversa não
+  perde, e `daqui` guarda a chave e a prévia para a foto não piscar; pé do bloco `chat-pe.tsx` ("Enviando N%", "Não enviada",
+  "Tentar de novo", "Descartar"). Tela cheia `chat-visor.tsx` (`next/dynamic`; foto com setas e baixar, ou o player do Drive),
+  com passo próprio no histórico (`PASSO_VISOR`): o voltar fecha só ela. **Links** (`partesDaMensagem` em `sh/drive.ts`,
+  `@npac/shared/drive`, fora do barril; `idDoDrive` também da gravação das reuniões): `https` abre em outra aba, o primeiro
+  arquivo do Drive vira o cartão "Google Drive" e nada é pedido ao Google antes do toque. A CSP não mudou (prévia em `data:`).
+  **O Next cortava envio acima de 10 MB, sem erro**: `experimental.proxyClientMaxBodySize` (26 MB) em `next.config.ts`; rota
+  nova com corpo maior que isso precisa subir esse número. Testes: `db/test/chat-anexos.test.ts`,
+  `api/test/chat-anexos.e2e.test.ts`, `shared/test/drive.test.ts`, `e2e/chat-anexo.spec.ts` (puro), `e2e/chat-anexos.spec.ts`,
+  `mobile-layout-chat.spec.ts`; capturas `CAPTURAS=<pasta> … e2e/capturas-chat-anexos.spec.ts`
+- **Responder e reagir no Chat** (NPAC-102, Parte 3, 0111; "5A"; mesmo plano e desenho, 02/12/2026). **Resposta:**
+  `chat_messages.reply_to_id` (gatilho `chat_resposta`: mesma conversa e original não apagada no envio, senão 400
+  `CHAT_RESPOSTA`, frase `CHAT_SEM_ORIGINAL` em `sh/chat.ts`); a citação é **lida na hora** (`reply: { id, authorId, authorName, text, kind }` no DTO,
+  sob a RLS, até 120 caracteres por `citacao` de `sh/chat.ts`; apagada = `kind: 'DELETED'`, sem autor nem texto, "Mensagem apagada"). `replyToId` em
+  `POST …/messages` e `…/anexos`; avisa como mensagem normal. **Reações:** 👍 ❤️ 😂 🔥 👏 🎉 (`CHAT_REACOES`, iguais no CHECK
+  `chat_reacoes_ok`: mudou uma, mude a outra), uma por pessoa, sem prazo, na própria mensagem (`reacoes` jsonb, pessoa →
+  emoji; sem tabela). Só `chat_reagir(msg, emoji ou nulo)` escreve; sobe o `rev`, e a outra tela busca só a mudança
+  (`?rev=`, que também devolve as respostas de uma original mudada). `PUT`/`DELETE /chat/messages/:id/reaction` → 200 `{ rev }`;
+  DTO `reactions: [{ emoji, count, mine, names }]` (`names` = só os outros). Reagir não gera push, Telegram, não lida nem
+  auditoria. **Tela:** três atalhos ao lado da bolha com mouse (`.ch-atalhos`: Reagir, Responder, "…"; entre 768 e 1199 px ficam
+  por cima da ponta da bolha comprida, conta `--ch-cabe`), fileira das seis no cartão ou barra solta no toque
+  (`chat-menu.tsx`, posição pura em `lib/chat-lugar.ts`), arrastar a bolha para a esquerda responde (`chat-bolha.tsx`: vale a
+  partir de 56 px, nunca a menos de 24 px das bordas nem na vertical; o `touchmove` sem `passive` só existe durante o arrasto,
+  senão o Chrome do Android engole o toque seguinte), faixa "Respondendo a <nome>" na cápsula, `irPara` busca as antigas até a
+  original e ela pisca (`data-piscando`). A reação aparece no toque e volta com aviso se falhar; toques seguidos vão em fila e
+  fica o último. Testes: `db/test/chat-respostas.test.ts`, `api/test/chat-respostas.e2e.test.ts`, `e2e/chat-mensagem.spec.ts`
+  (puro), `e2e/chat-respostas.spec.ts`, `mobile-layout-chat.spec.ts` (`arrastar` em `chat-helpers.ts`); capturas
+  `CAPTURAS=<pasta> … e2e/capturas-chat-respostas.spec.ts`
 - **Telas:** leads `components/leads-browser.tsx`, `lead-filters.tsx` · ficha/venda `lead-detail.tsx`,
   `sale-flow.tsx`, `finance-panel.tsx` · `pipeline.tsx`, `today.tsx`, `reports.tsx`, `dashboard-*.tsx`
   (cards reordenáveis: `dashboard-board.tsx`, `lib/dashboard-layout.ts`, `lib/board-motion.ts`) ·
@@ -217,8 +277,8 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
 - **Acompanhamento (mentorados), v2 em 5 partes** (plano `docs/superpowers/plans/2026-11-10-acompanhamento-v2-fase-1.md`, protótipo `docs/acompanhamento/prototipo/canvas/`):
   API `api/mentoria/*` (guarda 404 + MFA: `MentoriaController` em `mentoria.guard.ts`; perfil `perfil.guard.ts`,
   `perfis.*`; inscrição e ficha `inscricoes.*`, `ficha.service.ts`, `historico.ts`; mídia `midia.controller.ts`,
-  `media-store.ts`, `media-sniff.ts` (`semMetadados`: foto sem EXIF/GPS; MP4/MOV com `udta`/`meta`/`uuid` virando `free`
-  zerado, mesmo tamanho e posições, NPAC-57; PDF como veio), `media-worker.ts`; cifra `mentoria-crypto.ts`; onboarding e Caixa `onboarding.*`
+  `media-store.ts`, `media-sniff.ts` e `media-worker.ts` em `api/common/media` desde o NPAC-102 (`semMetadados`: foto sem EXIF/GPS; MP4/MOV com `udta`/`meta`/`uuid` virando `free`
+  zerado, mesmo tamanho e posições, NPAC-57; PDF como veio); cifra `mentoria-crypto.ts`; onboarding e Caixa `onboarding.*`
   (regras puras `sh/mentoria/onboarding.ts`; CAIXA e IDR são derivadas, gatilhos da 0048); importação `importacao/*`, junção das
   fontes `sh/mentoria/importacao.ts`, planilha lida por título em `ler-planilha.ts`, CPF descartado ali; `importacao_chave` impede
   reimportar quem foi renomeado; reimportar só acrescenta, quem já está não muda; tela em Configurações > Importação, com
@@ -226,7 +286,7 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   remarcar/excluir no banco; IDR realizada → `data_idr`/início de Brasília + ATIVO + ações em `iniciarPelaIdr`;
   reunião realizada conclui a ação do mesmo `reuniao_tipo`; Especialista vê só inscrições/reuniões que conduz,
   nunca IDR; **gravação** NPAC-78, 0090: na reunião Realizada, card "Gravação" (`reuniao-gravacao.tsx`) com o link do
-  Google Drive colado (`gravacao` no PATCH, cifrado com AAD, só arquivo do Drive por `idDoDrive` em `sh/mentoria/reunioes.ts`,
+  Google Drive colado (`gravacao` no PATCH, cifrado com AAD, só arquivo do Drive por `idDoDrive` em `sh/drive.ts`,
   senão 400 "Cole o link da gravação no Google Drive") e o vídeo pela prévia do Drive num `<iframe>` (CSP `frame-src
 https://drive.google.com` em `proxy.ts`); quem edita o registro cola, quem vê a reunião assiste; fora do CSV, histórico
   só com o nome do campo, a anonimização apaga; o vídeo não sobe para o sistema); Fila do dia `fila.*` (0053: `mentoria_fila(agora)` calcula na leitura, SECURITY INVOKER;
@@ -511,7 +571,8 @@ diferente ou ausente sai `invalidate`. Tabela nova que deva avisar a tela: o mes
 grave em tabela vigiada ao recarregar (laço de avisos); se precisar, só quando o valor muda.
 **Relatório** (`reports.service.ts`): resposta travada byte a byte por `test/reports-legacy.ts` (cópia congelada) em
 `reports.e2e.test.ts`; mexeu na busca, esse teste diz se algum número mudou (mudança de número pedida: altere a
-cópia no mesmo PR). `GET /team` usa `peopleOfMonth(tx)` (só por
+cópia no mesmo PR). Filtro por linha ligada ao lead = `l.id in(select … union all select …)`, nunca `exists … or exists`:
+o `or` infla o custo estimado, liga o JIT e a busca por closer levava 5 s (NPAC-104). `GET /team` usa `peopleOfMonth(tx)` (só por
 SDR e por closer). Índices só com plano que os use (`explain` no `npac_e2e_perf`): 0063.
 **Relatório do SDR em Excel** (NPAC-95, Igor 01/12/2026, "1A, 2A, 3A, 4A, 5B"; plano `docs/plans/npac-95-relatorio-sdr.md`):
 `POST /reports/sdr-xlsx` (mesmo corpo da busca; usa só período e SDR) em `api/finance/sdr-report.service.ts`. Liderança:
@@ -656,7 +717,7 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   segue ativa (a venda conta) e o valor do catálogo fica em `catalog_bonus_cents`; registrada por outro closer, a renda
   volta. Com a venda a registrar, trocar o closer do lead refaz a renda (0104, gatilho `leads_sdr_sale_marks_closer`);
   registrada, vale o closer dela e o do lead não muda nada. A venda registrada direto não cria mais marcação (saiu o `recordOwnLeadSaleMark`). No
-  Dashboard, quem tem venda no período e nenhuma que paga (próprio lead ou boleto) lê "Nenhuma venda com valor a receber
+  Dashboard, quem tem venda no período, registrada ou só marcada (`saleBonus.semValor`), e nenhuma que paga (próprio lead ou boleto) lê "Nenhuma venda com valor a receber
   no período", e o balão das reuniões acrescenta ", sem valor a receber" quando há realizadas e o total é zero
   (`reports.tsx`, e2e `venda-sem-valor.spec.ts`). No CSV do período de quem faz as duas funções, "Valor por reuniões
   realizadas" é o `asSdr.meetingValueCents` da tela; as contagens são as da tela do closer. Testes:
@@ -894,9 +955,10 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   pelo endereço inteiro: `parseSearch` trata como e-mail texto com `@` no meio, sem espaço nem `/`.
   Na ficha é texto, sem `mailto:`.
 - Timeline append-only: tipo, IDs e nomes de campos, **nunca valores**. Auditoria sem e-mail nem nome.
-- API com `Cache-Control: no-store` (o gancho de `app.setup.ts` só não sobrescreve rota que define o próprio: hoje só
-  a foto do perfil, com a versão na URL). SSE só manda `{ type }`.
-- Chat: DM privada por RLS mesmo para liderança; mensagens append-only.
+- API com `Cache-Control: no-store` (o gancho de `app.setup.ts` só não sobrescreve rota que define o próprio: a
+  foto do perfil, com a versão na URL, e o arquivo do Chat, `private` por 1 dia com `Vary: Cookie`). SSE só manda `{ type }`.
+- Chat: DM privada por RLS mesmo para liderança; a mensagem só muda por `chat_editar`, `chat_apagar` e `chat_reagir` (NPAC-102), sem
+  guardar o texto antigo. Foto e PDF: só quem lê a conversa (RLS); nome do arquivo nunca em URL, log ou auditoria.
 - LGPD: eliminação só via `lgpd_anonymize_lead`; nada de outro caminho que apague fato financeiro.
 - CSV com contato: liderança e, na planilha de Leads, o SDR com os leads dele (NPAC-80); auditado, fórmulas neutralizadas.
 
@@ -1052,7 +1114,7 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   novo dá 409 "A reunião já está com esse resultado"; a ficha não oferece o botão do resultado atual.
   **Só a primeira realizada do lead, no dia da reunião** (NPAC-83, Igor 27 e 30/11/2026: "se o lead faz reunião dnv
   não conta mais ganhos extras. Conta apenas na primeira vez", "1B, 2B"): no relatório (`calls` em `reports.service.ts`
-  e na cópia `test/reports-legacy.ts`), só a primeira realizada não cancelada do lead (`first_done`, pelo horário,
+  e na cópia `test/reports-legacy.ts`), só a primeira realizada não cancelada do lead (`primeira`, pelo horário,
   qualquer closer, também com filtro de closer) fica DONE, datada pelo `scheduled_at`; as seguintes saem sem resultado.
   Valor, número de realizadas, conversão (vendas ÷ realizadas), comparecimento, Por SDR, Por closer, gráfico e CSV
   contam uma vez por lead, também no passado (calculado na leitura, nenhum dado gravado muda). Corrigir a primeira
@@ -1258,7 +1320,7 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   de 768 px a lista e a conversa são telas separadas, e a conversa só busca as mensagens e só grava o "lido até" quando
   está na tela (`naTela`), e só grava havendo não lidas. Tocar na conversa já selecionada não a esvazia. O aviso ao
   vivo (qualquer escrita do CRM) confere a lista (`GET /chat/channels`) e só rebusca as mensagens se a conversa aberta
-  tem não lidas ou outra mensagem mais nova (`lastMessageAt` × `vistoAte`). e2e `e2e/chat-celular.spec.ts`; capturas
+  tem não lidas, outra mensagem mais nova (`lastMessageAt` × `vistoAte`) ou outro `rev` (edição, exclusão ou reação, NPAC-102). e2e `e2e/chat-celular.spec.ts`; capturas
   em `docs/capturas/npac-72/`. Redesign do Chat: pedido à parte.
 - Lembretes do dono do lead (`leads.sdr_id`): `H1` (60 min) e `M15` (15 min) com
   "Confirmação enviada" (`POST /meetings/:id/confirm`, `meeting_confirmations` por horário, timeline
@@ -1279,6 +1341,13 @@ protótipo no canvas "Meu perfil". Gabriel aprovou com "1A, 2A, 3A".
   `meeting_reminder_claim` (advisory lock + `meeting_reminders_sent`; 0065 devolve `sdr_id` e `closer_id`,
   nulo se desativado): uma vez por etapa, só a mais recente se a API ficou parada. Sem polling. Testes
   trocam `PUSH_SENDER` e `REMINDER_CLOCK`.
+- **Agenda do dia do closer, às 9h** (NPAC-103, Igor 02/12/2026: "avisar o closer de todas as reuniões do dia, as 09h da
+  manhã"): `AgendaCloser` (`api/push/agenda-closer.ts`), um timer próprio para as próximas 9h de Brasília (não usa o
+  `ReminderScheduler`: marcar ou remarcar reunião não mexe nele). Um aviso por closer (push + Telegram): "Você tem N reuniões
+  hoje" e, no corpo, hora e nome de cada uma (até 15, depois "e mais N"); tocar abre o Hoje. `closer_agenda_claim(agora)` (0108)
+  marca o dia em `closer_agenda_sent` (uma linha por dia, também sem reunião, para a marcada depois das 9h não gerar agenda
+  atrasada) e devolve as reuniões em aberto que ainda faltam hoje, dos closers ativos. API parada às 9h: manda ao voltar, até o
+  meio-dia. Banco com erro: tenta de novo em 1 min. Testes: `db/test/reminders.test.ts`, `api/test/agenda-do-closer.e2e.test.ts`.
 - **Troca de etapa pelo closer avisa o SDR** (NPAC-101, Igor 02/12/2026, "1A"; 0105): `lead.moved` cria aviso só para o dono do
   lead, e só quando quem mudou é closer daquele lead (`leads.closer_id` ou reunião não cancelada), liderança que fecha
   inclusive. Se a mesma ação já avisou o dono (no-show que leva para Em follow-up), não repete (`lead_timeline.at` igual =

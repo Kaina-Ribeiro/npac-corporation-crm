@@ -1,7 +1,7 @@
 import { test, type Page } from '@playwright/test';
 import { closeTestConnections, ownerSql } from '@npac/db/testing';
 import { E2E_DB, E2E_PASSWORD } from './env.js';
-import { naConversa } from './chat-helpers.js';
+import { abrirMenu, bolha, menuDaMensagem, naConversa, segurar } from './chat-helpers.js';
 
 // Capturas do Chat (redesign A1, 24/11/2026) com as mesmas conversas e tamanhos do protótipo
 // (`docs/prototipos/chat-redesign/`), para comparar lado a lado.
@@ -133,7 +133,7 @@ for (const tema of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 375, height: 521 });
     await foto(page, `app-mencao-375${sufixo}`);
     await page.getByRole('button', { name: 'Carolina Mendes' }).click();
-    await page.getByLabel('Mensagem').fill('Ela pediu para remarcar para as');
+    await page.getByLabel('Mensagem', { exact: true }).fill('Ela pediu para remarcar para as');
     await foto(page, `app-teclado-375${sufixo}`);
   });
 
@@ -152,4 +152,62 @@ for (const tema of ['light', 'dark'] as const) {
       await foto(page, `app-conversa-${w}${sufixo}`);
     });
   }
+
+  // Editar e apagar (NPAC-102), como em `docs/prototipos/npac-102/pranchas/` 1a, 1b, 4a e 4b.
+  for (const [w, h] of [
+    [375, 812],
+    [768, 1024],
+  ] as const) {
+    test.describe(`no toque ${w}`, () => {
+      test.use({ hasTouch: true });
+      test(`editar e apagar ${w} (${tema})`, async ({ page }) => {
+        await page.setViewportSize({ width: w, height: h });
+        await entrar(page, tema);
+        await page.goto('/chat');
+        await page.getByRole('button', { name: /^Geral/ }).click();
+        await naConversa(page, 'Boa! Deixei o resumo na ficha.').waitFor();
+        await page.locator('.ch-rola').evaluate((el) => (el.scrollTop = el.scrollHeight));
+        await segurar(bolha(page, 'Boa! Deixei o resumo na ficha.'));
+        await foto(page, `app-menu-${w}${sufixo}`);
+        await menuDaMensagem(page).getByRole('menuitem', { name: 'Apagar' }).click();
+        await page.getByRole('dialog').waitFor();
+        await foto(page, `app-apagar-${w}${sufixo}`);
+        await page.getByRole('button', { name: 'Cancelar' }).click();
+        await segurar(bolha(page, 'A Marina pediu ligação às 18h.'));
+        await menuDaMensagem(page).getByRole('menuitem', { name: 'Editar' }).click();
+        if (w < 768) await page.setViewportSize({ width: w, height: 521 });
+        await foto(page, `app-editando-${w}${sufixo}`);
+      });
+    });
+  }
+  for (const [w, h] of [
+    [1024, 768],
+    [1440, 900],
+  ] as const)
+    test(`editar e apagar ${w} (${tema})`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await entrar(page, tema);
+      await page.goto('/chat');
+      await page.getByRole('button', { name: /^Geral/ }).click();
+      await naConversa(page, 'Boa! Deixei o resumo na ficha.').waitFor();
+      await bolha(page, 'Está na pasta da equipe').hover();
+      await foto(page, `app-passar-${w}${sufixo}`);
+      await abrirMenu(page, 'Boa! Deixei o resumo na ficha.');
+      await foto(page, `app-menu-${w}${sufixo}`);
+      await menuDaMensagem(page).getByRole('menuitem', { name: 'Editar' }).click();
+      await page.mouse.move(w - 5, h - 5);
+      await page
+        .getByRole('textbox', { name: 'Mensagem' })
+        .fill('Boa! Deixei o resumo completo na ficha.');
+      await foto(page, `app-editando-${w}${sufixo}`);
+      await page.getByRole('textbox', { name: 'Mensagem' }).press('Enter');
+      await page.getByText('Editando mensagem').waitFor({ state: 'detached' });
+      await foto(page, `app-editada-${w}${sufixo}`);
+      await abrirMenu(page, 'Boa! Deixei o resumo completo na ficha.');
+      await menuDaMensagem(page).getByRole('menuitem', { name: 'Apagar' }).click();
+      await page.getByRole('dialog').waitFor();
+      await foto(page, `app-apagar-${w}${sufixo}`);
+      await owner`update chat_messages set body = 'Boa! Deixei o resumo na ficha.', edited_at = null, rev = 0
+        where body = 'Boa! Deixei o resumo completo na ficha.'`;
+    });
 }

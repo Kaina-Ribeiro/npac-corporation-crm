@@ -3,6 +3,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DbModule } from './common/db/db.module.js';
+import { MediaModule } from './common/media/media.module.js';
 import { loggerOptions, semLogDeAcesso } from './common/logging/logger.js';
 import { HealthController } from './health/health.controller.js';
 import { LeadsModule } from './leads/leads.module.js';
@@ -27,6 +28,7 @@ import { TelegramModule } from './telegram/telegram.module.js';
       pinoHttp: { ...loggerOptions, autoLogging: { ignore: semLogDeAcesso } },
     }),
     DbModule,
+    MediaModule,
     PushModule,
     TelegramModule,
     MailModule,

@@ -76,6 +76,54 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-102-chat-responder-reagir',
+    data: '2026-12-02',
+    para: ['comercial'],
+    tipo: 'novo',
+    icone: 'chat',
+    titulo: 'Chat: responda uma mensagem e reaja',
+    texto:
+      'No celular, arraste a mensagem para a esquerda para responder, ou segure nela para escolher uma reação: 👍 ❤️ 😂 🔥 👏 🎉. No computador, passe o mouse na mensagem e use os botões ao lado dela. A resposta mostra a mensagem original em cima; toque nela para ir até lá. Reagir não manda aviso para ninguém.',
+    onde: 'Chat → arraste ou segure a mensagem (celular) ou passe o mouse nela (computador)',
+    href: '/chat',
+  },
+  {
+    id: 'npac-102-chat-foto-pdf',
+    data: '2026-12-02',
+    para: ['comercial'],
+    tipo: 'novo',
+    icone: 'chat',
+    titulo: 'Chat: mande foto, print e PDF',
+    texto:
+      'Toque no clipe, dentro do campo “Mensagem”, e escolha até 5 fotos ou PDFs por vez, com até 20 MB cada. No computador, dá também para colar o print com Ctrl+V ou arrastar o arquivo para a conversa. Vídeo vai pelo link do Google Drive: cole o link na mensagem e ele abre aqui mesmo.',
+    onde: 'Chat → clipe no campo “Mensagem”',
+    href: '/chat',
+  },
+  {
+    id: 'npac-102-chat-editar-apagar',
+    data: '2026-12-02',
+    para: ['comercial'],
+    tipo: 'novo',
+    icone: 'chat',
+    titulo: 'Chat: edite e apague a sua mensagem',
+    texto:
+      'No celular, segure a mensagem; no computador, passe o mouse nela e clique em “…”. Dá para editar e apagar até 48 horas depois do envio. A editada mostra “editada” ao lado do texto, e a apagada some para todos, sem deixar aviso. No Geral, o Head e a Diretoria também podem apagar a mensagem de qualquer pessoa.',
+    onde: 'Chat → segure a mensagem (celular) ou clique em “…” (computador)',
+    href: '/chat',
+  },
+  {
+    id: 'npac-103-agenda-do-dia-9h',
+    data: '2026-12-02',
+    para: ['closer'],
+    tipo: 'novo',
+    icone: 'calendar',
+    titulo: 'As reuniões do dia, às 9h da manhã',
+    texto:
+      'Todo dia às 9h, o closer recebe um aviso só com a hora e o nome de cada reunião dele no dia. Dia sem reunião não tem aviso, e os avisos de 1 hora, 15 minutos e 1 minuto antes continuam. Para receber no celular, toque em “Conectar Telegram” no seu perfil ou ative os avisos no aparelho.',
+    onde: 'Meu perfil → “Avisos pelo Telegram” ou “Avisos neste aparelho”',
+    href: '/conta/perfil',
+  },
+  {
     id: 'npac-99-reuniao-do-sdr-da-epoca',
     data: '2026-12-02',
     para: ['sdr'],

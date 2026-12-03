@@ -5,6 +5,7 @@ import { ENV, type Env } from '../config/env.js';
 import { AllRoles } from '../auth/all-roles.decorator.js';
 import { CurrentUser, type SessionUser } from '../auth/current-user.decorator.js';
 import { validate } from '../common/validate.js';
+import { AgendaCloser } from './agenda-closer.js';
 import { PUSH_SENDER, PushService, WebPushSender } from './push.service.js';
 import { REMINDER_CLOCK, ReminderScheduler, systemClock } from './reminders.js';
 import { SinoPush } from './sino-push.js';
@@ -88,6 +89,7 @@ export class PushController {
     { provide: REMINDER_CLOCK, useValue: systemClock },
     PushService,
     ReminderScheduler,
+    AgendaCloser,
     SinoPush,
   ],
   exports: [PushService, ReminderScheduler, SinoPush],

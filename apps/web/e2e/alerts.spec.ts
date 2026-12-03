@@ -50,7 +50,7 @@ test('chat: selo no menu e (N) no título sem recarregar; abrir a conversa zera'
   await login(ale, 'ale@npac.com.br');
   await ale.goto('/chat');
   await novaConversa(ale, 'Murilo');
-  await ale.getByLabel('Mensagem').fill('Reunião confirmada?');
+  await ale.getByLabel('Mensagem', { exact: true }).fill('Reunião confirmada?');
   await ale.getByRole('button', { name: 'Enviar' }).click();
   await expect(naConversa(ale, 'Reunião confirmada?')).toBeVisible();
 

@@ -29,7 +29,7 @@ export const MAX_DELAY = 2 ** 31 - 1;
 /** Se o próximo já venceu logo depois de um disparo (outra instância segurando o lock), espera 1 s. */
 const RETRY_DELAY = 1000;
 
-const hourMinute = new Intl.DateTimeFormat('pt-BR', {
+export const hourMinute = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
   hour: '2-digit',
   minute: '2-digit',

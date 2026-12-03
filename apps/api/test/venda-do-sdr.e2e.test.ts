@@ -1136,7 +1136,8 @@ describe('venda no boleto não dá renda extra ao SDR (NPAC-96, "1C, 2A, 3A, 4A"
       },
       sonia,
     );
-  const vazio = { cents: 0, count: 0, byProduct: [], daily: [] };
+  // Há venda marcada, mas nenhuma paga: o balão diz "sem valor a receber", não "nenhuma venda".
+  const vazio = { cents: 0, count: 0, byProduct: [], daily: [], semValor: true };
 
   it('"Marcar venda" pede a forma; no boleto a venda conta para o SDR, sem renda extra', async () => {
     const id = await leadWithMeeting();
@@ -1158,6 +1159,10 @@ describe('venda no boleto não dá renda extra ao SDR (NPAC-96, "1C, 2A, 3A, 4A"
     const painel = (await dashboard()).body;
     expect(painel.saleBonus).toEqual(vazio);
     expect(painel.metrics.sales).toBe(1);
+    // A liderança ainda não conta a venda (só a registrada), mas sabe que há uma marcada.
+    const head = (await dashboard(await h.signIn('diretor@npac.com.br'))).body;
+    expect(head.metrics.sales).toBe(0);
+    expect(head.saleBonus).toMatchObject({ count: 0, semValor: true });
   });
 
   it('Pix, Cartão e Parcial seguem com a renda extra (2A)', async () => {

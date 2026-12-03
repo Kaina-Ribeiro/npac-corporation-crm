@@ -96,6 +96,23 @@ test('SDR só com venda no boleto lê que nenhuma tem valor a receber', async ({
   await expect(reuniao(page)).not.toContainText('sem valor a receber');
 });
 
+test('SDR e Closer com a venda do próprio lead marcada e ainda não registrada lê a mesma frase', async ({
+  page,
+}) => {
+  await owner`update "user" set can_prospect = true where email = 'sonia@npac.com.br'`;
+  await login(page, 'sonia');
+  await expect(venda(page).getByText(SEM_VENDA, { exact: true })).toBeVisible();
+  const { id } = await leadComReuniao(page, 'Lead próprio a registrar');
+  const r = await page.request.post(`/api/leads/${id}/sale-mark`, {
+    data: { version: await versao(id), productId: await produto(), method: 'PIX' },
+  });
+  expect(r.ok(), await r.text()).toBe(true);
+  await page.goto('/dashboard');
+  await expect(venda(page).getByText(SEM_VALOR, { exact: true })).toBeVisible();
+  await expect(venda(page).getByText(SEM_VENDA, { exact: true })).toHaveCount(0);
+  await fotos(page, 'venda-a-registrar');
+});
+
 test('SDR e Closer só com o próprio lead lê que a venda e a reunião não têm valor a receber', async ({
   page,
 }) => {

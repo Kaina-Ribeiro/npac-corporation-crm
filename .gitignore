@@ -12,4 +12,5 @@ coverage
 backups/
 .media/
 media/
+!apps/api/src/common/media/
 .superpowers/

@@ -62,6 +62,14 @@
       "types": "./dist/dashboard-mes.d.ts",
       "default": "./dist/dashboard-mes.js"
     },
+    "./chat": {
+      "types": "./dist/chat.d.ts",
+      "default": "./dist/chat.js"
+    },
+    "./drive": {
+      "types": "./dist/drive.d.ts",
+      "default": "./dist/drive.js"
+    },
     "./painel": {
       "types": "./dist/painel.d.ts",
       "default": "./dist/painel.js"
