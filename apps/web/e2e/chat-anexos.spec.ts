@@ -370,6 +370,27 @@ test('link do Google Drive vira cartão e abre aqui; nada do Google antes do toq
   await expect(cartao).toBeVisible();
 });
 
+test('cartão do Drive mostra o nome inteiro com texto curto ou sem texto', async ({ page }) => {
+  await entrar(page, 'igor');
+  const link = 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view';
+  const nomes = conversa(page)
+    .getByRole('button', { name: 'Google Drive Abrir aqui' })
+    .locator('b');
+  for (const [i, texto] of [link, `Olha o vídeo ${link}`].entries()) {
+    await campo(page).fill(texto);
+    await campo(page).press('Enter');
+    await expect(nomes).toHaveCount(i + 1);
+  }
+  for (const largura of [375, 1280]) {
+    await page.setViewportSize({ width: largura, height: 800 });
+    if (largura === 375) await page.getByRole('button', { name: /^Geral/ }).click();
+    await expect(nomes.first()).toBeVisible();
+    expect(
+      await nomes.evaluateAll((els) => els.map((el) => el.scrollWidth - el.clientWidth)),
+    ).toEqual([0, 0]);
+  }
+});
+
 test('os outros links abrem em outra aba; o que não é https continua texto', async ({ page }) => {
   await entrar(page, 'igor');
   await campo(page).fill('Veja https://exemplo.com/a. E javascript:alert(1)');

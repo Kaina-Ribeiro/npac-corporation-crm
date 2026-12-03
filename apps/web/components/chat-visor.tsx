@@ -51,6 +51,8 @@ export function ChatVisor({
 
   useLayoutEffect(() => {
     if (!ref.current?.open) ref.current?.showModal();
+    // Sem isto o primeiro botão recebe o foco e, no iPhone, abre com o anel dourado.
+    ref.current?.focus();
   }, []);
   const fechar = () => closeWithMotion(ref.current, onClose);
   const ir = (passo: number) => {
@@ -73,6 +75,7 @@ export function ChatVisor({
     <dialog
       ref={ref}
       className="dlg ch-visor"
+      tabIndex={-1}
       aria-label={drive ? 'Arquivo do Google Drive' : 'Foto'}
       onCancel={(e) => {
         e.preventDefault();
