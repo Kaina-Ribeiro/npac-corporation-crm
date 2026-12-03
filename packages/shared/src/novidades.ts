@@ -76,6 +76,31 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-108-closer-remarca',
+    data: '2026-12-03',
+    para: ['closer'],
+    cargos: ['CLOSER'],
+    tipo: 'melhorou',
+    icone: 'calendar',
+    titulo: '“Remarcado”: agora você mesmo põe a nova data',
+    texto:
+      'Ao marcar “Remarcado” na sua reunião, escolha ali mesmo o novo dia e horário. A nova reunião fica com você, o lead vai para Agendado do Follow e o SDR é avisado. Se o lead já tiver outra reunião depois daquela, o CRM não pergunta.',
+    onde: 'Ficha do lead → Reuniões → “Remarcado”',
+  },
+  {
+    id: 'npac-108-closer-que-sai',
+    data: '2026-12-03',
+    para: ['comercial'],
+    cargos: ['HEAD'],
+    tipo: 'novo',
+    icone: 'user',
+    titulo: 'Closer saiu da equipe? Escolha quem assume as reuniões',
+    texto:
+      'Ao desativar um closer ou trocar o cargo dele, o CRM mostra quantas reuniões marcadas ele tem e pergunta qual closer assume. As reuniões passam na hora, e o novo closer e o SDR são avisados. As que já aconteceram ficam como estão.',
+    onde: 'Admin → Usuários',
+    href: '/admin',
+  },
+  {
     id: 'npac-107-remarcado-nova-data',
     data: '2026-12-03',
     para: ['sdr'],

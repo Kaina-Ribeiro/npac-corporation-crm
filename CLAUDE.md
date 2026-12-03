@@ -1,7 +1,8 @@
 # NPAC CRM — guia para o Claude
 
 CRM comercial da NPAC (SDRs, closers, liderança). Leia antes de explorar e abra só o que o mapa
-indicar. Mantenha denso; ao mudar arquitetura, regra ou comando, atualize aqui.
+indicar. Ao mudar arquitetura, regra ou comando, atualize aqui; detalhe novo de uma área vai para
+`.claude/rules/<área>.md` (versionado, com `paths:`: só carrega quando a sessão abre um arquivo da área).
 
 ## Como trabalhar
 
@@ -1146,8 +1147,7 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   **2A, "Remarcado" pede a nova data**: `POST /meetings/:id/outcome` com `RESCHEDULED` exige do SDR do lead e da liderança
   `next: 'MEETING'` + `at` + `closerId` (400 "Escolha a nova data da reunião."; outro `next`, 400) e segue pelo "Remarcar
   reunião" do No-show (reunião nova de origem Follow, Agendado do Follow; `FICA_NA_ETAPA` fica); com outra reunião já
-  marcada, aceita sem data. **O closer só marca o resultado, como antes** (`next` 403): quem põe a data quando é ele que
-  clica é pergunta aberta ao Igor. Tela: a janelinha do No-show com `rescheduled` ("Remarcar reunião", só data e closer).
+  marcada, aceita sem data. **O closer põe só a data** e a nova fica com ele (NPAC-108, `.claude/rules/reunioes.md`).
   **3A, Sem Perfil cancela a reunião marcada**: no PATCH do lead (ficha, Pipeline, lista, massa, "Editar dados do lead"), a
   troca para Sem Perfil chama `cancelOpenMeetings` (só as futuras sem resultado; a que já passou fica) e rearma os
   lembretes; o closer só cancela as dele. O aviso antes de salvar vem de `lib/open-meetings.ts` (`cancelNotice`, também no
@@ -1155,8 +1155,7 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   reunião com o lead (1A ou 3A) vai ao Pipeline, não a um 404 (`afterCanceling` na ficha).
   **4A, tarefas seguem o SDR**: trocar o SDR (PATCH ou `admin/users/:id/transfer-leads`) passa as tarefas **abertas do SDR
   antigo** para o novo (`moveOpenTasks`, `version` + 1); feitas, da liderança e do closer ficam.
-  A 0113 acertou quem já tinha ficado para trás (sem timeline): lead no Agendado só com reunião cancelada → Em follow-up;
-  tarefa aberta de um SDR que não é mais o dono do lead → o dono. Testes: `api/test/reuniao-acompanha-lead.e2e.test.ts`,
+  Testes: `api/test/reuniao-acompanha-lead.e2e.test.ts`,
   `db/test/reuniao-acompanha-lead.test.ts`, `e2e/reuniao-acompanha-lead.spec.ts`.
 - Ficha: botões WhatsApp (`wa.me`, conversa) e Instagram (perfil, `instagram.com/<usuario>/`, NPAC-41 "3B").
 - **Vendas a registrar no Hoje** (NPAC-51, Gabriel 18/11/2026): `salesToRegister` em `POST /today/search`
@@ -1275,7 +1274,8 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   a etapa muda como acima, sem `rearm()`; reunião que não é do lead ou não está mais em aberto, 409 `MEETING_GONE`.
   Reunião nova no mesmo minuto de uma em aberto do lead, 409 `MEETING_EXISTS`. Testes: `api/test/concluir-tarefa.e2e.test.ts`,
   `e2e/concluir-tarefa.spec.ts`.
-- Desativar usuário derruba sessões; leads dele vão por `POST /admin/users/:id/transfer-leads`.
+- Desativar usuário derruba sessões; leads dele vão por `POST /admin/users/:id/transfer-leads`; as reuniões marcadas do
+  closer que sai, pelo `meetingsTo` da própria mudança (NPAC-108, `.claude/rules/reunioes.md`).
   Login de conta desativada: 401 com o mesmo corpo da senha errada (gancho `session.create.before` em
   `api/auth/auth.ts` lança o erro do plugin `username`; `return false` ali vira 500).
 - Fuso `America/Sao_Paulo`; `datetime-local` = Brasília (`brasiliaInput`); intervalos [início, fim);
@@ -1618,5 +1618,5 @@ GPU_URL=http://localhost:3150 GPU_SENHA=senha-do-e2e-123 [GPU_TELAS=/dashboard,/
 
 ## Não commitar
 
-`.env`, dumps, `test-results/`, logs, `node_modules`, `.claude/`. Commits sem linha de
+`.env`, dumps, `test-results/`, logs, `node_modules`, `.claude/` (menos `.claude/rules/`). Commits sem linha de
 atribuição.

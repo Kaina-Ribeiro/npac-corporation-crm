@@ -14,3 +14,7 @@ backups/
 media/
 !apps/api/src/common/media/
 .superpowers/
+# .claude/ fica fora do git, menos as regras por área
+!/.claude/
+/.claude/*
+!/.claude/rules/

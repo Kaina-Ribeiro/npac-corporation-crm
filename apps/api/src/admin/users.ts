@@ -67,6 +67,7 @@ import {
   removerMembro,
   vinculoDoCargo,
 } from './areas.js';
+import { ehCloser, passarReunioes, reunioesPorCloser } from './closer-que-sai.js';
 import {
   camposDoCargo,
   alcanceOuRecusar,
@@ -91,9 +92,15 @@ const CAMPOS_DE_AREA = ['role', 'perfil', 'moduloAdmin', 'alcance'] as const;
 /** Conta com as duas áreas: o PATCH da Diretoria não sabe de qual área é o campo Cargo (Fase 4). */
 export const MSG_CARGO_POR_AREA = 'Conta em mais de uma área: troque o cargo em cada área';
 
+/** Deixou de ser closer com reuniões marcadas: quem assume (NPAC-108). */
+const meetingsTo = z.string().min(1).max(64).optional();
 /** Corpo de `PUT admin/users/:id/areas/:area` (só a Diretoria). */
-const areaBodySchema = z.object({ cargo: z.enum(CARGOS), head: z.boolean().optional() }).strict();
+const areaBodySchema = z
+  .object({ cargo: z.enum(CARGOS), head: z.boolean().optional(), meetingsTo })
+  .strict();
 export type AreaBody = z.infer<typeof areaBodySchema>;
+/** Corpo de `DELETE admin/users/:id/areas/:area`. */
+const tirarAreaSchema = z.object({ meetingsTo }).strict();
 
 const areaDaRota = (area: string): Area => {
   if (!(AREAS as readonly string[]).includes(area)) throw new NotFoundException();
@@ -120,18 +127,22 @@ export class AdminUsersService {
   ) {}
 
   async list(actor: AuthUser) {
-    // Leads abertos de cada SDR (para redistribuir quando alguém sai). Leads têm RLS: lê como quem
-    // pediu; só faz sentido para quem é do comercial.
-    const owned = hasCommercialAccess(actor.role)
-      ? await withUser(this.db, actor.id, (tx) =>
-          tx
-            .select({ id: leads.sdrId, n: count() })
-            .from(leads)
-            .where(isNull(leads.deletedAt))
-            .groupBy(leads.sdrId),
-        )
-      : [];
-    const byUser = new Map(owned.map((o) => [o.id, o.n]));
+    // Leads abertos de cada SDR e reuniões marcadas de cada closer (para redistribuir quando alguém
+    // sai). Os dois têm RLS: lê como quem pediu; só faz sentido para quem é do comercial.
+    const { byUser, byCloser } = hasCommercialAccess(actor.role)
+      ? await withUser(this.db, actor.id, async (tx) => ({
+          byUser: new Map(
+            (
+              await tx
+                .select({ id: leads.sdrId, n: count() })
+                .from(leads)
+                .where(isNull(leads.deletedAt))
+                .groupBy(leads.sdrId)
+            ).map((o) => [o.id, o.n]),
+          ),
+          byCloser: await reunioesPorCloser(tx),
+        }))
+      : { byUser: new Map<string, number>(), byCloser: new Map<string, number>() };
     return withUser(this.db, actor.id, async (tx) => {
       const contas = await lerContas(tx);
       const eu = contas.get(actor.id);
@@ -175,6 +186,7 @@ export class AdminUsersService {
             moduloAdmin: ac ? ac.head : null,
             alcance: ac ? (ac.alcance ?? 'TODOS') : null,
             leads: byUser.get(r.id) ?? 0,
+            meetings: byCloser.get(r.id) ?? 0,
           },
         ];
       });
@@ -303,11 +315,12 @@ export class AdminUsersService {
   async update(actor: AuthUser, id: string, input: UserChange) {
     if (id === actor.id && (input.active === false || (input.role && input.role !== actor.role)))
       throw new BadRequestException('Você não pode remover o próprio cargo');
-    const { perfil, moduloAdmin, canProspect, canClose, role, alcance, ...resto } = input;
+    const { perfil, moduloAdmin, canProspect, canClose, role, alcance, meetingsTo, ...resto } =
+      input;
     const mexeNoCargo = CAMPOS_DO_CARGO.some((k) => input[k] !== undefined);
-    const fields: string[] = Object.keys(input);
+    const fields: string[] = Object.keys(input).filter((k) => k !== 'meetingsTo');
     const r = { audit: this.audit, actorId: actor.id };
-    await withUser(this.db, actor.id, async (tx) => {
+    const moved = await withUser(this.db, actor.id, async (tx) => {
       const eu = await this.eu(tx, actor);
       const alvo = await lerConta(tx, id);
       if (!alvo) throw new NotFoundException();
@@ -315,6 +328,7 @@ export class AdminUsersService {
       aplicar({ ...base, acao: 'VER' });
       const antes = await cargoAtual(tx, id, alvo);
       if (!antes) throw new NotFoundException();
+      const era = await ehCloser(tx, id);
 
       // A Diretoria vê os dois cargos da conta: troca cada um pela rota por área. O Head vê só o da
       // área dele e continua trocando por aqui (M5). Dar a Diretoria continua por aqui.
@@ -371,12 +385,12 @@ export class AdminUsersService {
           }
         }
         fields.push('canProspect', 'canClose');
-        const era = antes.role === 'ACOMPANHAMENTO';
+        const eraModulo = antes.role === 'ACOMPANHAMENTO';
         const fica = cargo.role === 'ACOMPANHAMENTO';
         const perfilMudou =
-          (era || fica) &&
+          (eraModulo || fica) &&
           !(
-            era &&
+            eraModulo &&
             fica &&
             antes.perfil === cargo.perfil &&
             antes.moduloAdmin === cargo.moduloAdmin
@@ -411,13 +425,27 @@ export class AdminUsersService {
         // Avisos no aparelho também param (push_purge_user confere area_gerencia no banco).
         await tx.execute(sql`select push_purge_user(${id})`);
       }
+      return passarReunioes(tx, actor, id, era.sim, meetingsTo);
     });
     await this.record(actor, 'admin.user.update', id, {
       fields: [...new Set(fields)],
       registro: 2,
       ...(input.active !== undefined ? { ativo: input.active } : {}),
     });
+    await this.reunioesPassaram(actor, id, meetingsTo, moved);
     return { id };
+  }
+
+  /** Depois do commit: auditoria da passagem das reuniões e lembretes do closer novo (NPAC-108). */
+  private async reunioesPassaram(
+    actor: AuthUser,
+    id: string,
+    to: string | undefined,
+    moved: number,
+  ) {
+    if (!moved) return;
+    await this.record(actor, 'admin.user.transfer_meetings', id, { to, moved });
+    void this.reminders.rearm();
   }
 
   /**
@@ -438,29 +466,35 @@ export class AdminUsersService {
 
   async definirArea(actor: AuthUser, id: string, rota: string, body: AreaBody) {
     const area = areaDaRota(rota);
-    await withUser(this.db, actor.id, async (tx) => {
+    const moved = await withUser(this.db, actor.id, async (tx) => {
       const alvo = await this.exigirDiretoria(tx, actor, id);
+      const era = await ehCloser(tx, id);
       const antes = alvo.areas.find((a) => a.area === area);
       const head =
         area === 'COMERCIAL' ? body.cargo === 'HEAD' : (body.head ?? antes?.head ?? false);
-      if (antes && antes.cargo === body.cargo && antes.head === head) return;
+      if (antes && antes.cargo === body.cargo && antes.head === head) return 0;
       await definirMembro(tx, { audit: this.audit, actorId: actor.id }, id, antes, {
         mestre: false,
         area,
         cargo: body.cargo,
         head,
       });
+      return passarReunioes(tx, actor, id, era.sim, body.meetingsTo);
     }).catch((e: unknown) => erroDoBanco(e));
+    await this.reunioesPassaram(actor, id, body.meetingsTo, moved);
     return { id };
   }
 
-  async removerArea(actor: AuthUser, id: string, rota: string) {
+  async removerArea(actor: AuthUser, id: string, rota: string, meetingsTo?: string) {
     const area = areaDaRota(rota);
-    await withUser(this.db, actor.id, async (tx) => {
+    const moved = await withUser(this.db, actor.id, async (tx) => {
       const alvo = await this.exigirDiretoria(tx, actor, id);
+      const era = await ehCloser(tx, id);
       if (!alvo.areas.some((a) => a.area === area)) throw new NotFoundException();
       await removerMembro(tx, { audit: this.audit, actorId: actor.id }, id, area);
+      return passarReunioes(tx, actor, id, era.sim, meetingsTo);
     }).catch((e: unknown) => erroDoBanco(e));
+    await this.reunioesPassaram(actor, id, meetingsTo, moved);
     return { id };
   }
 
@@ -562,8 +596,9 @@ export class AdminUsersController {
     @CurrentUser() u: SessionUser,
     @Param('id') id: string,
     @Param('area') area: string,
+    @Body() body: unknown,
   ) {
-    return this.users.removerArea(u, id, area);
+    return this.users.removerArea(u, id, area, validate(tirarAreaSchema, body ?? {}).meetingsTo);
   }
   @Post(':id/reset-password') @HttpCode(200) resetPassword(
     @CurrentUser() u: SessionUser,
