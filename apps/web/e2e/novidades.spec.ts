@@ -71,6 +71,7 @@ test('Acompanhamento (Admin): vê só o do módulo; Entendi marca na conta', asy
   await expect(j).toBeVisible();
   await expect(item(j, 'Onboarding agora é Dashboard, com engajamento')).toBeVisible();
   await expect(item(j, 'Excluir contato e anotação')).toBeVisible();
+  await expect(item(j, 'Acessos: veja o que cada opção libera')).toBeVisible();
   await expect(item(j, 'Avisos pelo Telegram')).toBeVisible();
   for (const fora of [
     'Venda direta',
@@ -91,7 +92,7 @@ test('Acompanhamento (Admin): vê só o do módulo; Entendi marca na conta', asy
   // NPAC-92 também vale para todos (mesma atualização de 01/12).
   await expect(item(j, '“Abrir no CRM” do Telegram leva ao aviso')).toBeVisible();
   await expect(
-    j.getByText(/^\d+ mudanças em 5 atualizações desde a sua última visita\.$/),
+    j.getByText(/^\d+ mudanças em 6 atualizações desde a sua última visita\.$/),
   ).toBeVisible();
   await expect(j.getByRole('button', { name: 'Entendi' })).toBeFocused();
 
