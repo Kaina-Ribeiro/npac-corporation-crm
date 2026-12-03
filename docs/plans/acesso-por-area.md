@@ -213,8 +213,11 @@ Branch `feat/NPAC-54-fase-3b-carteira`. Spec: "Fase 3B — Alcance 'só a cartei
   mentorados novos, que já entram na carteira dela."; "Todos os mentorados" = "Vê e cuida de todos os mentorados do
   Acompanhamento."; a dica do cargo Acompanhamento vira "Cuida da jornada dos mentorados.". Branch
   `feat/NPAC-54-acessos-tooltip`, para a release seguinte à v0.19. Ficou esquecida e foi retomada em 03/12/2026 na
-  `feat/NPAC-54-dica-acessos`, com dois ajustes no celular: a dica das listas fica aberta até tocar fora, e nas tags de
-  escolha a explicação da marcada fica escrita embaixo (ali o toque já troca o acesso).
+  `feat/NPAC-54-dica-acessos`.
+- **Escolha "Acessos" refeita** (Gabriel 03/12/2026: "dá pra melhorar, refinar mais"; entre três desenhos, "A"): na aba
+  Perfis, um campo com o acesso atual que abre as duas opções explicadas; em "Convidar" e no pedido, as duas abertas. Textos
+  novos: "Carteira" = "Só os mentorados que essa pessoa acompanha, mais os que cadastrar."; "Todos os mentorados" = "Também
+  os de outros responsáveis.". A dica das listas abre embaixo da tag, com bico, e no toque fica até tocar fora.
 
 ## Fase 4 — Pessoa em duas áreas
 

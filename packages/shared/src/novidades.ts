@@ -83,7 +83,7 @@ export const NOVIDADES: readonly Novidade[] = [
     icone: 'user',
     titulo: 'Acessos: veja o que cada opção libera',
     texto:
-      'Em “Acessos”, as opções “Carteira” e “Todos os mentorados” agora explicam o que a pessoa vê. No computador, passe o mouse na opção. No celular, a explicação da opção marcada fica escrita logo abaixo.',
+      'Toque em “Acessos” na linha da pessoa: “Carteira” e “Todos os mentorados” aparecem juntas, cada uma com o que libera. Em “Convidar” e nos pedidos de acesso, as duas já ficam abertas.',
     onde: 'Acompanhamento → Configurações → Perfis',
     href: '/acompanhamento/configuracoes?aba=perfis',
   },

@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { closeTestConnections, ownerSql } from '@npac/db/testing';
 import { E2E_DB, E2E_PASSWORD } from './env.js';
 
@@ -13,6 +13,8 @@ const MINHA = 'Mentorado Fictício Carteira 1';
 const OUTRA = 'Mentorado Fictício Carteira 2';
 /** Celular com toque (`pointer: coarse`). */
 const CELULAR = { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true };
+const CARTEIRA_TEXTO = 'Só os mentorados que essa pessoa acompanha, mais os que cadastrar.';
+const TODOS_TEXTO = 'Também os de outros responsáveis.';
 
 async function limparUmaVez() {
   await owner`delete from mentoria_inscricoes where id in (
@@ -61,6 +63,19 @@ async function abrirPerfis(page: Page) {
   await expect(page.getByRole('region', { name: 'Equipe do Acompanhamento' })).toBeVisible();
 }
 
+/** O campo "Acessos" da linha e o menu que ele abre. */
+const campoDa = (linha: Locator) =>
+  linha.getByRole('button', { name: /^Acessos de Pessoa Carteira/ });
+const menuDe = (page: Page) => page.getByRole('menu', { name: 'Acessos de Pessoa Carteira' });
+
+/** O alcance gravado no banco. */
+const gravado = async () =>
+  (
+    await owner<{ alcance: string }[]>`
+      select m.alcance from area_membros m join "user" u on u.id = m.user_id
+      where u.username = ${USUARIO} and m.area = 'ACOMPANHAMENTO'`
+  )[0]?.alcance;
+
 /** Duda convida com o perfil Acompanhamento e o alcance escolhido; devolve a senha temporária. */
 async function convidar(page: Page, alcance: 'Todos os mentorados' | 'Carteira') {
   await page.getByRole('button', { name: 'Convidar', exact: true }).click();
@@ -78,6 +93,9 @@ async function convidar(page: Page, alcance: 'Todos os mentorados' | 'Carteira')
     'aria-checked',
     'true',
   );
+  // As duas opções à vista, cada uma com o que libera: dá para comparar antes de escolher.
+  await expect(campo.getByText(CARTEIRA_TEXTO)).toBeVisible();
+  await expect(campo.getByText(TODOS_TEXTO)).toBeVisible();
   await campo.getByRole('radio', { name: alcance }).click();
   await dlg.getByRole('button', { name: 'Convidar', exact: true }).click();
   const aviso = page.getByRole('status').filter({ hasText: 'Senha temporária' });
@@ -115,13 +133,10 @@ test('Duda dá a tag "Carteira"; a pessoa entra e vê só os mentorados dela', a
   await abrirPerfis(page);
   const senha = await convidar(page, 'Carteira');
   const linha = page.locator('.pf').filter({ hasText: 'Pessoa Carteira' });
-  await expect(
-    linha.getByRole('radio', { name: 'Carteira' }),
-    'a linha mostra o alcance escolhido',
-  ).toHaveAttribute('aria-checked', 'true');
+  await expect(campoDa(linha), 'a linha mostra o alcance escolhido').toContainText('Carteira');
   // A Duda tem o selo de Admin: a linha dela não tem alcance (só vale sem o selo).
   const minhaLinha = page.locator('.pf').filter({ hasText: '(você)' });
-  await expect(minhaLinha.getByRole('radiogroup')).toHaveCount(0);
+  await expect(minhaLinha.getByRole('button', { name: /^Acessos/ })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/fase3b-perfis.png', fullPage: true });
 
   const [eu] = await owner<{ id: string }[]>`select id from "user" where username = ${USUARIO}`;
@@ -168,11 +183,14 @@ test('Duda dá a tag "Carteira"; a pessoa entra e vê só os mentorados dela', a
   const tag = d.locator('li').filter({ hasText: USUARIO }).first().locator('.role-TAG');
   await tag.scrollIntoViewIfNeeded();
   await tag.tap();
-  const dica = d.getByRole('tooltip').filter({ hasText: 'Cadastra mentorados novos' });
+  const dica = d.getByRole('tooltip').filter({ hasText: CARTEIRA_TEXTO });
   await expect(dica).toBeVisible();
   const caixa = (await dica.boundingBox())!;
   expect(caixa.x).toBeGreaterThanOrEqual(0);
   expect(caixa.x + caixa.width).toBeLessThanOrEqual(375);
+  // Abre embaixo da etiqueta: o nome da pessoa e a linha de cima continuam à vista.
+  const daTag = (await tag.boundingBox())!;
+  expect(caixa.y).toBeGreaterThanOrEqual(daTag.y + daTag.height);
   // Fica aberta para dar tempo de ler (antes sumia em 2,5 s); tocar fora fecha.
   await d.waitForTimeout(3200);
   await expect(dica).toBeVisible();
@@ -190,16 +208,12 @@ test('Duda dá a tag "Carteira"; a pessoa entra e vê só os mentorados dela', a
   await cel.close();
 });
 
-test('No celular, a explicação do acesso marcado fica escrita embaixo, sem precisar tocar', async ({
+test('No celular, tocar em "Acessos" abre as duas opções explicadas; só a escolha troca', async ({
   page,
   browser,
 }) => {
   await abrirPerfis(page);
   await convidar(page, 'Carteira');
-  // No computador ela não aparece: lá é a dica do mouse.
-  await expect(
-    page.locator('.pf').filter({ hasText: 'Pessoa Carteira' }).locator('.acesso-texto'),
-  ).toBeHidden();
 
   const cel = await browser.newContext(CELULAR);
   const p = await cel.newPage();
@@ -213,70 +227,172 @@ test('No celular, a explicação do acesso marcado fica escrita embaixo, sem pre
     .tap();
   await p.waitForURL(/\/acompanhamento\/configuracoes/);
   const linha = p.locator('.pf').filter({ hasText: 'Pessoa Carteira' });
-  const texto = linha.locator('.acesso-texto');
-  await texto.scrollIntoViewIfNeeded();
-  await expect(texto).toBeVisible();
-  await expect(texto).toHaveText(/^Vê e cuida só dos mentorados em que é a responsável\./);
-  // Trocar muda o texto junto, e o toque não abre a dica por cima (seria o mesmo texto duas vezes).
-  await linha.getByRole('radio', { name: 'Todos os mentorados' }).tap();
-  await expect(texto).toHaveText('Vê e cuida de todos os mentorados do Acompanhamento.');
-  await expect(p.locator('.dica-tip[data-aberta]')).toHaveCount(0);
-  // O leitor de tela já ouve a explicação na própria opção.
-  await expect(linha.getByRole('radio', { name: 'Carteira' })).toHaveAccessibleDescription(
-    /^Vê e cuida só dos mentorados/,
+  const campo = campoDa(linha);
+  await campo.scrollIntoViewIfNeeded();
+  // A lista fica limpa: o acesso atual, sem explicação.
+  await expect(campo).toHaveText(/Acessos\s*Carteira/);
+  await expect(linha.getByText(CARTEIRA_TEXTO)).toHaveCount(0);
+  expect((await campo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  await campo.tap();
+  const folha = p.getByRole('dialog', { name: 'Acessos de Pessoa Carteira' });
+  await expect(folha).toBeVisible();
+  await expect(folha.getByText(CARTEIRA_TEXTO)).toBeVisible();
+  await expect(folha.getByText(TODOS_TEXTO)).toBeVisible();
+  await expect(folha.getByRole('menuitemradio', { name: 'Carteira' })).toHaveAttribute(
+    'aria-checked',
+    'true',
   );
+  // Folha de baixo: encostada no fim da tela, da largura dela.
+  await expect
+    .poll(async () => {
+      const c = (await folha.boundingBox())!;
+      return [Math.round(c.x), Math.round(c.width), Math.round(c.y + c.height)];
+    })
+    .toEqual([0, 375, 812]);
+
+  // Tocar fora fecha sem trocar nada.
+  await p.touchscreen.tap(187, 60);
+  await expect(folha).toBeHidden();
+  await expect(campo).toContainText('Carteira');
+  expect(await gravado()).toBe('CARTEIRA');
+
+  // Escolher troca, fecha e grava.
+  await campo.tap();
+  await folha.getByRole('menuitemradio', { name: 'Todos os mentorados' }).tap();
+  await expect(folha).toBeHidden();
+  await expect(campo).toContainText('Todos os mentorados');
+  await expect.poll(gravado).toBe('TODOS');
   await cel.close();
 });
 
-test('Duda troca de "Carteira" para "Todos os mentorados" na linha', async ({ page }) => {
+test('No computador, o menu "Acessos" abre preso ao campo e funciona pelo teclado', async ({
+  page,
+}) => {
   await abrirPerfis(page);
   await convidar(page, 'Carteira');
   const linha = page.locator('.pf').filter({ hasText: 'Pessoa Carteira' });
-  await linha.getByRole('radio', { name: 'Todos os mentorados' }).click();
-  await expect(linha.getByRole('radio', { name: 'Todos os mentorados' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  const campo = campoDa(linha);
+  const menu = menuDe(page);
+
+  // Mouse: abre embaixo do campo, alinhado com ele; clicar fora fecha sem trocar.
+  await campo.click();
+  await expect(menu).toBeVisible();
+  await expect(campo).toHaveAttribute('aria-expanded', 'true');
+  // O aviso de uma rolagem que já tinha acabado não fecha o menu.
+  await page.evaluate(() => dispatchEvent(new Event('scroll')));
+  await page.waitForTimeout(250);
+  await expect(menu).toBeVisible();
+  await expect(menu.getByText(CARTEIRA_TEXTO)).toBeVisible();
+  await expect(menu.getByText(TODOS_TEXTO)).toBeVisible();
+  const caixa = page.getByRole('dialog', { name: 'Acessos de Pessoa Carteira' });
   await expect
-    .poll(
-      async () =>
-        (
-          await owner<{ alcance: string }[]>`
-          select m.alcance from area_membros m join "user" u on u.id = m.user_id
-          where u.username = ${USUARIO} and m.area = 'ACOMPANHAMENTO'`
-        )[0]?.alcance,
-    )
-    .toBe('TODOS');
-  // Dica do acesso: no mouse e no foco do teclado, ligada à tag (aria-describedby).
-  const todosTag = linha.getByRole('radio', { name: 'Todos os mentorados' });
-  // O mouse ainda está sobre a tag depois do clique: sai e volta para o hover valer.
-  await page.mouse.move(0, 0);
-  await todosTag.hover();
-  const dicaTodos = page
-    .getByRole('tooltip')
-    .filter({ hasText: 'Vê e cuida de todos os mentorados do Acompanhamento.' });
-  await expect(dicaTodos).toBeVisible();
-  await expect(todosTag).toHaveAccessibleDescription(
-    'Vê e cuida de todos os mentorados do Acompanhamento.',
-  );
-  await page.mouse.move(0, 0);
-  await expect(dicaTodos).toBeHidden();
-  // Teclado: a marcada recebe o foco e as setas trocam (escolha única).
-  await linha.getByRole('radio', { name: 'Todos os mentorados' }).focus();
-  await page.keyboard.press('ArrowLeft');
-  await expect(linha.getByRole('radio', { name: 'Carteira' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
-  await expect(linha.getByRole('radio', { name: 'Carteira' })).toBeFocused();
-  await expect(
-    page
-      .getByRole('tooltip')
-      .filter({ hasText: 'Vê e cuida só dos mentorados em que é a responsável.' }),
-  ).toBeVisible();
+    .poll(async () => {
+      const [c, d] = [(await campo.boundingBox())!, (await caixa.boundingBox())!];
+      const abaixo = d.y >= c.y + c.height && d.y - (c.y + c.height) < 16;
+      const acima = d.y + d.height <= c.y && c.y - (d.y + d.height) < 16;
+      return Math.abs(c.x - d.x) < 2 && (abaixo || acima);
+    })
+    .toBe(true);
+  await page.mouse.click(5, 5);
+  await expect(menu).toBeHidden();
+  await expect(campo).toHaveAttribute('aria-expanded', 'false');
+
+  // Teclado: abre na marcada, as setas só andam (não trocam o acesso), Esc volta ao campo.
+  await campo.focus();
+  await page.keyboard.press('Enter');
+  const carteira = menu.getByRole('menuitemradio', { name: 'Carteira' });
+  const todos = menu.getByRole('menuitemradio', { name: 'Todos os mentorados' });
+  await expect(carteira).toBeFocused();
+  await expect(carteira).toHaveAccessibleDescription(CARTEIRA_TEXTO);
+  await page.keyboard.press('ArrowDown');
+  await expect(todos).toBeFocused();
+  await expect(carteira).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('tooltip').filter({ hasText: 'Vê e cuida só' })).toBeHidden();
+  await expect(menu).toBeHidden();
+  await expect(campo).toBeFocused();
+  expect(await gravado()).toBe('CARTEIRA');
+
+  // Enter na outra opção escolhe.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(campo).toContainText('Todos os mentorados');
+  await expect.poll(gravado).toBe('TODOS');
+
+  // Tablet em pé: o menu não passa da borda do cartão, e rolar a página o fecha.
+  await page.setViewportSize({ width: 768, height: 600 });
+  await campo.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await campo.click();
+  const lista = page.locator('.pf-lista');
+  await expect
+    .poll(async () => {
+      const [c, d] = [(await lista.boundingBox())!, (await caixa.boundingBox())!];
+      return d.x >= c.x && d.x + d.width <= c.x + c.width;
+    })
+    .toBe(true);
+  await page.evaluate(() => scrollBy(0, -80));
+  await expect(menu).toBeHidden();
+
   // Em outro perfil o campo some.
   await page.getByLabel('Perfil de Pessoa Carteira').selectOption('OPERACAO');
-  await expect(linha.getByRole('radiogroup')).toHaveCount(0);
+  await expect(campo).toHaveCount(0);
+});
+
+test('No convite, as setas trocam o acesso marcado (escolha única do formulário)', async ({
+  page,
+}) => {
+  await abrirPerfis(page);
+  await page.getByRole('button', { name: 'Convidar', exact: true }).click();
+  const dlg = page.getByRole('dialog', { name: 'Convidar' });
+  await dlg.getByLabel('Perfil', { exact: true }).selectOption('ACOMPANHAMENTO');
+  const campo = dlg.getByRole('radiogroup', { name: 'Acessos' });
+  const todos = campo.getByRole('radio', { name: 'Todos os mentorados' });
+  await expect(todos).toHaveAccessibleDescription(TODOS_TEXTO);
+  await todos.focus();
+  await page.keyboard.press('ArrowUp');
+  const carteira = campo.getByRole('radio', { name: 'Carteira' });
+  await expect(carteira).toBeFocused();
+  await expect(carteira).toHaveAttribute('aria-checked', 'true');
+  await expect(todos).toHaveAttribute('aria-checked', 'false');
+});
+
+test('Na aba Perfis, os títulos ficam em cima dos campos, também para a Diretoria', async ({
+  page,
+  browser,
+}) => {
+  await abrirPerfis(page);
+  await convidar(page, 'Carteira');
+  for (const quem of ['duda', 'diretor'])
+    for (const largura of [1024, 1440]) {
+      const ctx = await browser.newContext({ viewport: { width: largura, height: 900 } });
+      const p = await ctx.newPage();
+      await entrar(p, quem);
+      await p.goto('/acompanhamento/configuracoes?aba=perfis');
+      const onde = `${quem} em ${largura}`;
+      const linha = p.locator('.pf').filter({ hasText: 'Pessoa Carteira' });
+      const caixa = async (l: Locator) => (await l.boundingBox())!;
+      /** A página entra animada: espera os dois pararem no mesmo lugar (1 px de folga). */
+      const alinhados = (a: Locator, b: Locator, eixo: 'x' | 'y', rotulo: string) =>
+        expect
+          .poll(async () => Math.abs((await caixa(a))[eixo] - (await caixa(b))[eixo]) <= 1, rotulo)
+          .toBe(true);
+      const perfil = p.getByLabel('Perfil de Pessoa Carteira');
+      await expect(perfil).toBeVisible();
+      await alinhados(p.locator('.pf-cab-perfil'), perfil, 'x', `${onde}: Perfil`);
+      const campo = campoDa(linha);
+      const titulo = p.locator('.pf-cab-acessos');
+      if (largura === 1440) {
+        // Com largura, uma linha só por pessoa: Acessos ao lado do Perfil, com o título da coluna.
+        await alinhados(titulo, campo, 'x', `${onde}: Acessos`);
+        await alinhados(perfil, campo, 'y', `${onde}: mesma linha`);
+      } else {
+        // Sem largura, embaixo do Perfil, com o nome dentro do campo.
+        await expect(titulo).toBeHidden();
+        await alinhados(perfil, campo, 'x', `${onde}: Acessos`);
+        await expect(campo).toHaveText(/Acessos\s*Carteira/);
+      }
+      await ctx.close();
+    }
 });

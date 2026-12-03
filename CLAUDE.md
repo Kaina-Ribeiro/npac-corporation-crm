@@ -644,20 +644,24 @@ alcance)` (5 argumentos; a de 4 mantém o alcance), por convite, aprovação, `P
   responsável (política da inscrição; API força no cadastro e dá 403 na troca; ficha `pode.responsavel`). Fila só "Minha"
   (API força `escopo`), CSV só da carteira (RLS), push "a todos do perfil" sem ela (`mentoria_destinatarios`,
   `mentoria_avisos_candidatos.acomp_todos`), inscrição tirada da carteira some na hora. `GET mentoria/eu` traz
-  `soCarteira`; `admin/users` e `/api/me` trazem `alcance`. Tela (desenho A, Gabriel 19/11): "Acessos" com as tags de
-  escolha única "Carteira" / "Todos os mentorados" na aba Perfis (linha, Convidar, pedido; `.acessos`/`.acesso-tag` em
-  `modulo.css`); nas listas, o selo "Acompanhamento" e a tag neutra "Carteira" ao lado (`.role-TAG`, `CargoTag`); no quadro
-  "Acessos", a frase do cargo com a tag (`FraseAcesso.tag`). Nunca "Acompanhamento · só a carteira" (reprovado).
-  Cada tag tem a dica do que o acesso permite (`ALCANCE_DICA`, Gabriel 19/11 "pode ser"): `ComDica`
-  (`components/dica.tsx`, visual do `.side-tip`, classe `.dica-tip`) abre no mouse, no foco do teclado e no toque (fica até
-  tocar fora, tocar de novo ou rolar), liga por `aria-describedby`, fica na camada `popover` (acima de janelinha) e nunca
-  passa da borda; a tag das listas é `TagAcesso` (`components/tag-acesso.tsx`). Nas tags de escolha, tocar já troca o acesso:
-  na tela de toque a dica não abre (`noToque={false}`) e a explicação da marcada fica escrita embaixo (`.acesso-texto`,
-  `pointer: coarse`; Gabriel 03/12/2026). `CargoTag` mora em `components/cargo-tag.tsx` (fora de `role-tag.tsx`, que
-  entra no JS de `/leads`). Extras por pessoa
+  `soCarteira`; `admin/users` e `/api/me` trazem `alcance`. Tela: nas listas, o selo "Acompanhamento"
+  e a tag neutra "Carteira" ao lado (`.role-TAG`, `CargoTag`); no quadro "Acessos", a frase do cargo com a tag
+  (`FraseAcesso.tag`). Nunca "Acompanhamento · só a carteira" (reprovado).
+  **Escolha "Acessos"** (opção A, Gabriel 03/12/2026; `components/acompanhamento/acessos.tsx`, CSS `.acs*` em `modulo.css`,
+  textos `ALCANCE_DICA`): quem dá o acesso lê as duas opções antes de escolher. Na aba Perfis, `AcessosCampo` é um campo
+  igual ao do Perfil com o acesso atual; tocar abre as duas explicadas (folha de baixo até 767 px, menu preso ao campo
+  depois; `<dialog>` com `menuitemradio`), só a escolha troca (setas, Esc, fora e rolar não mudam nada). Em "Convidar" e no pedido,
+  `AcessosOpcoes` deixa as duas abertas (`radiogroup`, setas trocam). A lista vira uma linha por pessoa, com a coluna
+  "Acessos", quando o cartão tem largura (container query `perfis`, não a da tela); sem ela o campo fica embaixo do Perfil
+  e, no tablet em pé, ao lado.
+  A tag das listas (`TagAcesso`, `components/tag-acesso.tsx`) explica com `ComDica` (`components/dica.tsx`, `.dica-tip`): abre
+  **embaixo** da tag, com bico, no mouse, no foco e no toque (fica até tocar fora, tocar de novo ou rolar), liga por
+  `aria-describedby`, na camada `popover`, sem passar da borda. `CargoTag` mora em `components/cargo-tag.tsx` (fora de
+  `role-tag.tsx`, que entra no JS de `/leads`). Extras por pessoa
   (ex.: Envios) ficam para quando houver o primeiro extra real. Rótulos e regra pura em `sh/alcance.ts`
   (`@npac/shared/alcance`, fora de `cargos.ts` pelo peso de `/leads`). Testes: `db/test/carteira.test.ts`,
-  `api/test/carteira.e2e.test.ts`, `e2e/acompanhamento-carteira.spec.ts`.
+  `api/test/carteira.e2e.test.ts`, `e2e/acompanhamento-carteira.spec.ts`, `e2e/mobile-layout-acessos.spec.ts` (iPhone);
+  capturas `CAPTURAS=<pasta> … e2e/capturas-carteira.spec.ts`.
 - **Pessoa em duas áreas** (NPAC-54, Fase 4, 19/11/2026): só a Diretoria põe, troca ou tira alguém de uma área, por
   `PUT admin/users/:id/areas/:area` (`{ cargo, head? }`; `head` só no Acompanhamento, ausente mantém) e
   `DELETE admin/users/:id/areas/:area` (`definirArea`/`removerArea` em `admin/users.ts`; a última área não sai, 400). O

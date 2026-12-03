@@ -952,7 +952,8 @@
   .pf-cab-pessoa {
     grid-column: 1 / 3;
   }
-  .pf-cab-perfil {
+  .pf-cab-perfil,
+  .pf-cab-acessos {
     display: none;
   }
   .pf-cab-admin {
@@ -1068,93 +1069,299 @@
   .pf-acoes:empty {
     display: none;
   }
-  /* Alcance (Fase 3B): "Todos os mentorados / Só a carteira", numa linha própria abaixo do perfil. */
-  .pf-alcance {
-    grid-column: 1 / -1;
+  /* "Acessos" (Fase 3B; opção A de 03/12/2026, `acessos.tsx`): no convite e no pedido, as duas opções
+     abertas, cada uma com o que libera; na lista, um campo como o do Perfil que abre as mesmas duas
+     (folha de baixo no celular, menu preso ao campo a partir de 768 px). Dourado = a marcada. */
+  .acs {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 10px;
+    flex-direction: column;
+    gap: 8px;
   }
-  .pf-alcance > span {
-    font-size: 12px;
+  .acs-rotulo {
+    font-size: 14px;
     font-weight: 600;
     color: var(--ink2);
   }
-  /* "Acessos" (Fase 3B, desenho A): tags de escolha única. Marcada = seleção dourada com ✓; a outra,
-     só a borda. Desativada mantém o texto inteiro (sem cinza sobre cinza). */
-  .acessos {
+  .acs-lista {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    flex-direction: column;
+    border-radius: 14px;
+    background: var(--fill);
+    box-shadow: inset 0 0 0 0.5px var(--fill-line);
   }
-  .acesso-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 28px;
-    padding: 0 11px;
-    border-radius: 999px;
-    border: 1px solid color-mix(in srgb, var(--ink2) 32%, transparent);
+  .acs-op {
+    position: relative;
+    flex: 1 1 0;
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    padding: 12px 14px;
+    border: 0;
+    border-radius: 14px;
     background: transparent;
-    color: var(--ink2);
-    font-size: 12.5px;
-    font-weight: 600;
-    white-space: nowrap;
+    color: var(--ink);
+    text-align: left;
     cursor: pointer;
-    transition:
-      background-color 0.15s ease,
-      border-color 0.15s ease,
-      color 0.15s ease,
-      transform 0.1s ease;
+    transition: background-color var(--dur-fast);
   }
-  .acesso-tag svg {
-    width: 12px;
-    height: 12px;
+  .acs-op + .acs-op::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 48px;
+    right: 0;
+    height: 1px;
+    background: var(--line);
+  }
+  .acs-op b {
+    display: block;
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .acs-op small {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ink2);
+    text-wrap: pretty;
+  }
+  .acs-bola {
+    width: 22px;
+    height: 22px;
+    margin-top: -1px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink2) 70%, transparent);
+    transition:
+      background-color var(--dur-fast),
+      box-shadow var(--dur-fast);
+  }
+  .acs-bola svg {
+    width: 14px;
+    height: 14px;
     fill: none;
-    stroke: currentColor;
+    stroke: #fff;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+  }
+  .acs-op[aria-checked='true'] .acs-bola {
+    background: var(--gold-deep);
+    box-shadow: none;
+  }
+  .acs-op[aria-checked='true'] .acs-bola svg {
+    opacity: 1;
+  }
+  .acs-op:focus-visible {
+    outline: 2px solid var(--gold-deep);
+    outline-offset: -2px;
+  }
+  .acs-op:active {
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+  @media (hover: hover) {
+    .acs-op:hover {
+      background: color-mix(in srgb, var(--ink) 4%, transparent);
+    }
+  }
+
+  .acs-campo {
+    min-width: 0;
+  }
+  .acs-campo > button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .acs-campo > button > span {
+    color: var(--ink2);
+  }
+  .acs-campo > button > b {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 400;
+    text-align: right;
+  }
+  .acs-campo > button > svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: var(--ink2);
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
+    transition: rotate var(--dur) var(--ease-out);
   }
-  .acesso-tag[aria-checked='true'] {
-    background: var(--tag-gold-bg);
-    border-color: color-mix(in srgb, var(--gold-deep) 50%, transparent);
-    color: var(--tag-gold);
+  .acs-campo > button[aria-expanded='true'] > svg {
+    rotate: 180deg;
   }
-  .acesso-tag:not(:disabled, [aria-checked='true']):hover {
-    background: rgba(120, 120, 128, 0.1);
-    color: var(--ink);
+  .acs-campo > button[aria-expanded='true'],
+  .acs-campo > button:focus-visible {
+    outline: none;
+    box-shadow:
+      inset 0 0 0 1px var(--gold-ring),
+      0 0 0 4px rgba(194, 146, 46, 0.18);
   }
-  .acesso-tag:not(:disabled):active {
-    transform: scale(0.97);
+  .acs-campo > button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
   }
-  .acesso-tag:focus-visible {
-    outline: 2px solid var(--gold-deep);
-    outline-offset: 2px;
-  }
-  .acesso-tag:disabled {
-    cursor: default;
-  }
-  /* O que o acesso marcado libera: só na tela de toque (no computador é a dica do mouse). */
-  .acesso-texto {
-    display: none;
-    flex-basis: 100%;
-    margin: 0;
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--ink2);
-  }
+  /* Na tela de toque, a mesma altura e letra do select do Perfil. */
   @media (pointer: coarse) {
-    .acesso-texto {
-      display: block;
+    .acs-campo > button {
+      font-size: 16px;
     }
   }
-  .pf .pf-alcance {
+
+  .acs-menu {
+    width: 100vw;
+    max-width: none;
+    max-height: 88dvh;
+    margin: auto 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 26px 26px 0 0;
+    color: var(--ink);
+    background: var(--bg);
+    box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, 0.45);
+  }
+  .acs-menu::backdrop {
+    background: rgba(10, 10, 14, 0.38);
+  }
+  .acs-menu:not([open]),
+  .acs-menu[data-closing] {
+    scale: 1;
+    translate: 0 40px;
+  }
+  @starting-style {
+    .acs-menu[open] {
+      scale: 1;
+      translate: 0 40px;
+    }
+  }
+  .acs-corpo {
+    padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+  .acs-corpo::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 5px;
+    margin: 0 auto 14px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--ink2) 35%, transparent);
+  }
+  .acs-corpo header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 4px 14px;
+  }
+  .acs-corpo header b {
+    min-width: 0;
+    font-size: 18px;
+    line-height: 23px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 768px) {
+    /* Menu preso ao campo, no visual da lista dos selects (`::picker(select)`). */
+    .acs-menu {
+      position: fixed;
+      inset: var(--acs-top, 0) auto auto var(--acs-left, 0);
+      /* Da largura do campo, como a lista dos selects, e nunca estreito para as explicações. */
+      width: max(330px, var(--acs-larg, 0px));
+      margin: 0;
+      border-radius: 16px;
+      background: var(--gl-solid);
+      box-shadow:
+        var(--glhi),
+        0 0 0 0.5px var(--line),
+        0 22px 48px -16px rgba(0, 0, 0, 0.36);
+    }
+    .acs-menu::backdrop {
+      background: transparent;
+    }
+    .acs-menu:not([open]),
+    .acs-menu[data-closing] {
+      translate: 0 -4px;
+    }
+    @starting-style {
+      .acs-menu[open] {
+        translate: 0 -4px;
+      }
+    }
+    .acs-corpo {
+      padding: 6px;
+    }
+    .acs-corpo::before,
+    .acs-corpo header {
+      display: none;
+    }
+    .acs-menu .acs-lista {
+      gap: 2px;
+      background: transparent;
+      box-shadow: none;
+    }
+    .acs-menu .acs-op {
+      padding: 10px 12px;
+      border-radius: 10px;
+    }
+    .acs-menu .acs-op + .acs-op::before {
+      display: none;
+    }
+    .acs-menu .acs-op[aria-checked='true'] {
+      background: color-mix(in srgb, var(--gold) 16%, transparent);
+    }
+    /* Pedido de acesso: a linha é larga, as duas opções ficam lado a lado. */
+    .pf-pedido .acs-lista {
+      flex-direction: row;
+    }
+    .pf-pedido .acs-op + .acs-op::before {
+      top: 12px;
+      bottom: 12px;
+      left: 0;
+      right: auto;
+      width: 1px;
+      height: auto;
+    }
+  }
+  .pf-pedido .acs {
+    grid-column: 1 / -1;
+  }
+  .pf .acs-campo {
+    grid-column: 1 / -1;
     grid-row: 3;
   }
-  .pf:has(.pf-alcance) .pf-acoes {
+  .pf:has(.acs-campo) .pf-acoes {
     grid-row: 4;
+  }
+  /* Tablet em pé: Perfil e Acessos lado a lado, metade do card cada um. */
+  @media (min-width: 768px) and (max-width: 1023.98px) {
+    .pf select,
+    .pf .acs-campo {
+      grid-row: 2;
+      width: calc(50% - 6px);
+    }
+    .pf .acs-campo {
+      justify-self: end;
+    }
+    .pf:has(.acs-campo) .pf-acoes {
+      grid-row: 3;
+    }
   }
   .pf-acoes small {
     font-size: 12px;
@@ -1717,6 +1924,11 @@
     .pf {
       grid-template-columns: 40px minmax(0, 1fr) 200px 224px auto;
     }
+    /* A Diretoria tem a coluna do interruptor, de largura fixa: com `auto`, o título comprido dela
+       empurrava só o cabeçalho e "Perfil" saía de cima dos campos. O título usa também a das ações. */
+    .com-admin .pf {
+      grid-template-columns: 40px minmax(0, 1fr) 200px 224px 52px;
+    }
     .pf select {
       grid-column: 3;
       grid-row: 1;
@@ -1726,12 +1938,12 @@
       grid-row: 1;
       justify-content: flex-end;
     }
-    /* Alinhado à caixa do cargo, logo abaixo dela. */
-    .pf .pf-alcance {
+    /* Sem largura para a coluna própria: embaixo do perfil, da largura dele e das ações. */
+    .pf .acs-campo {
       grid-column: 3 / 5;
       grid-row: 2;
     }
-    .pf:has(.pf-alcance) .pf-acoes {
+    .pf:has(.acs-campo) .pf-acoes {
       grid-row: 1;
     }
     .pf-acoes:empty {
@@ -1750,7 +1962,7 @@
       grid-column: 3;
     }
     .pf-cab-admin {
-      grid-column: 5;
+      grid-column: 4 / 6;
       max-width: none;
     }
     .pf-pedido {
@@ -1759,6 +1971,70 @@
     .pf-pedido select,
     .pf-pedido-bt {
       grid-column: auto;
+    }
+  }
+  /* Uma linha por pessoa, com a coluna "Acessos" ao lado do Perfil, quando o card tem largura (a barra
+     lateral aberta ou recolhida muda isso, por isso a medida é do card). A Diretoria tem uma coluna a
+     mais (Admin do Acompanhamento) e precisa de mais espaço. */
+  .pf-lista {
+    container: perfis / inline-size;
+  }
+  @container perfis (min-width: 940px) {
+    .pf-lista:not(.com-admin) {
+      .pf {
+        grid-template-columns: 40px minmax(0, 1fr) 190px 200px 210px;
+      }
+      .pf .acs-campo {
+        grid-column: 4;
+        grid-row: 1;
+      }
+      .pf .pf-acoes {
+        grid-column: 5;
+        grid-row: 1;
+      }
+      .pf-cab-acessos {
+        display: block;
+        grid-column: 4;
+      }
+      /* O título da coluna já diz "Acessos": o campo mostra só a escolha. */
+      .acs-campo > button > span {
+        display: none;
+      }
+      .acs-campo > button > b {
+        text-align: left;
+      }
+    }
+  }
+  @container perfis (min-width: 1010px) {
+    .pf-lista.com-admin {
+      .pf {
+        grid-template-columns: 40px minmax(0, 1fr) 190px 200px 210px 52px;
+      }
+      .pf .acs-campo {
+        grid-column: 4;
+        grid-row: 1;
+      }
+      .pf .pf-acoes {
+        grid-column: 5;
+        grid-row: 1;
+      }
+      .pf-admin {
+        grid-column: 6;
+      }
+      .pf-cab-admin {
+        grid-column: 5 / 7;
+      }
+      .pf-cab-acessos {
+        display: block;
+        grid-column: 4;
+      }
+      /* O título da coluna já diz "Acessos": o campo mostra só a escolha. */
+      .acs-campo > button > span {
+        display: none;
+      }
+      .acs-campo > button > b {
+        text-align: left;
+      }
     }
   }
   @media (min-width: 768px) {

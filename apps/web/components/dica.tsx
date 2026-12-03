@@ -21,23 +21,23 @@ export type AlvoDaDica = {
   onBlur: (e: FocusEvent<HTMLElement>) => void;
 };
 
-const MARGEM = 8;
-const DISTANCIA = 8;
+const MARGEM = 12;
+const DISTANCIA = 9;
+/** Quanto a dica começa antes do alvo: o texto dela alinha com o texto da etiqueta. */
+const RECUO = 6;
 
 /**
- * Dica curta ao passar o mouse, no foco do teclado e no toque, no visual do tooltip do trilho
- * (`.side-tip`). No toque fica aberta, para dar tempo de ler: fecha ao tocar fora, tocar de novo no alvo
- * ou rolar. Fica na camada de cima do navegador (`popover`), acima de janelinha, e nunca passa da borda
- * da tela: acima do alvo, ou abaixo se não couber. O texto também é a descrição acessível do alvo
- * (`aria-describedby`), aberta ou não. `noToque={false}`: alvo em que tocar já faz outra coisa.
+ * Dica curta ao passar o mouse, no foco do teclado e no toque: balão na cor do tema, com o bico no alvo.
+ * No toque fica aberta, para dar tempo de ler: fecha ao tocar fora, tocar de novo no alvo ou rolar. Fica
+ * na camada de cima do navegador (`popover`), acima de janelinha, e nunca passa da borda da tela: abaixo do
+ * alvo (sem cobrir o nome ao lado dele), ou acima se não couber. O texto também é a descrição acessível do
+ * alvo (`aria-describedby`), aberta ou não.
  */
 export function ComDica({
   texto,
-  noToque = true,
   children,
 }: {
   texto: string;
-  noToque?: boolean;
   children: (alvo: AlvoDaDica) => ReactElement;
 }) {
   const id = useId();
@@ -65,13 +65,15 @@ export function ComDica({
     if (camada && !d.matches(':popover-open')) d.showPopover();
     const r = el.getBoundingClientRect();
     const { width, height } = d.getBoundingClientRect();
-    const acima = r.top - height - DISTANCIA;
-    const top = acima >= MARGEM ? acima : r.bottom + DISTANCIA;
-    const centro = r.left + r.width / 2 - width / 2;
-    const left = Math.min(Math.max(centro, MARGEM), window.innerWidth - width - MARGEM);
-    d.style.top = `${Math.round(top)}px`;
-    d.style.left = `${Math.round(left)}px`;
-    d.dataset.lado = top >= r.bottom ? 'baixo' : 'cima';
+    const abaixo = r.bottom + DISTANCIA;
+    const cabe = abaixo + height <= window.innerHeight - MARGEM;
+    const left = Math.round(
+      Math.max(MARGEM, Math.min(r.left - RECUO, window.innerWidth - width - MARGEM)),
+    );
+    d.style.top = `${Math.round(cabe ? abaixo : r.top - height - DISTANCIA)}px`;
+    d.style.left = `${left}px`;
+    d.style.setProperty('--bico', `${Math.round(r.left + r.width / 2 - left)}px`);
+    d.dataset.lado = cabe ? 'baixo' : 'cima';
   }, [aberta]);
 
   // Rolar, Esc ou tocar fora fecham.
@@ -98,7 +100,7 @@ export function ComDica({
         onPointerLeave: (e) => e.pointerType === 'mouse' && fechar(),
         // Ao soltar, não ao encostar: começar a rolar com o dedo na tag não abre.
         onPointerUp: (e) => {
-          if (e.pointerType === 'mouse' || !noToque) return;
+          if (e.pointerType === 'mouse') return;
           if (aberta) fechar();
           else abrir(e.currentTarget);
         },
