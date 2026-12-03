@@ -44,8 +44,17 @@ async function abrirGeral(page: Page) {
   await page.getByRole('button', { name: /^Geral/ }).click();
   await expect(naConversa(page, 'Última do Igor')).toBeVisible();
 }
-/** A caixa inteira dentro da tela. */
+/** Menu, barra e janela abrem crescendo: medir antes de acabar dá uma caixa menor que a de verdade. */
+const parado = (alvo: Locator) =>
+  alvo.evaluate(async (el) => {
+    const finitas = el
+      .getAnimations({ subtree: true })
+      .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.allSettled(finitas.map((a) => a.finished));
+  });
+/** A caixa inteira dentro da tela, já parada. */
 async function cabe(page: Page, alvo: Locator, onde: string) {
+  await parado(alvo);
   await expect
     .poll(
       () =>
@@ -83,6 +92,8 @@ const aVista = (page: Page, texto: string) =>
   });
 
 test('menu e confirmação cabem na tela, com toques de 44 px', async ({ page }) => {
+  // Quatro larguras, duas mensagens em cada: no CI chegava a 27 dos 30 s.
+  test.slow();
   await abrirGeral(page);
   for (const [width, height] of TELAS) {
     await page.setViewportSize({ width, height });
