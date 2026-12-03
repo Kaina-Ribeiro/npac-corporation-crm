@@ -409,7 +409,7 @@ export function DailyBars({
       {h && hover !== null && (
         <div
           role="status"
-          className="glass-card pointer-events-none absolute top-0 z-10 p-2 text-xs"
+          className="glass-card pointer-events-none absolute top-0 z-10 p-2 text-xs backdrop-blur-xl"
           style={{
             left: `${((L + hover * slot) / W) * 100}%`,
             transform: `translateX(${hover > daily.length / 2 ? '-105%' : '5%'})`,
