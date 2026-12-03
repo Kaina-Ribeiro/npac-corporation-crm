@@ -24,6 +24,8 @@ import { lockLead } from '../leads/lead-mutations.service.js';
 import {
   applyNoShowNext,
   checkNoShowNext,
+  checkRescheduledNext,
+  leaveAgendado,
   moveToAgendado,
   type NoShowNext,
 } from '../leads/next-step.js';
@@ -47,7 +49,7 @@ type MeetingChange = {
   closerId?: string;
   outcome?: MeetingOutcome;
   cancel?: true;
-  /** NPAC-91: o próximo passo do No-show (SDR do lead e liderança). */
+  /** Próximo passo do No-show (NPAC-91) ou a nova data do Remarcado (NPAC-107): SDR do lead e liderança. */
   next?: NoShowNext;
 };
 
@@ -259,10 +261,11 @@ export class MeetingsService {
       // O mesmo resultado de novo mudaria só o dia do ganho (NPAC-82).
       if (old.outcome && input.outcome === old.outcome)
         throw new ConflictException('A reunião já está com esse resultado');
-      if (input.next && input.outcome !== 'NO_SHOW')
-        throw new BadRequestException('O próximo passo vale só para o No-show.');
+      if (input.next && input.outcome !== 'NO_SHOW' && input.outcome !== 'RESCHEDULED')
+        throw new BadRequestException('O próximo passo vale só para o No-show e o Remarcado.');
       // NPAC-91: no-show é resultado da reunião, não etapa; o lead segue pelo próximo passo.
       if (input.outcome === 'NO_SHOW') checkNoShowNext(u, lead, input.next);
+      if (input.outcome === 'RESCHEDULED') await checkRescheduledNext(tx, u, lead, input.next);
       if (input.scheduledAt) await assertNoMeetingAt(tx, old.leadId, input.scheduledAt, id);
       if (input.closerId) {
         if (!isLeader(u.role)) throw new ForbiddenException();
@@ -300,9 +303,11 @@ export class MeetingsService {
         Object.keys(patch).filter((k) => !['version', 'updatedAt', 'outcomeAt'].includes(k)),
         id,
       );
-      if (input.cancel) await cancelMeeting(tx, id, old.version);
-      else await tx.update(meetings).set(patch).where(eq(meetings.id, id));
-      if (input.outcome === 'NO_SHOW')
+      if (input.cancel) {
+        await leaveAgendado(tx, u, lead, id);
+        await cancelMeeting(tx, id, old.version);
+      } else await tx.update(meetings).set(patch).where(eq(meetings.id, id));
+      if (input.outcome === 'NO_SHOW' || (input.outcome === 'RESCHEDULED' && input.next))
         await applyNoShowNext(tx, u, lead, input.next, ({ at, closerId }) =>
           scheduleMeeting(tx, u, { leadId: lead.id, closerId, scheduledAt: at, origin: 'FOLLOW' }),
         );

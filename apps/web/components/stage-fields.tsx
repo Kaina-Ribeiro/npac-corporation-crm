@@ -59,6 +59,7 @@ export function StageFields({
   role,
   lead,
   meetingDone = false,
+  canceling,
 }: {
   stage: string;
   /** A etapa vai mudar (ou é o cadastro): só então a reunião é pedida. */
@@ -70,6 +71,8 @@ export function StageFields({
   lead?: StageFieldsLead;
   /** O lead já tem reunião realizada: Agendou Pagamento não pede a que já aconteceu (NPAC-65). */
   meetingDone?: boolean;
+  /** Frase das reuniões que a ida para Sem Perfil cancela (`cancelNotice`, NPAC-107 "3A"). */
+  canceling?: string;
 }) {
   const kind = stageFieldsKind(stage);
   // Valores atuais só valem na própria etapa (ao sair, a API apaga pagamento e motivo).
@@ -85,13 +88,13 @@ export function StageFields({
     if (!changed) return null;
     if (openMeeting)
       return (
-        <p className="self-end pb-3 text-sm text-ink2" role="status">
+        <p className="w-full self-end pb-3 text-sm text-ink2" role="status">
           {openMeetingText(openMeeting)}
         </p>
       );
     if (role === 'CLOSER')
       return (
-        <p className="self-end pb-3 text-sm text-ink2" role="status">
+        <p className="w-full self-end pb-3 text-sm text-ink2" role="status">
           A reunião é agendada pelo SDR ou pela liderança.
         </p>
       );
@@ -211,6 +214,11 @@ export function StageFields({
               autoFocus={changed || lead?.lostReason !== 'OUTRO'}
             />
           </Field>
+        )}
+        {changed && canceling && (
+          <p className="w-full self-end pb-3 text-sm text-ink2" role="status">
+            {canceling}
+          </p>
         )}
       </>
     );
@@ -427,7 +435,7 @@ function SdrPaymentFields({
   const [paid, setPaid] = useState(keep && Boolean(lead?.paymentEntryPaid));
   if (keep && lead?.paymentProductId && !lead.paymentToComplete)
     return (
-      <p className="self-end pb-3 text-sm text-ink2" role="status">
+      <p className="w-full self-end pb-3 text-sm text-ink2" role="status">
         O closer já completou este pagamento.
       </p>
     );

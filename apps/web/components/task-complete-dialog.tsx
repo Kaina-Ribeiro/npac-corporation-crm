@@ -3,6 +3,7 @@ import type { LeadCatalog, MeetingDTO } from '@npac/shared';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { brasiliaInput, clientApi } from '@/lib/client-api';
 import { closeWithMotion } from '@/lib/dialog-motion';
+import { cancelNotice, meetingWhen, openMeetingsOf } from '@/lib/open-meetings';
 import { toBrasiliaInput } from '@/lib/stage-fields';
 import { button, control, Field, FormError, quietButton } from './crm-ui';
 import { showToast } from './toast';
@@ -32,15 +33,6 @@ const AT_LABEL: Record<Exclude<Next, 'LOST'>, string> = {
 };
 
 /** "sex., 27/11, 18:00": a reunião já marcada (NPAC-81). */
-const meetingWhen = (at: string) =>
-  new Date(at).toLocaleString('pt-BR', {
-    timeZone: 'America/Sao_Paulo',
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 /** Valor do rádio para marcar outra reunião em vez de usar a que existe. */
 const NEW_MEETING = 'new';
 
@@ -90,11 +82,7 @@ export function TaskCompleteDialog({
     clientApi<MeetingDTO[]>(`/api/meetings?leadId=${task.leadId}`)
       .then((ms) => {
         if (!alive) return;
-        const open = ms
-          .filter(
-            (m) => !m.canceledAt && !m.outcome && new Date(m.scheduledAt).getTime() > Date.now(),
-          )
-          .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+        const open = openMeetingsOf(ms);
         setOpenMeetings(open);
         if (open[0]) setMeetingChoice(open[0].id);
       })
@@ -269,10 +257,7 @@ export function TaskCompleteDialog({
         {next === 'LOST' && (
           // 7A (Igor, 30/11/2026): a reunião marcada do lead é cancelada.
           <p className="text-sm text-ink2" role="status">
-            O lead vai para Sem Perfil.
-            {openMeetings && openMeetings.length > 0
-              ? ` ${openMeetings.length > 1 ? 'As reuniões marcadas serão canceladas' : 'A reunião marcada será cancelada'}: ${openMeetings.map((m) => meetingWhen(m.scheduledAt)).join(', ')}.`
-              : ''}
+            O lead vai para Sem Perfil. {cancelNotice(openMeetings ?? [])}
           </p>
         )}
         {next &&

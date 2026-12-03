@@ -22,6 +22,7 @@ import { activityFields } from '@/lib/activity-text';
 import { confirmLeaveSale } from '@/lib/leave-sale';
 import { useReminderClock } from '@/lib/alerts';
 import { brasiliaInput, clientApi } from '@/lib/client-api';
+import { cancelNotice, openMeetingsOf } from '@/lib/open-meetings';
 import {
   nextContactLabel,
   readStageFields,
@@ -41,7 +42,7 @@ import { TaskCompleteButton } from './task-complete-button';
 import { useCrmRefresh } from './shell/live-updates';
 import type { NoShowMeeting } from './no-show-dialog';
 
-/** NPAC-91: o próximo passo do No-show, baixado só quando abre. */
+/** NPAC-91: o próximo passo do No-show (e a nova data do Remarcado, NPAC-107), baixado só quando abre. */
 const NoShowDialog = dynamic(() => import('./no-show-dialog').then((m) => m.NoShowDialog), {
   ssr: false,
 });
@@ -227,9 +228,8 @@ export function LeadDetail({
   // lança com o horário passado e ela entra realizada.
   const [alreadyDone, setAlreadyDone] = useState(false);
   const canLogDone = isLeader(me.role) || papel === 'SDR';
-  const open = meetings.find(
-    (m) => !m.canceledAt && !m.outcome && new Date(m.scheduledAt).getTime() > Date.now(),
-  );
+  const marked = openMeetingsOf(meetings);
+  const open = marked[0];
   const openMeeting = open
     ? { scheduledAt: open.scheduledAt, closerName: person(open.closerId) }
     : null;
@@ -243,11 +243,17 @@ export function LeadDetail({
   // Item 13: quem completa é o closer escolhido pelo SDR, ou a liderança.
   const canComplete = lead.paymentToComplete && (isLeader(me.role) || lead.closer?.id === me.id);
   // Closer que só vê o lead pelo Agendou Pagamento o perde ao tirá-lo da etapa: volta ao Pipeline.
-  const keepsLead =
-    papel !== 'CLOSER' ||
-    meetings.some((m) => m.closerId === me.id && !m.canceledAt) ||
-    Boolean(deals?.some((d) => !d.reversedAt));
-  const afterMove = () => (keepsLead ? router.refresh() : router.push('/pipeline'));
+  // Também quando a reunião dele é a que sai: cancelada, ou a marcada na ida para Sem Perfil (NPAC-107).
+  const afterCanceling = (canceled: MeetingDTO[], stays = false) => {
+    const keepsLead =
+      stays ||
+      papel !== 'CLOSER' ||
+      meetings.some((m) => m.closerId === me.id && !m.canceledAt && !canceled.includes(m)) ||
+      Boolean(deals?.some((d) => !d.reversedAt));
+    if (keepsLead) router.refresh();
+    else router.push('/pipeline');
+  };
+  const afterMove = () => afterCanceling(moveTo === 'PERDIDO' ? marked : []);
   // Marcar venda (NPAC-48): depois da reunião realizada mais recente, pelo SDR do lead ou a liderança.
   const lastDone = meetings
     .filter((m) => !m.canceledAt && m.outcome === 'DONE')
@@ -412,6 +418,7 @@ export function LeadDetail({
               openMeeting={openMeeting}
               saleHint={saleHint}
               meetingDone={Boolean(lastDone)}
+              canceling={cancelNotice(marked)}
             />
           </div>
         </details>
@@ -487,6 +494,7 @@ export function LeadDetail({
                 role={papel}
                 lead={lead}
                 meetingDone={Boolean(lastDone)}
+                canceling={cancelNotice(marked)}
               />
               <div className="flex gap-2">
                 {!moveBlocked && (
@@ -724,8 +732,13 @@ export function LeadDetail({
                             className={quietButton}
                             disabled={busy}
                             onClick={() => {
-                              // NPAC-91: o SDR e a liderança escolhem o próximo passo do No-show.
-                              if (outcome === 'NO_SHOW' && papel !== 'CLOSER') {
+                              // NPAC-91: o SDR e a liderança escolhem o próximo passo do No-show. NPAC-107:
+                              // o Remarcado pede a nova data, a não ser que ela já esteja marcada.
+                              const rescheduled = outcome === 'RESCHEDULED';
+                              if (
+                                papel !== 'CLOSER' &&
+                                (outcome === 'NO_SHOW' || (rescheduled && !open))
+                              ) {
                                 setNoShow({
                                   id: m.id,
                                   version: m.version,
@@ -733,6 +746,7 @@ export function LeadDetail({
                                   leadName: lead.name,
                                   scheduledAt: m.scheduledAt,
                                   closerId: m.closerId,
+                                  rescheduled,
                                 });
                                 return;
                               }
@@ -753,9 +767,18 @@ export function LeadDetail({
                         className={quietButton}
                         disabled={busy}
                         onClick={() =>
-                          void mutate(`/api/meetings/${m.id}/cancel`, 'POST', {
-                            version: m.version,
-                          })
+                          void mutate(
+                            `/api/meetings/${m.id}/cancel`,
+                            'POST',
+                            { version: m.version },
+                            // O closer do pagamento ou da venda a registrar continua com o lead.
+                            () =>
+                              afterCanceling(
+                                [m],
+                                lead.closer?.id === me.id &&
+                                  ['AGENDOU_PAGAMENTO', 'VENDA'].includes(lead.stageKey),
+                              ),
+                          )
                         }
                       >
                         Cancelar reunião

@@ -35,6 +35,7 @@ import { logDoneMeeting, scheduleMeeting } from '../meetings/meetings.service.js
 import { ReminderScheduler } from '../push/reminders.js';
 import { recordActivity } from './activity.js';
 import { LeadsRepository } from './leads.repository.js';
+import { cancelOpenMeetings, moveOpenTasks } from './next-step.js';
 import { directSalePartial, recordSaleMark, type SaleMethodKey } from './sale-mark.js';
 import type { RequestMeta } from './leads.service.js';
 import {
@@ -241,12 +242,18 @@ export class LeadMutationsService {
       if (!comoCloser) await recordActivity(tx, u, id, kind, fields, undefined, meta);
       if (stage.notifyCloser)
         await recordActivity(tx, u, id, 'payment.pending', [], undefined, meta);
+      // Trocou o SDR: as tarefas abertas do antigo vão junto (NPAC-107, "4A").
+      if (patch.sdrId && patch.sdrId !== old.sdrId)
+        await moveOpenTasks(tx, old.sdrId, patch.sdrId, id);
       // Mesma transação: se a reunião falhar, a etapa não muda.
       if (stage.meeting) await scheduleMeeting(tx, u, { leadId: id, ...stage.meeting });
-      return { id, version: old.version + 1, scheduled: Boolean(stage.meeting) };
+      // Sem Perfil cancela a reunião marcada (NPAC-107, "3A"), como o "Lead perdido".
+      const canceled =
+        stageChanged && target === 'PERDIDO' ? await cancelOpenMeetings(tx, u, id, meta) : 0;
+      return { id, version: old.version + 1, agenda: Boolean(stage.meeting) || canceled > 0 };
     });
     // Depois do commit, como no POST /meetings.
-    if (result.scheduled) void this.reminders.rearm();
+    if (result.agenda) void this.reminders.rearm();
     return { id: result.id, version: result.version };
   }
 
