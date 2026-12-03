@@ -70,7 +70,7 @@ sourceOther? }`; refaz a leitura na transação com os locks do cadastro, pula q
   Acima de 1024 px nada muda. O JS de `/leads` ficou no teto (149,99 KB): código novo na casca pesa contra o limite · Sair no celular (17/11/2026): o mesmo cartão `shell/conta-card.tsx` (foto, nome, cargo,
   Meu perfil, Sair) no topo do `/mais` e do `/acompanhamento/mais`; nada de outro Sair nessas telas (e2e `e2e/sair.spec.ts`) · classes de botão `lib/button.ts` · dropdown (todos os `<select>`) com o visual do CRM só por CSS
   (`appearance: base-select` + `::picker(select)` no fim de `globals.css`; Safari fica com o do
-  sistema; Lightning CSS não aceita pseudo-classe depois de `::picker`, use `select:open::picker(select)`) · vidro (`.glass`, `.glass-card`, `.ac .card`): `-webkit-backdrop-filter` sempre **antes** de `backdrop-filter`, também nos `none`; na ordem contrária o Lightning CSS do build descarta a linha sem prefixo e o Chrome/Android ficam sem desfoque (NPAC-69, e2e `e2e/vidro.spec.ts` lê o valor calculado no build); o vidro também cria contexto de empilhamento e é a referência de `position: fixed` dos filhos: menu aberto dentro dele (`details[open]`, `aria-expanded`) sobe o card com `z-index: 5` (`globals.css`, `modulo.css`), e popup novo dentro de vidro usa `<dialog>`/popover ou essa regra · login,
+  sistema; Lightning CSS não aceita pseudo-classe depois de `::picker`, use `select:open::picker(select)`) · vidro: **desfoque só em quem flutua com conteúdo passando por trás** (`.glass`: barras do celular; menus, janelinhas, controles do Chat; card na mão no Dashboard); card de conteúdo (`.glass-card`, `.ac .card`) e barra lateral são translúcidos sem desfoque (NPAC-106, item Rolagem leve); `-webkit-backdrop-filter` sempre **antes** de `backdrop-filter`, também nos `none`; na ordem contrária o Lightning CSS do build descarta a linha sem prefixo e o Chrome/Android ficam sem desfoque (NPAC-69, e2e `e2e/vidro.spec.ts` lê o valor calculado no build); o vidro também cria contexto de empilhamento (no card, por `isolation: isolate`) e, onde há desfoque, é a referência de `position: fixed` dos filhos: menu aberto dentro dele (`details[open]`, `aria-expanded`) sobe o card com `z-index: 5` (`globals.css`, `modulo.css`), e popup novo dentro de vidro usa `<dialog>`/popover ou essa regra · login,
   pedir acesso, esqueci a senha (`/login/esqueci`, `/login/nova-senha`) `web/components/login/*` · **duas telas de
   entrada** (NPAC-52, 18/11/2026): `/login` (CRM, noite) e `/login/acompanhamento` (+ `/solicitar`, `/esqueci`;
   "ouro líquido de dia"), mesmas páginas (`login/pages.tsx`) com textos, endereço e destino em `login/area.ts`
@@ -270,11 +270,22 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   redesenham a camada inteira a cada quadro (~900 repinturas por segundo). Um script embutido no HTML pelo layout raiz
   (`lib/rolando.ts`, com o nonce da CSP, **fora dos pacotes de JS**) marca o `<html>` com `data-rolando` enquanto o conteúdo rola
   e até 300 ms depois; `html[data-rolando] main *:not(:focus-visible)` (`globals.css`, só com mouse) deixa o conteúdo sem
-  transição nesse intervalo: o hover troca na hora, sem animar. Rolagem de fora do `<main>` (a barra lateral) não liga a
+  transição nesse intervalo. Rolagem de fora do `<main>` (a barra lateral) não liga a
   marca e o controle com foco do teclado segue animando o anel. e2e que lê `transition` de algo do conteúdo logo depois
   de rolar o conteúdo espera `html:not([data-rolando])` antes. Nada muda no clique nem no arrastar. Efeito de hover novo: **transição**,
   nunca `@keyframes` (a regra não cobre), e nada que anime sozinho com a tela parada. Rolar não pode iniciar animação
   (e2e `e2e/rolagem-leve.spec.ts`). Medir a GPU de verdade: `apps/web/scripts/gpu-rolagem.mjs` (Comandos).
+  **Segunda rodada (03/12/2026, o grosso do gasto):** tirar só a animação quase não mudou a GPU; o que pesava era refeito a
+  cada quadro da rolagem. (1) **Fundo:** o degradê mora em `body::before` (`position: fixed`, camada própria); nunca
+  `background-attachment: fixed`. (2) **Desfoque:** nenhum elemento que rola com a página tem `backdrop-filter` (atrás dele só
+  há o degradê, e desfocar um degradê dá o mesmo degradê; eram até 14 desfoques de 30 px por quadro no Dashboard); a cor que o
+  `saturate` dava está pintada em `--wash`, `--gl2`, `--gl-liquid` e, na barra lateral, `--wash-vivo`. (3) **Hover:** o passo do
+  build `apps/web/postcss-hover-parado.mjs` (em `postcss.config.mjs`) põe em **toda** regra `:hover`, a do `.css` e a do
+  Tailwind, a condição "a página não está rolando" (`data-rolando`): o hover some ao rolar e volta 300 ms depois; regra nova
+  já sai certa, não escreva a condição à mão. Os gráficos (`main svg[role='img']`) não abrem a dica enquanto rola. (4) Área com
+  rolagem própria e fundo translúcido usa `.scroll-thin` (camada própria). Medido na placa integrada (AMD, 1920x1080, antes →
+  depois): Dashboard 36 → 13%, Hoje 43 → 16%, Fila 44 → 9%, Leads 16 → 4%, Pipeline 23 → 11%, Relatórios 31 → 8%,
+  Mentorados 33 → 12%.
 - **Celular** (Fase 1, 18/11/2026; regras no fim de `globals.css`, e2e `e2e/mobile-layout-celular.spec.ts`, projeto `iphone`):
   na tela de toque (`pointer: coarse`) campo de texto e select têm 16 px (abaixo disso o iPhone dá zoom ao tocar; campo
   novo maior que 16 px entra na exceção da regra), `.btn` tem 44 px de altura e `.toque` aumenta a área de toque para 44 px
@@ -1539,8 +1550,10 @@ VARREDURA_URL=http://localhost:3150 VARREDURA_SENHA=senha-do-e2e-123 VARREDURA_O
 # um suspeito sem recompilar. Sem janela o resultado é estável (janela coberta por outra quase não desenha).
 # No Git Bash: MSYS2_ENV_CONV_EXCL=GPU_TELAS, senão "/hoje" vira caminho do Windows.
 # GPU_SEM_REGRA=1 mede também sem a proteção da rolagem leve (antes e depois na mesma execução). O percentual muda com o
-# estado da placa (a mesma tela deu 1,4% numa hora e 6% noutra): compare só variantes da mesma execução.
-GPU_URL=http://localhost:3150 GPU_SENHA=senha-do-e2e-123 [GPU_TELAS=/dashboard,/hoje,/leads] [GPU_TRACO=1] [GPU_SEM_REGRA=1] node apps/web/scripts/gpu-rolagem.mjs <usuário> [variantes.json]
+# relógio da placa (a mesma tela deu 1,4% numa hora e 6% noutra): compare só variantes da mesma execução.
+# GPU_FRACA=1 usa a placa integrada do processador: é a medida que decide. O relógio dela quase não varia (±1 ponto), nada do
+# que está aberto na placa boa interfere e ela se parece com o PC da equipe; numa placa forte o ganho se perde no ruído.
+GPU_URL=http://localhost:3150 GPU_SENHA=senha-do-e2e-123 [GPU_TELAS=/dashboard,/hoje,/leads] [GPU_FRACA=1] [GPU_TRACO=1] [GPU_SEM_REGRA=1] node apps/web/scripts/gpu-rolagem.mjs <usuário> [variantes.json]
 ```
 
 - Endereço que não existe é 404 com a navegação do cargo (`app/not-found.tsx`); não há mais a página
