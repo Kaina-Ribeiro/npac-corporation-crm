@@ -11,6 +11,7 @@ import {
 } from 'react';
 import dynamic from 'next/dynamic';
 import { flushSync } from 'react-dom';
+import { CHAT_SEM_ORIGINAL, type ChatReacao } from '@npac/shared/chat';
 import { readPrefs, writePrefs } from '@npac/shared/screen-prefs';
 import { rememberPrefs } from '@/lib/screen-prefs';
 import { useLatestPrefs } from '@/lib/use-latest-prefs';
@@ -19,11 +20,14 @@ import { agrupar, quandoNaLista } from '@/lib/chat-format';
 import { enviarArquivo, EnvioFalhou } from '@/lib/chat-envio';
 import {
   atrasada,
+  citar,
   comEnvios,
   juntarAntigas,
   juntarPagina,
+  minhaReacao,
   mudarMensagem,
   oQueDa,
+  reagirNaTela,
   rotulo,
   sobram,
   tirarMensagem,
@@ -33,6 +37,7 @@ import {
   type Mensagem,
   type Pagina,
   type PaginaDaApi,
+  type Resposta,
 } from '@/lib/chat-mensagem';
 import { FormError } from './crm-ui';
 import { showToast } from './toast';
@@ -57,6 +62,7 @@ import {
   icLapis,
   icLixo,
   icRelogio,
+  icResponder,
   icSeta,
   icSubir,
   icTocar,
@@ -73,7 +79,7 @@ export type Channel = {
   kind: 'GENERAL' | 'DM';
   name: string;
   unread: number;
-  /** Sobe a cada mensagem editada ou apagada na conversa (NPAC-102). */
+  /** Sobe a cada edição, exclusão ou reação na conversa (NPAC-102). */
   rev: number;
   lastMessageAt: string | null;
   /** Começo da última mensagem (decisão 2A), só das conversas que a pessoa lê. */
@@ -91,7 +97,7 @@ type Mencao = NonNullable<Mensagem['lead']>;
 /** Mensagem em edição e o que estava escrito no campo antes dela. */
 type Edicao = {
   m: Mensagem;
-  rascunho: { texto: string; mention: Mencao | null };
+  rascunho: { texto: string; mention: Mencao | null; respondendo: Resposta | null };
   /** Salvando: a bolha já mostra o texto novo. */
   indo?: { body: string; lead: Mencao | null };
   erro?: string;
@@ -120,6 +126,9 @@ const noPassoDaConversa = () => noPasso(PASSO_CONVERSA);
 /** Horário da mensagem mais nova da página: o mesmo valor que a lista traz em `lastMessageAt`. */
 const maisNova = (list: Mensagem[]) =>
   list.reduce<string | null>((at, m) => (at && at > m.createdAt ? at : m.createdAt), null);
+
+/** Quanto a original fica acesa depois do toque na citação (ms; a animação é `ch-piscar`). */
+const PISCAR_MS = 1400;
 
 /** Distância do fim (px) em que a conversa ainda "acompanha" as mensagens novas. */
 const PERTO_DO_FIM = 120;
@@ -151,7 +160,7 @@ const manterFoco = (e: { preventDefault: () => void }) => e.preventDefault();
  * NPAC-72: a conversa só carrega e só marca como lida quando está na tela (no celular a lista e a
  * conversa são telas separadas). O aviso ao vivo vale para qualquer escrita do CRM, então ele
  * confere a lista de conversas e só busca as mensagens se a conversa aberta mudou: mensagem nova, não
- * lida ou, pelo `rev`, alguma editada ou apagada (NPAC-102).
+ * lida ou, pelo `rev`, alguma editada, apagada ou com reação nova (NPAC-102).
  */
 export function Chat({
   initial,
@@ -207,12 +216,18 @@ export function Chat({
     [pagina.messages, envios, active, meId],
   );
   const [carregandoAntigas, setCarregandoAntigas] = useState(false);
+  /** Uma busca de anteriores por vez: a rolagem até o topo ou a ida até a mensagem citada. */
+  const buscandoAntigas = useRef<Promise<void> | null>(null);
+  const apagaPisca = useRef(0);
   const [error, setError] = useState<string>();
   const [texto, setTexto] = useState('');
   const [mention, setMention] = useState<Mencao | null>(null);
   const [menu, setMenu] = useState<{ id: number; modo: ModoMenu; em: number } | null>(null);
   const [editando, setEditando] = useState<Edicao | null>(null);
   const [apagando, setApagando] = useState<Mensagem | null>(null);
+  /** A próxima mensagem desta conversa responde a esta. */
+  const [respondendo, setRespondendo] = useState<Resposta | null>(null);
+  const [piscando, setPiscando] = useState<number | null>(null);
   const [visor, setVisor] = useState<{ id: number; drive: boolean } | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [hits, setHits] = useState<LeadHit[]>([]);
@@ -309,6 +324,17 @@ export function Chat({
     return () => window.removeEventListener('popstate', aoVoltar);
   }, []);
 
+  /** Apagaram a mensagem que ia ser respondida: a faixa sai e o que está escrito fica. */
+  const semOriginal = useCallback((apagadas: number[] = []) => {
+    if (!apagadas.length) return;
+    const fica = (r: Resposta | null) => (r && apagadas.includes(r.id) ? null : r);
+    setRespondendo(fica);
+    setEditando(
+      (ed) =>
+        ed && { ...ed, rascunho: { ...ed.rascunho, respondendo: fica(ed.rascunho.respondendo) } },
+    );
+  }, []);
+
   const loadChannels = useCallback(async () => {
     const list = await clientApi<Channel[]>('/api/chat/channels');
     setChannels(list);
@@ -324,6 +350,7 @@ export function Chat({
       );
       // Resposta de uma conversa que a pessoa já trocou, ou de antes de uma mudança feita aqui.
       if (agora.current.active !== id || atrasada(agora.current.pagina, page, id)) return;
+      semOriginal(page.removed);
       marcarPonto();
       setPagina((prev) => juntarPagina(prev, page, id));
       setEnvios((l) => sobram(l, page, id));
@@ -334,28 +361,83 @@ export function Chat({
         setChannels((list) => list.map((c) => (c.id === id ? { ...c, unread: 0 } : c)));
       }
     },
-    [marcarPonto],
+    [marcarPonto, semOriginal],
   );
 
-  /** Decisão 1A: as anteriores chegam sozinhas ao rolar até o topo, sem a tela pular. */
-  const carregarAntigas = useCallback(async () => {
-    const { active: id, pagina: atual } = agora.current;
-    const primeira = atual.messages[0]?.id;
-    if (!id || !atual.hasMore || !primeira || carregandoAntigas) return;
-    setCarregandoAntigas(true);
-    try {
-      const page = await clientApi<PaginaDaApi>(
-        `/api/chat/channels/${id}/messages?before=${primeira}`,
-      );
-      if (agora.current.active !== id) return;
-      marcarPonto();
-      setPagina((prev) => juntarAntigas(prev, page));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setCarregandoAntigas(false);
-    }
-  }, [carregandoAntigas, marcarPonto]);
+  /**
+   * Põe as anteriores em cima do que está na tela, sem ela pular. Com `ate`, busca quantas páginas forem
+   * precisas para chegar nessa mensagem e desenha tudo de uma vez.
+   */
+  const juntarAnteriores = useCallback(
+    async (ate?: number) => {
+      const { active: id, pagina: atual } = agora.current;
+      const chegou = (p: Pagina) => ate === undefined || (p.messages[0]?.id ?? 0) <= ate;
+      if (!id || !atual.hasMore || !atual.messages[0] || buscandoAntigas.current) return;
+      let acabou = () => {};
+      buscandoAntigas.current = new Promise((ok) => (acabou = ok));
+      setCarregandoAntigas(true);
+      try {
+        let antes: Pagina | undefined;
+        do {
+          const page = await clientApi<PaginaDaApi>(
+            `/api/chat/channels/${id}/messages?before=${(antes ?? atual).messages[0]!.id}`,
+          );
+          if (agora.current.active !== id) return;
+          antes = antes ? juntarAntigas(antes, page) : page;
+        } while (antes.hasMore && !chegou(antes));
+        const antigas = antes;
+        marcarPonto();
+        flushSync(() => setPagina((prev) => juntarAntigas(prev, antigas)));
+      } finally {
+        buscandoAntigas.current = null;
+        setCarregandoAntigas(false);
+        acabou();
+      }
+    },
+    [marcarPonto],
+  );
+  /** Decisão 1A: as anteriores chegam sozinhas ao rolar até o topo. */
+  const carregarAntigas = useCallback(
+    () => juntarAnteriores().catch((e: Error) => setError(e.message)),
+    [juntarAnteriores],
+  );
+
+  /** Toque na citação (NPAC-102): vai até a original, buscando as anteriores se precisar, e ela pisca uma vez. */
+  const irPara = useCallback(
+    async (alvo: number) => {
+      const achar = () => rola.current?.querySelector(`[data-msg="${alvo}"]`);
+      try {
+        if (!achar()) await buscandoAntigas.current;
+        if (!achar()) await juntarAnteriores(alvo);
+      } catch (e) {
+        showToast(e instanceof TypeError ? 'Sem conexão' : (e as Error).message);
+        return;
+      }
+      const [el, li] = [rola.current, achar()];
+      if (!el || !li) return;
+      const { paddingTop, paddingBottom } = getComputedStyle(el);
+      const tela = el.getBoundingClientRect();
+      const cima = tela.top + parseFloat(paddingTop);
+      const baixo = tela.bottom - parseFloat(paddingBottom);
+      const r = li.getBoundingClientRect();
+      if (r.top < cima || r.bottom > baixo) {
+        // No meio do espaço livre; mais alta que ele, aparece o começo dela.
+        const top = r.top - cima - Math.max(0, (baixo - cima - r.height) / 2);
+        const suave =
+          Math.abs(top) < 1.5 * el.clientHeight &&
+          !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // Quem foi ler a antiga não é puxado de volta ao fim.
+        colado.current = false;
+        el.scrollBy({ top, behavior: suave ? 'smooth' : 'instant' });
+      }
+      window.clearTimeout(apagaPisca.current);
+      flushSync(() => setPiscando(null));
+      setPiscando(alvo);
+      apagaPisca.current = window.setTimeout(() => setPiscando(null), PISCAR_MS);
+    },
+    [juntarAnteriores],
+  );
+  useEffect(() => () => window.clearTimeout(apagaPisca.current), []);
 
   useEffect(() => {
     if (!active || !naTela) return;
@@ -444,7 +526,7 @@ export function Chat({
     const list = await loadChannels();
     if (!active || !naTela) return;
     const atual = list.find((c) => c.id === active);
-    // Sem não lidas, com a mesma mensagem mais nova e sem edição nem exclusão: a escrita foi em outro
+    // Sem não lidas, com a mesma mensagem mais nova e sem edição, exclusão nem reação: a escrita foi em outro
     // lugar do CRM (ou em outra conversa).
     const tela = agora.current.pagina;
     if (
@@ -466,27 +548,33 @@ export function Chat({
     el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
   };
 
+  const cursorNoFim = () => {
+    const el = campo.current;
+    if (!el) return;
+    el.setSelectionRange(el.value.length, el.value.length);
+    el.scrollTop = el.scrollHeight;
+  };
   /** Troca o que está no campo (texto e menção) e põe o cursor no fim, já com o teclado aberto. */
   const porNoCampo = (valor: string, lead: Mencao | null, focar: boolean) => {
     setTexto(valor);
     setMention(lead);
     requestAnimationFrame(ajustarAltura);
-    if (!focar) return;
-    requestAnimationFrame(() => {
-      campo.current?.setSelectionRange(valor.length, valor.length);
-      if (campo.current) campo.current.scrollTop = campo.current.scrollHeight;
-    });
+    if (focar) requestAnimationFrame(cursorNoFim);
   };
   /** O texto volta para o campo, com o original em cima; o que estava escrito fica guardado. */
   function comecarEdicao(m: Mensagem) {
-    const rascunho = editando?.rascunho ?? { texto, mention };
+    const rascunho = editando?.rascunho ?? { texto, mention, respondendo };
     // O foco sai no próprio toque: depois disso o iPhone não abre o teclado.
     flushSync(() => {
       setBuscando(false);
       setEditando({ m, rascunho });
-      porNoCampo(m.body, m.lead, true);
+      setRespondendo(null);
+      porNoCampo(m.body, m.lead, false);
     });
     campo.current?.focus({ preventScroll: true });
+    // O texto já está no campo: o cursor não espera o próximo quadro, senão a primeira tecla sai no lugar errado.
+    ajustarAltura();
+    cursorNoFim();
     acertarRolagem();
   }
   /** Sai da edição (salva, cancelada ou trocando de conversa) e devolve o rascunho ao campo. */
@@ -494,8 +582,71 @@ export function Chat({
     const ed = agora.current.editando;
     if (!ed) return;
     setEditando(null);
+    setRespondendo(ed.rascunho.respondendo);
     porNoCampo(ed.rascunho.texto, ed.rascunho.mention, focar);
   }
+  /** A faixa "Respondendo a" sobe na cápsula, com o cursor no campo. O que estava escrito fica. */
+  function responder(id: number) {
+    const m = agora.current.pagina.messages.find((x) => x.id === id);
+    if (!m) return;
+    flushSync(() => {
+      setMenu(null);
+      setBuscando(false);
+      sairDaEdicao();
+      setRespondendo(citar(m));
+    });
+    // Como na edição: o foco sai no próprio gesto, senão o iPhone não abre o teclado.
+    campo.current?.focus({ preventScroll: true });
+  }
+  // A original editada aparece com o texto novo também na faixa.
+  const original = respondendo && pagina.messages.find((m) => m.id === respondendo.id);
+  const citada = original ? citar(original) : respondendo;
+
+  /** As reações vão uma de cada vez, na ordem dos toques; na tela, a última já aparece. */
+  const filaDeReacoes = useRef<Promise<unknown>>(Promise.resolve());
+  /** Por mensagem, enquanto há toque na fila: quantos foram e a reação que está gravada. */
+  const toquesNaReacao = useRef(new Map<number, { toques: number; salva: ChatReacao | null }>());
+  function reagir(id: number, emoji: ChatReacao) {
+    const { canal, messages: lista } = agora.current.pagina;
+    const m = lista.find((x) => x.id === id);
+    if (!m) return;
+    const atual = minhaReacao(m);
+    const minha = atual === emoji ? null : emoji;
+    const daMsg = toquesNaReacao.current.get(id) ?? { toques: 0, salva: atual };
+    toquesNaReacao.current.set(id, daMsg);
+    const toque = ++daMsg.toques;
+    const mostrar = (qual: ChatReacao | null, rev?: number) => {
+      marcarPonto();
+      setPagina((p) => reagirNaTela(p, id, qual, rev));
+    };
+    mostrar(minha);
+    /** A resposta só vale se a pessoa não tocou de novo nem trocou de conversa. */
+    const vale = () => daMsg.toques === toque && agora.current.pagina.canal === canal;
+    const url = `/api/chat/messages/${id}/reaction`;
+    filaDeReacoes.current = filaDeReacoes.current.then(async () => {
+      try {
+        const { rev } = await (minha
+          ? clientApi<{ rev: number }>(url, 'PUT', { emoji: minha })
+          : clientApi<{ rev: number }>(url, 'DELETE'));
+        daMsg.salva = minha;
+        if (vale()) mostrar(minha, rev);
+      } catch (err) {
+        if (vale()) mostrar(daMsg.salva);
+        showToast(err instanceof TypeError ? 'Sem conexão' : (err as Error).message);
+      }
+      if (daMsg.toques === toque) toquesNaReacao.current.delete(id);
+    });
+  }
+  // As bolhas são `memo`: as funções que elas recebem não podem mudar a cada letra digitada.
+  const daBolha = useRef({ responder, reagir });
+  useEffect(() => {
+    daBolha.current = { responder, reagir };
+  });
+  const aoResponder = useCallback((id: number) => daBolha.current.responder(id), []);
+  const aoReagir = useCallback(
+    (id: number, emoji: ChatReacao) => daBolha.current.reagir(id, emoji),
+    [],
+  );
   async function salvarEdicao() {
     const body = texto.trim();
     // Com arquivo, a mensagem pode ficar sem texto.
@@ -526,6 +677,7 @@ export function Chat({
     if (!agora.current.pagina.messages.some((x) => x.id === m.id)) return;
     const { rev } = await clientApi<{ rev: number }>(`/api/chat/messages/${m.id}`, 'DELETE');
     if (agora.current.editando?.m.id === m.id) sairDaEdicao(false);
+    semOriginal([m.id]);
     marcarPonto();
     setPagina((p) => tirarMensagem(p, m.id, rev));
     void loadChannels().catch(() => undefined);
@@ -535,6 +687,7 @@ export function Chat({
     setMenu(null);
     if (id !== active) {
       sairDaEdicao(false);
+      setRespondendo(null);
       // Só esvazia ao trocar de conversa: a mesma conversa não é buscada de novo pela troca, e
       // ficava vazia no celular.
       setPagina(VAZIA);
@@ -575,7 +728,7 @@ export function Chat({
     return vez.finally(() => cancelamentos.current.delete(envio.id));
   }
   async function mandar(envio: Envio) {
-    const { canal, body, lead, requestKey } = envio;
+    const { canal, body, lead, requestKey, reply } = envio;
     let id: number;
     try {
       ({ id } = envio.arquivo
@@ -584,6 +737,7 @@ export function Chat({
             body,
             requestKey,
             ...(lead ? { leadId: lead.id } : {}),
+            ...(reply ? { replyToId: reply.id } : {}),
           }));
     } catch (err) {
       // Sem conexão o navegador lança `TypeError`, com uma frase em inglês.
@@ -593,7 +747,9 @@ export function Chat({
           : err instanceof TypeError
             ? undefined
             : (err as Error).message;
-      mudarEnvio(envio.id, { falhou: true, motivo });
+      // Apagaram a original no meio do caminho: "Tentar de novo" manda sem a citação.
+      const semCitacao = motivo === CHAT_SEM_ORIGINAL ? { reply: null } : {};
+      mudarEnvio(envio.id, { falhou: true, motivo, ...semCitacao });
       return;
     }
     // O envio fica na tela até a mensagem de verdade chegar e tomar o lugar dele, na mesma troca.
@@ -643,11 +799,15 @@ export function Chat({
       createdAt: new Date().toISOString(),
       arquivo,
     });
-    // Cada arquivo é uma mensagem; o texto e a menção vão na primeira.
+    // Cada arquivo é uma mensagem; o texto, a menção e a citação vão na primeira.
     const [primeiro, ...outros] = prontos;
-    porNaFila([{ ...novo(primeiro), body, lead: mention }, ...outros.map((a) => novo(a))]);
+    porNaFila([
+      { ...novo(primeiro), body, lead: mention, reply: citada },
+      ...outros.map((a) => novo(a)),
+    ]);
     setTexto('');
     setMention(null);
+    setRespondendo(null);
     anexos.limpar();
     requestAnimationFrame(ajustarAltura);
   }
@@ -750,6 +910,7 @@ export function Chat({
   const pode = aberta && oQueDa(aberta, { meId, geral, lideranca }, menu!.em);
   const itens: ItemDoMenu[] = aberta
     ? [
+        { rotulo: 'Responder', icone: icResponder, fazer: () => responder(aberta.id) },
         ...(pode!.editar
           ? [{ rotulo: 'Editar', icone: icLapis, fazer: () => comecarEdicao(aberta) }]
           : []),
@@ -921,11 +1082,15 @@ export function Chat({
                               cauda={i === g.mensagens.length - 1}
                               menu={m.id === aberta?.id ? menu!.modo : undefined}
                               editando={m.id === emEdicao?.id}
-                              semMenu={!m.body && !eu && !(geral && lideranca)}
+                              piscando={m.id === piscando}
                               previa={daqui[m.id]?.previa}
                               onMenu={abrirMenu}
                               onVer={verEmTelaCheia}
                               onCancelar={cancelarEnvio}
+                              meId={meId}
+                              onResponder={aoResponder}
+                              onReagir={aoReagir}
+                              onIr={irPara}
                             />
                           ))}
                         </ol>
@@ -1051,6 +1216,26 @@ export function Chat({
                 </button>
               </div>
             )}
+            {citada && !editando && !buscando && (
+              <div className="ch-faixa">
+                <span className="ch-tx">
+                  <b>Respondendo a {citada.authorId === meId ? 'você' : citada.authorName}</b>
+                  <span>{citada.text}</span>
+                </span>
+                {citada.kind === 'FOTO' && (
+                  <img src={`/api/chat/anexos/${citada.id}/mini`} alt="" decoding="async" />
+                )}
+                <button
+                  type="button"
+                  className="toque"
+                  aria-label="Cancelar resposta"
+                  onMouseDown={manterFoco}
+                  onClick={() => setRespondendo(null)}
+                >
+                  {icX}
+                </button>
+              </div>
+            )}
             {buscando ? (
               <div className="ch-lin">
                 <span className="ch-lupa">{icBusca}</span>
@@ -1133,7 +1318,16 @@ export function Chat({
                       } else if (e.key === 'Escape' && editando && !indo) {
                         e.preventDefault();
                         sairDaEdicao();
-                      } else if (e.key === 'ArrowUp' && !texto && !mention && !editando) {
+                      } else if (e.key === 'Escape' && respondendo) {
+                        e.preventDefault();
+                        setRespondendo(null);
+                      } else if (
+                        e.key === 'ArrowUp' &&
+                        !texto &&
+                        !mention &&
+                        !editando &&
+                        !respondendo
+                      ) {
                         // Como no Telegram: campo vazio, seta para cima edita a última.
                         const m = ultimaMinha(messages, meId, Date.now());
                         if (!m) return;
@@ -1173,6 +1367,8 @@ export function Chat({
           modo={menu!.modo}
           itens={itens}
           nota={pode!.nota}
+          minha={minhaReacao(aberta)}
+          onReagir={(emoji) => reagir(aberta.id, emoji)}
           onClose={() => setMenu(null)}
         />
       )}

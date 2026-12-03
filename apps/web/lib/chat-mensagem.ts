@@ -1,6 +1,12 @@
 // Mensagens do Chat na tela (NPAC-102): quem pode o quê e como a página nova se junta ao que já está
 // carregado. Só funções puras, sem 'use client' (testes em `e2e/chat-mensagem.spec.ts`).
-import { CHAT_PRAZO_MS } from '@npac/shared/chat';
+import {
+  CHAT_PRAZO_MS,
+  CHAT_REACOES,
+  citacao,
+  type ChatKind,
+  type ChatReacao,
+} from '@npac/shared/chat';
 import type { TipoDoAnexo } from './chat-anexo';
 import { hora } from './chat-format';
 
@@ -12,6 +18,22 @@ export type Anexo = {
   largura: number | null;
   altura: number | null;
 };
+/** A original de uma resposta. `DELETED` = apagada: sem texto e sem autor. */
+export type Resposta = {
+  id: number;
+  authorId: string | null;
+  authorName: string;
+  text: string;
+  kind: ChatKind | 'DELETED' | null;
+};
+export type Reacao = {
+  emoji: ChatReacao;
+  count: number;
+  /** A minha é esta. */
+  mine: boolean;
+  /** Os outros que reagiram. */
+  names: string[];
+};
 export type Mensagem = {
   /** Negativo = envio desta tela, ainda sem ID do servidor. */
   id: number;
@@ -22,6 +44,8 @@ export type Mensagem = {
   editedAt?: string | null;
   lead: { id: string; name: string | null } | null;
   anexo?: Anexo | null;
+  reply?: Resposta | null;
+  reactions?: Reacao[];
   // Só nos envios desta tela:
   indo?: boolean;
   /** Quanto do arquivo já subiu (0 a 1). */
@@ -44,6 +68,7 @@ export type Envio = {
   requestKey: string;
   body: string;
   lead: Mensagem['lead'];
+  reply?: Resposta | null;
   createdAt: string;
   arquivo?: ArquivoPronto;
   pct?: number;
@@ -53,7 +78,7 @@ export type Envio = {
   gravada?: number;
 };
 /**
- * O que está na tela. `rev` = até que mudança (edição ou exclusão) da conversa ela está em dia: a
+ * O que está na tela. `rev` = até que mudança (edição, exclusão ou reação) da conversa ela está em dia: a
  * lista de conversas traz o número atual e a tela só rebusca quando ele é outro.
  */
 export type Pagina = { canal?: string; rev?: number; messages: Mensagem[]; hasMore: boolean };
@@ -100,6 +125,33 @@ export function oQueDa(m: Mensagem, { meId, geral, lideranca }: Quem, agora: num
 export const rotulo = (m: Pick<Mensagem, 'body' | 'anexo'>) =>
   m.body || (m.anexo?.tipo === 'FOTO' ? 'Foto' : (m.anexo?.nome ?? ''));
 
+/** A mensagem como aparece na citação e na faixa "Respondendo a". */
+export const citar = (m: Mensagem): Resposta => ({
+  id: m.id,
+  authorId: m.authorId,
+  authorName: m.authorName,
+  ...citacao(m.body, m.anexo ?? null),
+});
+const APAGADA = { authorId: null, authorName: '', text: '', kind: 'DELETED' } as const;
+
+export const minhaReacao = (m: Mensagem) => m.reactions?.find((r) => r.mine)?.emoji ?? null;
+
+/** "Você, Ana e Murilo". */
+export function quemReagiu({ mine, names }: Reacao) {
+  const todos = [...(mine ? ['Você'] : []), ...names];
+  return todos.length > 1 ? `${todos.slice(0, -1).join(', ')} e ${todos.at(-1)}` : (todos[0] ?? '');
+}
+
+/** As reações da mensagem com a minha trocada (nulo = sem a minha). */
+export function comAMinha(atuais: Reacao[] = [], minha: ChatReacao | null): Reacao[] {
+  return CHAT_REACOES.flatMap((emoji) => {
+    const names = atuais.find((r) => r.emoji === emoji)?.names ?? [];
+    const mine = emoji === minha;
+    const count = names.length + (mine ? 1 : 0);
+    return count ? { emoji, count, mine, names } : [];
+  });
+}
+
 /** A última mensagem da pessoa, se ainda dá para editar (seta para cima com o campo vazio). */
 export function ultimaMinha(lista: Mensagem[], meId: string, agora: number) {
   const m = lista.filter((x) => x.authorId === meId).at(-1);
@@ -120,13 +172,14 @@ export function comEnvios(
   if (!meus.length) return messages;
   return [
     ...messages,
-    ...meus.map(({ id, body, lead, createdAt, arquivo, pct, falhou, motivo, gravada }) => ({
+    ...meus.map(({ id, body, lead, reply, createdAt, arquivo, pct, falhou, motivo, gravada }) => ({
       id,
       authorId: meId,
       authorName: 'Você',
       body,
       createdAt,
       lead,
+      reply,
       anexo: arquivo && {
         tipo: arquivo.tipo,
         nome: arquivo.nome,
@@ -203,19 +256,43 @@ export function juntarAntigas(tela: Pagina, page: PaginaDaApi): Pagina {
 const emDia = (tela: Pagina, rev: number) =>
   tela.rev !== undefined && rev === tela.rev + 1 ? rev : tela.rev;
 
+/** A mensagem editada aqui; as respostas a ela mostram o texto novo. */
 export const mudarMensagem = (
   tela: Pagina,
   id: number,
   para: Pick<Mensagem, 'body' | 'lead' | 'editedAt'>,
   rev: number,
-): Pagina => ({
-  ...tela,
-  rev: emDia(tela, rev),
-  messages: tela.messages.map((m) => (m.id === id ? { ...m, ...para } : m)),
-});
+): Pagina => {
+  const original = tela.messages.find((m) => m.id === id);
+  const reply = original && citar({ ...original, ...para });
+  return {
+    ...tela,
+    rev: emDia(tela, rev),
+    messages: tela.messages.map((m) =>
+      m.id === id ? { ...m, ...para } : m.reply?.id === id ? { ...m, reply } : m,
+    ),
+  };
+};
 
+/** A mensagem apagada aqui; as respostas a ela ficam, com "Mensagem apagada". */
 export const tirarMensagem = (tela: Pagina, id: number, rev: number): Pagina => ({
   ...tela,
   rev: emDia(tela, rev),
-  messages: tela.messages.filter((m) => m.id !== id),
+  messages: tela.messages
+    .filter((m) => m.id !== id)
+    .map((m) => (m.reply?.id === id ? { ...m, reply: { id, ...APAGADA } } : m)),
+});
+
+/** A minha reação na tela, antes da resposta da API (sem `rev`) e depois dela. */
+export const reagirNaTela = (
+  tela: Pagina,
+  id: number,
+  minha: ChatReacao | null,
+  rev?: number,
+): Pagina => ({
+  ...tela,
+  rev: rev === undefined ? tela.rev : emDia(tela, rev),
+  messages: tela.messages.map((m) =>
+    m.id === id ? { ...m, reactions: comAMinha(m.reactions, minha) } : m,
+  ),
 });

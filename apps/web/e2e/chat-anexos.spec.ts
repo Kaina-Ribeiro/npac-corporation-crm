@@ -333,7 +333,9 @@ test('o texto que falha também dá para tentar de novo ou descartar', async ({ 
   await expect(naConversa(page, 'Primeira')).toHaveCount(0);
   await conversa(page).getByRole('button', { name: 'Tentar de novo' }).click();
   await expect(conversa(page).getByText('Não enviada')).toHaveCount(0);
-  await expect(bolha(page, 'Segunda').getByRole('button')).toHaveCount(1);
+  await expect(
+    bolha(page, 'Segunda').getByRole('button', { name: 'Opções da mensagem' }),
+  ).toHaveCount(1);
   expect(await gravadas()).toEqual([{ body: 'Segunda', tipo: null }]);
 });
 
@@ -441,13 +443,20 @@ test('editar muda só o texto da foto, que pode ficar sem nenhum', async ({ page
   expect(await gravadas()).toEqual([{ body: '', tipo: 'FOTO' }]);
 });
 
-test('foto sem texto de outra pessoa não tem menu; a sua tem', async ({ page }) => {
+test('foto sem texto: a de outra pessoa dá para responder; a sua, também apagar', async ({
+  page,
+}) => {
   await entrar(page, 'igor');
   const sonia = await outraPessoa(page, 'sonia');
   await anexar(page, QUADRO);
   await campo(page).press('Enter');
   await expect(fotos(sonia)).toHaveCount(1);
-  const opcoes = { name: 'Opções da mensagem' };
-  await expect(conversa(sonia).getByRole('button', opcoes)).toHaveCount(0);
-  await expect(conversa(page).getByRole('button', opcoes)).toHaveCount(1);
+  for (const [p, itens] of [
+    [sonia, ['Responder']],
+    [page, ['Responder', 'Editar', 'Apagar']],
+  ] as const) {
+    await fotos(p).hover();
+    await conversa(p).getByRole('button', { name: 'Opções da mensagem' }).click();
+    await expect(menuDaMensagem(p).getByRole('menuitem')).toHaveText([...itens]);
+  }
 });

@@ -8,14 +8,21 @@ import {
 } from '@nestjs/common';
 import { auditLog, withUser, type Db, type Tx } from '@npac/db';
 import type { AuthUser } from '@npac/shared';
-import { partesDaMensagem } from '@npac/shared/drive';
+import {
+  CHAT_REACOES,
+  CHAT_SEM_ORIGINAL,
+  citacao,
+  resumoDaMensagem,
+  type ChatKind,
+  type ChatReacao,
+} from '@npac/shared/chat';
 import { sql } from 'drizzle-orm';
 import { DB } from '../common/db/db.module.js';
 import { PushService } from '../push/push.service.js';
 
 const PAGE = 50;
-/** Prévia da lista de conversas: cabe em 2 linhas no celular. */
-const PREVIEW = 120;
+/** Quanto do texto da original sai do banco para a citação (que mostra 120 letras, sem o link do Drive). */
+const CITADO = 600;
 /** Mais mudanças do que isto desde o número da tela: ela recomeça da página nova. */
 const CHANGES = 200;
 /** Arquivos por pessoa por hora. */
@@ -38,22 +45,22 @@ export type NovoAnexo = Omit<ChatAnexoDTO, 'mini'> & {
   chave: string;
   chaveMini: string | null;
 };
-/** O que a mensagem tem além do texto, para a prévia da lista. */
-export type ChatKind = 'FOTO' | 'PDF' | 'DRIVE';
-const SEM_TEXTO: Record<ChatKind, string> = { FOTO: 'Foto', PDF: 'PDF', DRIVE: 'Google Drive' };
-
-/** Prévia numa linha: o texto sem o link do Drive ou, sem texto, o que é. */
-function preview(body: string, tipo: 'FOTO' | 'PDF' | null) {
-  const { partes, drive } = partesDaMensagem(body);
-  const kind: ChatKind | null = tipo ?? (drive ? 'DRIVE' : null);
-  const line = partes
-    .map((p) => ('link' in p ? p.link : p.texto))
-    .join('')
-    .trim()
-    .replace(/\s+/g, ' ');
-  const text = line || (kind ? SEM_TEXTO[kind] : '');
-  return { kind, text: text.length > PREVIEW ? `${text.slice(0, PREVIEW - 1).trimEnd()}…` : text };
-}
+/** A original de uma resposta, lida na hora; apagada fica sem texto e sem autor. */
+export type ChatReplyDTO = {
+  id: number;
+  authorId: string | null;
+  authorName: string;
+  text: string;
+  kind: ChatKind | 'DELETED' | null;
+};
+export type ChatReactionDTO = {
+  emoji: ChatReacao;
+  count: number;
+  /** Quem lê reagiu com esta. */
+  mine: boolean;
+  /** Os outros que reagiram, em ordem alfabética. */
+  names: string[];
+};
 
 export type ChatMessageDTO = {
   id: number;
@@ -67,6 +74,10 @@ export type ChatMessageDTO = {
   lead: { id: string; name: string | null } | null;
   /** Foto ou PDF (NPAC-102); o link do Drive mora no texto. */
   anexo: ChatAnexoDTO | null;
+  /** A mensagem respondida (NPAC-102, Parte 3). */
+  reply: ChatReplyDTO | null;
+  /** Só as que alguém usou, na ordem de `CHAT_REACOES`. */
+  reactions: ChatReactionDTO[];
 };
 
 type MessageRow = {
@@ -84,8 +95,35 @@ type MessageRow = {
   anexo_largura: number | null;
   anexo_altura: number | null;
   anexo_mini: boolean;
+  reply_id: string | null;
+  reply_gone: boolean;
+  reply_author_id: string;
+  reply_author_name: string;
+  reply_body: string;
+  reply_tipo: 'FOTO' | 'PDF' | null;
+  reply_nome: string;
+  reacoes: { emoji: string; id: string; nome: string }[] | null;
 };
-const toDTO = (r: MessageRow): ChatMessageDTO => ({
+const reply = (r: MessageRow): ChatReplyDTO | null =>
+  !r.reply_id
+    ? null
+    : r.reply_gone
+      ? { id: Number(r.reply_id), authorId: null, authorName: '', text: '', kind: 'DELETED' }
+      : {
+          id: Number(r.reply_id),
+          authorId: r.reply_author_id,
+          authorName: r.reply_author_name,
+          ...citacao(r.reply_body, r.reply_tipo && { tipo: r.reply_tipo, nome: r.reply_nome }),
+        };
+const reactions = (r: MessageRow, eu: string): ChatReactionDTO[] =>
+  CHAT_REACOES.flatMap((emoji) => {
+    const quem = (r.reacoes ?? []).filter((x) => x.emoji === emoji);
+    const names = quem.filter((x) => x.id !== eu).map((x) => x.nome);
+    return quem.length
+      ? { emoji, count: quem.length, mine: names.length < quem.length, names }
+      : [];
+  });
+const toDTO = (r: MessageRow, eu: string): ChatMessageDTO => ({
   id: Number(r.id),
   authorId: r.author_id,
   authorName: r.author_name,
@@ -101,14 +139,23 @@ const toDTO = (r: MessageRow): ChatMessageDTO => ({
     altura: r.anexo_altura,
     mini: r.anexo_mini,
   },
+  reply: reply(r),
+  reactions: reactions(r, eu),
 });
 /** As mensagens que existem para quem lê: a apagada (linha vazia) nunca sai daqui. */
 const MESSAGES = sql`
   select m.id, m.author_id, a.name as author_name, m.body, m.created_at, m.edited_at, m.lead_id,
     (select l.name from leads l where l.id = m.lead_id and l.deleted_at is null) as lead_name,
     m.anexo_tipo, m.anexo_nome, m.anexo_bytes, m.anexo_largura, m.anexo_altura,
-    m.anexo_chave_mini is not null as anexo_mini
+    m.anexo_chave_mini is not null as anexo_mini,
+    m.reply_to_id as reply_id, o.deleted_at is not null as reply_gone, o.author_id as reply_author_id,
+    oa.name as reply_author_name, left(o.body, ${CITADO}) as reply_body, o.anexo_tipo as reply_tipo,
+    o.anexo_nome as reply_nome,
+    case when m.reacoes <> '{}' then (
+      select json_agg(json_build_object('emoji', x.value, 'id', x.key, 'nome', p.name) order by p.name)
+      from jsonb_each_text(m.reacoes) x join "user" p on p.id = x.key) end as reacoes
   from chat_messages m join "user" a on a.id = m.author_id
+  left join chat_messages o on o.id = m.reply_to_id left join "user" oa on oa.id = o.author_id
   where m.deleted_at is null`;
 
 /** Mensagem gravada: `again` = o mesmo envio já tinha chegado ("Tentar de novo"), sem novo aviso. */
@@ -121,11 +168,15 @@ export type Sent = {
 };
 
 type Change = 'editar' | 'apagar';
+/** A original saiu enquanto a pessoa respondia (ou nunca foi desta conversa). */
+const semOriginal = () =>
+  new BadRequestException({ code: 'CHAT_RESPOSTA', message: CHAT_SEM_ORIGINAL });
 /** Recusa das funções do banco na resposta certa; o resto segue como veio. */
-function refused(e: unknown, what: Change): never {
+function refused(e: unknown, what: Change = 'editar'): never {
   const pg = (e as { cause?: { code?: string; message?: string } }).cause;
   if (pg?.code === 'P0002') throw new NotFoundException();
   if (pg?.code === '22023') throw new BadRequestException('Lead indisponível');
+  if (pg?.message === 'CHAT_RESPOSTA') throw semOriginal();
   if (pg?.message === 'CHAT_PRAZO')
     throw new ConflictException({
       code: 'CHAT_PRAZO',
@@ -134,7 +185,12 @@ function refused(e: unknown, what: Change): never {
   throw e;
 }
 
-export type NewMessage = { body: string; leadId?: string; requestKey?: string };
+export type NewMessage = {
+  body: string;
+  leadId?: string;
+  requestKey?: string;
+  replyToId?: number;
+};
 type ChangedRow = {
   author_id: string;
   body: string;
@@ -191,7 +247,7 @@ export class ChatService {
         kind: r.kind,
         name: r.kind === 'GENERAL' ? 'Geral' : (r.name ?? 'Conversa'),
         unread: r.unread,
-        /** Sobe a cada mensagem editada ou apagada: diz à tela quando rebuscar (NPAC-102). */
+        /** Sobe a cada edição, exclusão ou reação: diz à tela quando rebuscar (NPAC-102). */
         rev: Number(r.rev),
         lastMessageAt: r.last_at ? new Date(r.last_at).toISOString() : null,
         lastMessage:
@@ -199,7 +255,7 @@ export class ChatService {
             ? {
                 authorId: r.last_author_id,
                 authorName: r.last_author_name ?? '',
-                ...preview(r.last_body, r.last_tipo),
+                ...resumoDaMensagem(r.last_body, r.last_tipo),
               }
             : null,
       }));
@@ -241,31 +297,40 @@ export class ChatService {
         ${MESSAGES} and m.channel_id = ${channelId}
           and (${cursor}::bigint is null or m.id < ${cursor}::bigint)
         order by m.id desc limit ${PAGE + 1}`);
-      const messages = rows.slice(0, PAGE).reverse().map(toDTO);
+      const messages = rows
+        .slice(0, PAGE)
+        .reverse()
+        .map((m) => toDTO(m, u.id));
       const page = { messages, hasMore: rows.length > PAGE, rev: Number(channel.rev) };
       if (rev === undefined) return page;
-      return { ...page, ...(await this.changesSince(tx, channelId, rev, messages[0]?.id)) };
+      return { ...page, ...(await this.changesSince(tx, u, channelId, rev, messages[0]?.id)) };
     });
   }
 
-  /** O que mudou na conversa desde `rev`: as editadas antes da página (`first`) e todas as apagadas. */
-  private async changesSince(tx: Tx, channelId: string, rev: number, first?: number) {
+  /**
+   * O que mudou na conversa desde `rev`: antes da página (`first`), as editadas, as que ganharam ou perderam
+   * reação e as respostas cuja original mudou (a citação é lida na hora); e todas as apagadas.
+   */
+  private async changesSince(
+    tx: Tx,
+    u: AuthUser,
+    channelId: string,
+    rev: number,
+    first?: number,
+  ): Promise<{ changed: ChatMessageDTO[]; removed: number[]; reset: boolean }> {
     const marks = await tx.execute<{ id: string; gone: boolean }>(sql`
       select m.id, m.deleted_at is not null as gone from chat_messages m
       where m.channel_id = ${channelId} and m.rev > 0 and m.rev > ${rev}
       order by m.rev limit ${CHANGES + 1}`);
     if (marks.length > CHANGES) return { changed: [], removed: [], reset: true };
     const removed = marks.filter((m) => m.gone).map((m) => Number(m.id));
-    const edited = first ? marks.filter((m) => !m.gone && Number(m.id) < first) : [];
-    const changed = edited.length
-      ? (
-          await tx.execute<MessageRow>(sql`
-            ${MESSAGES} and m.channel_id = ${channelId}
-              and m.id = any(string_to_array(${edited.map((m) => m.id).join(',')}, ',')::bigint[])
-            order by m.id`)
-        ).map(toDTO)
-      : [];
-    return { changed, removed, reset: false };
+    if (!first || !marks.length) return { changed: [], removed, reset: false };
+    const ids = sql`any(string_to_array(${marks.map((m) => m.id).join(',')}, ',')::bigint[])`;
+    const rows = await tx.execute<MessageRow>(sql`
+      ${MESSAGES} and m.channel_id = ${channelId} and m.id < ${first}
+        and (m.id = ${ids} or m.reply_to_id = ${ids})
+      order by m.id`);
+    return { changed: rows.map((m) => toDTO(m, u.id)), removed, reset: false };
   }
 
   async send(u: AuthUser, channelId: string, input: NewMessage) {
@@ -311,6 +376,19 @@ export class ChatService {
   save(u: AuthUser, channelId: string, input: NewMessage & { anexo?: NovoAnexo }): Promise<Sent> {
     return withUser(this.db, u.id, async (tx) => {
       await this.visible(tx, channelId);
+      const key = input.requestKey ?? null;
+      const replyTo = input.replyToId ?? null;
+      if (replyTo) {
+        const [original] = await tx.execute(sql`
+          select 1 from chat_messages
+          where id = ${replyTo} and channel_id = ${channelId} and deleted_at is null`);
+        // "Tentar de novo" de uma que já chegou vale mesmo se a original saiu depois.
+        if (!original) {
+          const old = await this.enviada(tx, u, channelId, key);
+          if (!old) throw semOriginal();
+          return old;
+        }
+      }
       if (input.leadId) {
         const lead = await tx.execute(
           sql`select 1 from leads where id = ${input.leadId} and deleted_at is null`,
@@ -318,20 +396,21 @@ export class ChatService {
         if (!lead.length) throw new BadRequestException('Lead indisponível');
       }
       const a = input.anexo;
-      const key = input.requestKey ?? null;
-      const [row] = await tx.execute<{ id: string }>(sql`
+      const [row] = await tx
+        .execute<{ id: string }>(
+          sql`
         insert into chat_messages (channel_id, author_id, body, lead_id, request_key, anexo_tipo, anexo_mime,
-          anexo_bytes, anexo_nome, anexo_largura, anexo_altura, anexo_chave, anexo_chave_mini)
+          anexo_bytes, anexo_nome, anexo_largura, anexo_altura, anexo_chave, anexo_chave_mini, reply_to_id)
         values (${channelId}, ${u.id}, ${input.body}, ${input.leadId ?? null}, ${key}, ${a?.tipo ?? null},
           ${a?.mime ?? null}, ${a?.bytes ?? null}, ${a?.nome ?? null}, ${a?.largura ?? null},
-          ${a?.altura ?? null}, ${a?.chave ?? null}, ${a?.chaveMini ?? null})
-        on conflict (author_id, request_key) where request_key is not null do nothing returning id`);
+          ${a?.altura ?? null}, ${a?.chave ?? null}, ${a?.chaveMini ?? null}, ${replyTo})
+        on conflict (author_id, request_key) where request_key is not null do nothing returning id`,
+        )
+        .catch((e: unknown) => refused(e));
       if (!row) {
-        const [old] = await tx.execute<{ id: string; channel_id: string }>(
-          sql`select id, channel_id from chat_messages where author_id = ${u.id} and request_key = ${key}`,
-        );
-        if (old?.channel_id !== channelId) throw new BadRequestException('Envio inválido');
-        return { id: Number(old.id), again: true, kind: 'GENERAL', author: '', to: [] };
+        const old = await this.enviada(tx, u, channelId, key);
+        if (!old) throw new BadRequestException('Envio inválido');
+        return old;
       }
       const id = Number(row.id);
       await this.markRead(tx, u, channelId, id);
@@ -362,6 +441,20 @@ export class ChatService {
         to: to.map((r) => r.id),
       };
     });
+  }
+
+  /** A mensagem que este envio já tinha gravado nesta conversa. */
+  private async enviada(
+    tx: Tx,
+    u: AuthUser,
+    channelId: string,
+    key: string | null,
+  ): Promise<Sent | null> {
+    if (!key) return null;
+    const [old] = await tx.execute<{ id: string }>(sql`
+      select id from chat_messages
+      where author_id = ${u.id} and request_key = ${key} and channel_id = ${channelId}`);
+    return old ? { id: Number(old.id), again: true, kind: 'GENERAL', author: '', to: [] } : null;
   }
 
   /** Push depois do commit, sem o texto nem o nome do arquivo (podem ter dado de lead). */
@@ -406,6 +499,19 @@ export class ChatService {
       same: false,
       rows: await tx.execute<{ rev: string }>(sql`select chat_apagar(${id}) as rev`),
     }));
+  }
+
+  /**
+   * Uma reação por pessoa; `null` tira. Sem push, sem não lida e sem auditoria: quem reagiu fica à vista de
+   * quem lê a conversa.
+   */
+  react(u: AuthUser, id: number, emoji: ChatReacao | null) {
+    return withUser(this.db, u.id, async (tx) => {
+      const [r] = await tx
+        .execute<{ rev: string }>(sql`select chat_reagir(${id}, ${emoji}) as rev`)
+        .catch((e: unknown) => refused(e));
+      return { rev: Number(r!.rev) };
+    });
   }
 
   /**

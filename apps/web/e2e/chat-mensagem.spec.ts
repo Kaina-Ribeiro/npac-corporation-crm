@@ -1,9 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { lugarDoMenu } from '../lib/chat-lugar';
 import {
+  citar,
+  comAMinha,
   juntarAntigas,
   juntarPagina,
   mudarMensagem,
   oQueDa,
+  quemReagiu,
+  reagirNaTela,
   tirarMensagem,
   ultimaMinha,
   VAZIA,
@@ -160,5 +165,110 @@ test.describe('mudança feita aqui', () => {
     const tela = pagina([1, 2], 4);
     expect(tirarMensagem(tela, 1, 6).rev).toBe(4);
     expect(tirarMensagem(VAZIA, 1, 1).rev).toBeUndefined();
+  });
+});
+
+test.describe('responder', () => {
+  const foto = { nome: 'a.webp', bytes: 9, largura: 10, altura: 10, tipo: 'FOTO' } as const;
+
+  test('a citação é o começo do texto numa linha ou, sem texto, o que a mensagem é', () => {
+    expect(citar(msg(7, { body: 'uma\n\nduas' }))).toEqual({
+      id: 7,
+      authorId: 'ana',
+      authorName: 'Ana',
+      text: 'uma duas',
+      kind: null,
+    });
+    expect(citar(msg(1, { body: 'x'.repeat(300) })).text).toHaveLength(120);
+    expect(citar(msg(1, { body: '', anexo: foto }))).toMatchObject({ text: 'Foto', kind: 'FOTO' });
+    const pdf = { ...foto, tipo: 'PDF', nome: 'Material RDV.pdf' } as const;
+    expect(citar(msg(1, { body: '', anexo: pdf }))).toMatchObject({
+      text: 'Material RDV.pdf',
+      kind: 'PDF',
+    });
+    expect(
+      citar(msg(1, { body: 'Veja https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view' })),
+    ).toMatchObject({ text: 'Veja', kind: 'DRIVE' });
+  });
+
+  test('editar ou apagar a original aqui muda a citação na hora', () => {
+    const tela = pagina([1], 4);
+    tela.messages.push(msg(2, { reply: citar(msg(1)) }), msg(3));
+    const editada = mudarMensagem(tela, 1, { body: 'nova', lead: null, editedAt: 'agora' }, 5);
+    expect(editada.messages[1]!.reply).toMatchObject({ id: 1, text: 'nova' });
+    const sem = tirarMensagem(editada, 1, 6);
+    expect(ids(sem)).toEqual([2, 3]);
+    expect(sem.messages[0]!.reply).toEqual({
+      id: 1,
+      authorId: null,
+      authorName: '',
+      text: '',
+      kind: 'DELETED',
+    });
+    expect(sem.messages[1]!.reply).toBeUndefined();
+  });
+});
+
+test.describe('reagir', () => {
+  const doisNoFogo = [
+    { emoji: '👍', count: 1, mine: false, names: ['Ana'] },
+    { emoji: '🔥', count: 2, mine: true, names: ['Murilo'] },
+  ] as const;
+  const atuais = doisNoFogo.map((r) => ({ ...r, names: [...r.names] }));
+
+  test('uma por pessoa: trocar, tirar e pôr contam certo, na ordem das seis', () => {
+    expect(comAMinha(atuais, '👍').map((r) => [r.emoji, r.count, r.mine])).toEqual([
+      ['👍', 2, true],
+      ['🔥', 1, false],
+    ]);
+    expect(comAMinha(atuais, null).map((r) => [r.emoji, r.count])).toEqual([
+      ['👍', 1],
+      ['🔥', 1],
+    ]);
+    expect(comAMinha(undefined, '❤️')).toEqual([{ emoji: '❤️', count: 1, mine: true, names: [] }]);
+    expect(comAMinha(comAMinha(undefined, '❤️'), null)).toEqual([]);
+  });
+
+  test('quem reagiu: a pessoa primeiro, e o último com "e"', () => {
+    const quem = (mine: boolean, ...names: string[]) =>
+      quemReagiu({ emoji: '🔥', count: 0, mine, names });
+    expect(quem(true)).toBe('Você');
+    expect(quem(false, 'Ana')).toBe('Ana');
+    expect(quem(true, 'Ana', 'Murilo')).toBe('Você, Ana e Murilo');
+  });
+
+  test('na tela, antes da resposta o número fica; depois, acerta só se é o seguinte', () => {
+    const tela = pagina([1, 2], 4);
+    const antes = reagirNaTela(tela, 2, '🎉');
+    expect(antes.rev).toBe(4);
+    expect(antes.messages[1]!.reactions).toEqual([
+      { emoji: '🎉', count: 1, mine: true, names: [] },
+    ]);
+    expect(reagirNaTela(antes, 2, '🎉', 5).rev).toBe(5);
+    expect(reagirNaTela(antes, 2, '🎉', 6).rev).toBe(4);
+  });
+});
+
+test.describe('onde o menu abre', () => {
+  // Tela de 100 a 700, cartão de 200 e barra de 54.
+  const lugar = (top: number, bottom: number, barra = 54, cartao = 200) =>
+    lugarDoMenu({ bolha: { top, bottom }, cartao, barra, min: 100, max: 700 });
+
+  test('reações em cima da bolha e cartão embaixo, como no desenho', () => {
+    expect(lugar(300, 340)).toEqual({ barra: 236, cartao: 350 });
+  });
+  test('bolha no topo: os dois embaixo; no fim: o cartão em cima', () => {
+    expect(lugar(110, 150)).toEqual({ barra: 160, cartao: 224 });
+    expect(lugar(560, 600)).toEqual({ barra: 610, cartao: 350 });
+    expect(lugar(640, 690)).toEqual({ barra: 366, cartao: 430 });
+  });
+  test('bolha maior que a tela: por cima dela, inteiros e sem se cobrir', () => {
+    expect(lugar(0, 900)).toEqual({ barra: 436, cartao: 500 });
+  });
+  test('sem a barra (computador) e só a barra (atalho de reagir)', () => {
+    expect(lugar(300, 340, 0).cartao).toBe(350);
+    expect(lugar(560, 600, 0).cartao).toBe(350);
+    expect(lugar(300, 340, 54, 0).barra).toBe(236);
+    expect(lugar(120, 340, 54, 0).barra).toBe(350);
   });
 });

@@ -61,7 +61,9 @@ const enviar = async (page: Page, texto: string) => {
   await campo(page).fill(texto);
   await campo(page).press('Enter');
   // Só a mensagem de verdade (com ID do servidor) tem o menu.
-  await expect(bolha(page, texto).getByRole('button')).toHaveCount(1);
+  await expect(bolha(page, texto).getByRole('button', { name: 'Opções da mensagem' })).toHaveCount(
+    1,
+  );
 };
 
 test('editar pelo "…": a outra pessoa vê o texto novo e "editada" sem recarregar', async ({
@@ -191,13 +193,19 @@ test('na conversa privada a pergunta diz para quem some', async ({ page }) => {
   );
 });
 
-test('passou de 48 horas: só copia; a de outra pessoa também', async ({ page, context }) => {
+test('passou de 48 horas: só responde e copia; a de outra pessoa também', async ({
+  page,
+  context,
+}) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await mensagem(await geralId(), 'igor', 'semana cheia', 49);
   await mensagem(await geralId(), 'ana', 'da Ana');
   await entrar(page, 'igor');
   await abrirMenu(page, 'semana cheia');
-  await expect(menuDaMensagem(page).getByRole('menuitem')).toHaveText(['Copiar texto']);
+  await expect(menuDaMensagem(page).getByRole('menuitem')).toHaveText([
+    'Responder',
+    'Copiar texto',
+  ]);
   await expect(menuDaMensagem(page)).toContainText(
     'Passou de 48 horas: não dá mais para editar nem apagar.',
   );
@@ -205,7 +213,10 @@ test('passou de 48 horas: só copia; a de outra pessoa também', async ({ page, 
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('semana cheia');
 
   await abrirMenu(page, 'da Ana');
-  await expect(menuDaMensagem(page).getByRole('menuitem')).toHaveText(['Copiar texto']);
+  await expect(menuDaMensagem(page).getByRole('menuitem')).toHaveText([
+    'Responder',
+    'Copiar texto',
+  ]);
   await expect(menuDaMensagem(page).locator('p')).toHaveCount(0);
   // Clicar fora fecha.
   await page.mouse.click(700, 780);
@@ -219,7 +230,11 @@ test('a liderança apaga a mensagem de outra pessoa no Geral, e não na privada 
   await mensagem(await dmEntre('igor', 'ana'), 'igor', 'privada do Igor');
   await entrar(page, 'ana');
   await abrirMenu(page, 'mensagem do Igor');
-  await expect(menuDaMensagem(page).getByRole('menuitem')).toHaveText(['Copiar texto', 'Apagar']);
+  await expect(menuDaMensagem(page).getByRole('menuitem')).toHaveText([
+    'Responder',
+    'Copiar texto',
+    'Apagar',
+  ]);
   await menuDaMensagem(page).getByRole('menuitem', { name: 'Apagar' }).click();
   const janela = page.getByRole('dialog', { name: 'Apagar mensagem?' });
   await expect(janela.locator('blockquote')).toHaveText(/Igor\s*mensagem do Igor/);
@@ -228,7 +243,10 @@ test('a liderança apaga a mensagem de outra pessoa no Geral, e não na privada 
 
   await page.getByRole('button', { name: /^Igor/ }).click();
   await abrirMenu(page, 'privada do Igor');
-  await expect(menuDaMensagem(page).getByRole('menuitem')).toHaveText(['Copiar texto']);
+  await expect(menuDaMensagem(page).getByRole('menuitem')).toHaveText([
+    'Responder',
+    'Copiar texto',
+  ]);
 });
 
 test('o prazo venceu com a edição aberta: a frase aparece e o texto novo não se perde', async ({
@@ -256,9 +274,11 @@ test('pelo teclado: Tab chega no "…", setas andam, Esc devolve o foco', async 
   await pontos.focus();
   await page.keyboard.press('Enter');
   const item = (nome: string) => menuDaMensagem(page).getByRole('menuitem', { name: nome });
-  await expect(item('Editar')).toBeFocused();
+  await expect(item('Responder')).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(item('Copiar texto')).toBeFocused();
+  await expect(item('Editar')).toBeFocused();
+  // Para cima: "Responder", a fila de reações e, dando a volta, o último.
+  await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   await expect(item('Apagar')).toBeFocused();
@@ -266,6 +286,7 @@ test('pelo teclado: Tab chega no "…", setas andam, Esc devolve o foco', async 
   await expect(menuDaMensagem(page)).toHaveCount(0);
   await expect(pontos).toBeFocused();
   await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(campo(page)).toBeFocused();
   await expect(campo(page)).toHaveValue('só teclado');
