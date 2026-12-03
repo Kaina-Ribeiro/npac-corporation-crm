@@ -66,7 +66,9 @@ test('foco por Tab: anel dourado com afastamento animado', async ({ page }) => {
   await expect.poll(() => estilo(btn, 'outlineColor')).toBe('rgb(194, 146, 46)');
   await expect.poll(() => estilo(btn, 'outlineOffset')).toBe('2px');
   expect(await estilo(btn, 'outlineStyle')).toBe('solid');
-  expect(await estilo(btn, 'transitionProperty')).toContain('outline-offset');
+  // O Tab rola a tela, e por 300 ms depois de rolar o conteúdo fica sem transição (NPAC-106,
+  // `lib/rolando.ts`): a leitura espera a marca de rolagem sair.
+  await expect.poll(() => estilo(btn, 'transitionProperty')).toContain('outline-offset');
 });
 
 test('campo .field focado não ganha anel duplo', async ({ page }) => {
