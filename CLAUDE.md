@@ -268,9 +268,11 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   parado e a página rolando, o conteúdo passa embaixo do ponteiro e entra e sai do hover dezenas de vezes por segundo; cada
   troca iniciava as transições de hover (sombra e escala do card do Dashboard, fundo da linha em Hoje e Leads), que
   redesenham a camada inteira a cada quadro (~900 repinturas por segundo). Um script embutido no HTML pelo layout raiz
-  (`lib/rolando.ts`, com o nonce da CSP, **fora dos pacotes de JS**) marca o `<html>` com `data-rolando` enquanto algo rola
-  e até 300 ms depois; `html[data-rolando] main *` (`globals.css`, só com mouse) deixa o conteúdo sem transição nesse
-  intervalo: o hover troca na hora, sem animar. Nada muda no clique nem no arrastar. Efeito de hover novo: **transição**,
+  (`lib/rolando.ts`, com o nonce da CSP, **fora dos pacotes de JS**) marca o `<html>` com `data-rolando` enquanto o conteúdo rola
+  e até 300 ms depois; `html[data-rolando] main *:not(:focus-visible)` (`globals.css`, só com mouse) deixa o conteúdo sem
+  transição nesse intervalo: o hover troca na hora, sem animar. Rolagem de fora do `<main>` (a barra lateral) não liga a
+  marca e o controle com foco do teclado segue animando o anel. e2e que lê `transition` de algo do conteúdo logo depois
+  de rolar o conteúdo espera `html:not([data-rolando])` antes. Nada muda no clique nem no arrastar. Efeito de hover novo: **transição**,
   nunca `@keyframes` (a regra não cobre), e nada que anime sozinho com a tela parada. Rolar não pode iniciar animação
   (e2e `e2e/rolagem-leve.spec.ts`). Medir a GPU de verdade: `apps/web/scripts/gpu-rolagem.mjs` (Comandos).
 - **Celular** (Fase 1, 18/11/2026; regras no fim de `globals.css`, e2e `e2e/mobile-layout-celular.spec.ts`, projeto `iphone`):
@@ -1536,7 +1538,9 @@ VARREDURA_URL=http://localhost:3150 VARREDURA_SENHA=senha-do-e2e-123 VARREDURA_O
 # de Tarefas), parado e rolando. GPU_TRACO=1 mostra repinturas, hovers e o que anima; um arquivo { "nome": "css" } testa
 # um suspeito sem recompilar. Sem janela o resultado é estável (janela coberta por outra quase não desenha).
 # No Git Bash: MSYS2_ENV_CONV_EXCL=GPU_TELAS, senão "/hoje" vira caminho do Windows.
-GPU_URL=http://localhost:3150 GPU_SENHA=senha-do-e2e-123 [GPU_TELAS=/dashboard,/hoje,/leads] [GPU_TRACO=1] node apps/web/scripts/gpu-rolagem.mjs <usuário> [variantes.json]
+# GPU_SEM_REGRA=1 mede também sem a proteção da rolagem leve (antes e depois na mesma execução). O percentual muda com o
+# estado da placa (a mesma tela deu 1,4% numa hora e 6% noutra): compare só variantes da mesma execução.
+GPU_URL=http://localhost:3150 GPU_SENHA=senha-do-e2e-123 [GPU_TELAS=/dashboard,/hoje,/leads] [GPU_TRACO=1] [GPU_SEM_REGRA=1] node apps/web/scripts/gpu-rolagem.mjs <usuário> [variantes.json]
 ```
 
 - Endereço que não existe é 404 com a navegação do cargo (`app/not-found.tsx`); não há mais a página

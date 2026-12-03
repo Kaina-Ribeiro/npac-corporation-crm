@@ -1,5 +1,5 @@
 import { gzipSync } from 'node:zlib';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Response } from '@playwright/test';
 import { closeTestConnections, ownerSql } from '@npac/db/testing';
 import { MFA_LIGADO } from '@npac/shared/enums';
 import { E2E_DB, E2E_PASSWORD, WEB_ORIGIN } from './env.js';
@@ -416,12 +416,16 @@ test('primeira carga de /leads fica abaixo de 150 KB de JS (gzip)', async ({ pag
   await login(page, 'ale@npac.com.br');
   await page.waitForURL(/\/dashboard/);
   const sizes: Promise<number>[] = [];
-  page.on('response', (res) => {
+  const pesar = (res: Response) => {
     if (res.request().resourceType() === 'script') {
       sizes.push(res.body().then((b) => gzipSync(b).length));
     }
-  });
+  };
+  page.on('response', pesar);
   await page.goto('/leads', { waitUntil: 'load' });
+  // Só a primeira carga: pacote pedido depois dela (sob demanda) não entra, e o corpo dele, lido
+  // com o teste já no fim, derrubava o teste com "response.body: Test ended".
+  page.off('response', pesar);
   const total = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
   console.log(`JS de /leads (gzip): ${(total / 1024).toFixed(1)} KB`);
   expect(total).toBeLessThan(150 * 1024);

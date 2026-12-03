@@ -10,6 +10,10 @@
 //     node apps/web/scripts/gpu-rolagem.mjs <usuário> [variantes.json]
 //
 // variantes.json: { "nome": "css a injetar", … }; a variante "atual" (sem CSS) roda sempre.
+// GPU_SEM_REGRA=1 acrescenta a variante "sem-a-regra": a mesma tela com a proteção da rolagem leve
+// desligada (a marca `data-rolando` é tirada assim que entra), para ver o antes e o depois na
+// mesma hora. O percentual da GPU muda com o estado da placa (parada, ela baixa o relógio e o mesmo
+// trabalho dá um número maior): compare variantes da mesma execução, nunca com o número de outro dia.
 // GPU_TRACO=1 acrescenta, por medida, repinturas, recálculos de estilo, hovers e transições por
 // segundo (para achar o que redesenha a cada quadro). Usa o Chrome instalado (GPU_NAVEGADOR=msedge
 // para o Edge). GPU_JANELA=1 abre a janela: ela precisa ficar visível, porque coberta por outra o
@@ -34,7 +38,12 @@ if (!BASE || !SENHA || !usuario) {
   console.error('Uso: GPU_URL=… GPU_SENHA=… node gpu-rolagem.mjs <usuário> [variantes.json]');
   process.exit(2);
 }
-const variantes = { atual: '', ...(arquivo ? JSON.parse(readFileSync(arquivo, 'utf8')) : {}) };
+const SEM_REGRA = Symbol('sem a regra');
+const variantes = {
+  atual: '',
+  ...(process.env.GPU_SEM_REGRA ? { 'sem-a-regra': SEM_REGRA } : {}),
+  ...(arquivo ? JSON.parse(readFileSync(arquivo, 'utf8')) : {}),
+};
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Amostras (uma por segundo) do uso 3D do processo, somando os motores, como o Windows faz. */
@@ -228,7 +237,15 @@ for (const tela of TELAS) {
   for (const [nome, css] of rodadas) {
     await page.goto(`${BASE}${tela}`);
     await page.waitForLoadState('load');
-    if (css) await page.addStyleTag({ content: css });
+    if (css === SEM_REGRA)
+      await page.evaluate(() => {
+        const raiz = document.documentElement;
+        new MutationObserver(() => raiz.removeAttribute('data-rolando')).observe(raiz, {
+          attributes: true,
+          attributeFilter: ['data-rolando'],
+        });
+      });
+    else if (css) await page.addStyleTag({ content: css });
     await page.mouse.move(LARGURA * 0.55, ALTURA * 0.6);
     await espera(2500); // entrada da página e gráficos terminam de animar
     const parado = await medir(false);
