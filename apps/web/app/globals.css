@@ -230,12 +230,13 @@ body {
    GPU de 0% a 12%, 90% numa placa antiga). Enquanto algo rola, o script de `lib/rolando.ts` marca
    o `<html>` e o conteúdo fica sem transição: o hover troca na hora, sem animar. Só com mouse (no
    toque não há hover e a regra custaria um recálculo de estilo por gesto). Fora de `@layer` para
-   vencer componentes e utilitários. Efeito de hover novo com `@keyframes` não é coberto: use
+   vencer componentes e utilitários. O controle com foco do teclado fica de fora (o Tab pode rolar
+   a página e o anel de foco continua animando), e rolar a barra lateral não liga a marca. Efeito de hover novo com `@keyframes` não é coberto: use
    transição. Medir: `apps/web/scripts/gpu-rolagem.mjs`; e2e `rolagem-leve.spec.ts`. */
 @media (hover: hover) and (pointer: fine) {
-  html[data-rolando] main *,
-  html[data-rolando] main *::before,
-  html[data-rolando] main *::after {
+  html[data-rolando] main *:not(:focus-visible),
+  html[data-rolando] main *:not(:focus-visible)::before,
+  html[data-rolando] main *:not(:focus-visible)::after {
     transition: none !important;
   }
 }

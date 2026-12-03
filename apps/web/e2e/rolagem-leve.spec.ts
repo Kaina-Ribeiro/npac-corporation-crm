@@ -77,3 +77,71 @@ test('rolar o Dashboard com o mouse sobre os cards não dispara animação', asy
   await card.hover();
   await expect(card.locator('.dash-grip')).toHaveCSS('opacity', '1');
 });
+
+async function entrar(page: Page) {
+  // Baixa de propósito: a barra lateral e a página precisam ter o que rolar.
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await page.goto('/login');
+  await page.getByLabel('Usuário', { exact: true }).fill('diretor');
+  await page.getByLabel('Senha').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Login', exact: true }).click();
+  await page.waitForURL(/\/dashboard/);
+  await expect(page.locator('.dash-item').first()).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-rolando');
+}
+
+/** Dois quadros: o evento de rolagem sai no quadro seguinte ao da mudança. */
+const doisQuadros = (page: Page) =>
+  page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))),
+  );
+
+// A barra lateral não faz parte do conteúdo: rolar o menu não passa nada embaixo do mouse no
+// `<main>`, então não há por que tirar as transições dele (e o custo de recalcular o estilo).
+// Era o que deixava o e2e de interação instável: o Tab pelo menu rolava a barra e, por 300 ms,
+// o botão do conteúdo ficava com `transition: none`.
+test('rolar a barra lateral não mexe nas transições do conteúdo', async ({ page }) => {
+  await entrar(page);
+  const rolou = await page.evaluate(() => {
+    const barra = document.querySelector<HTMLElement>('.side-scroll')!;
+    barra.scrollTop = 0;
+    barra.scrollTop = 120;
+    return barra.scrollTop;
+  });
+  expect(rolou, 'a barra lateral rolou de verdade').toBeGreaterThan(0);
+  await doisQuadros(page);
+  // Lido na hora, sem esperar: a marca sai sozinha em 300 ms.
+  const marcou = await page.evaluate(() => document.documentElement.hasAttribute('data-rolando'));
+  expect(marcou, 'rolar o menu ligou a marca de rolagem').toBe(false);
+});
+
+// O foco pelo teclado pode rolar a página (o Tab leva a um controle fora da tela). O anel de foco
+// desse controle continua animando: é um elemento só, não o conteúdo passando embaixo do mouse.
+test('o anel de foco do teclado continua animado enquanto a página rola', async ({ page }) => {
+  await entrar(page);
+  let noConteudo = false;
+  for (let i = 0; i < 80 && !noConteudo; i++) {
+    await page.keyboard.press('Tab');
+    noConteudo = await page.evaluate(() => !!document.activeElement?.closest('main'));
+  }
+  expect(noConteudo, 'o Tab chegou num controle do conteúdo').toBe(true);
+  // Espera a marca de uma rolagem causada pelo próprio Tab sair, para a medida começar limpa.
+  await expect(page.locator('html')).not.toHaveAttribute('data-rolando');
+
+  await page.evaluate(() => window.scrollBy(0, 60));
+  await doisQuadros(page);
+  const s = await page.evaluate(() => {
+    const el = document.activeElement!;
+    const outro = [...document.querySelectorAll('main a, main button')].find((x) => x !== el)!;
+    return {
+      rolando: document.documentElement.hasAttribute('data-rolando'),
+      visivel: el.matches(':focus-visible'),
+      foco: getComputedStyle(el).transitionProperty,
+      outro: getComputedStyle(outro).transitionProperty,
+    };
+  });
+  expect(s.rolando, 'a página rolou e a marca está ligada').toBe(true);
+  expect(s.visivel).toBe(true);
+  expect(s.foco, 'o controle com foco mantém as transições dele').not.toBe('none');
+  expect(s.outro, 'o resto do conteúdo segue sem transição enquanto rola').toBe('none');
+});

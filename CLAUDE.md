@@ -268,9 +268,11 @@ agora)`, `mesDoPainel`; serviço `painel.service.ts`), **fora** da busca de Rela
   parado e a página rolando, o conteúdo passa embaixo do ponteiro e entra e sai do hover dezenas de vezes por segundo; cada
   troca iniciava as transições de hover (sombra e escala do card do Dashboard, fundo da linha em Hoje e Leads), que
   redesenham a camada inteira a cada quadro (~900 repinturas por segundo). Um script embutido no HTML pelo layout raiz
-  (`lib/rolando.ts`, com o nonce da CSP, **fora dos pacotes de JS**) marca o `<html>` com `data-rolando` enquanto algo rola
-  e até 300 ms depois; `html[data-rolando] main *` (`globals.css`, só com mouse) deixa o conteúdo sem transição nesse
-  intervalo: o hover troca na hora, sem animar. Nada muda no clique nem no arrastar. Efeito de hover novo: **transição**,
+  (`lib/rolando.ts`, com o nonce da CSP, **fora dos pacotes de JS**) marca o `<html>` com `data-rolando` enquanto o conteúdo rola
+  e até 300 ms depois; `html[data-rolando] main *:not(:focus-visible)` (`globals.css`, só com mouse) deixa o conteúdo sem
+  transição nesse intervalo: o hover troca na hora, sem animar. Rolagem de fora do `<main>` (a barra lateral) não liga a
+  marca e o controle com foco do teclado segue animando o anel. e2e que lê `transition` de algo do conteúdo logo depois
+  de rolar o conteúdo espera `html:not([data-rolando])` antes. Nada muda no clique nem no arrastar. Efeito de hover novo: **transição**,
   nunca `@keyframes` (a regra não cobre), e nada que anime sozinho com a tela parada. Rolar não pode iniciar animação
   (e2e `e2e/rolagem-leve.spec.ts`). Medir a GPU de verdade: `apps/web/scripts/gpu-rolagem.mjs` (Comandos).
 - **Celular** (Fase 1, 18/11/2026; regras no fim de `globals.css`, e2e `e2e/mobile-layout-celular.spec.ts`, projeto `iphone`):
