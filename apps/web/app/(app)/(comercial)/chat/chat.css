@@ -1499,8 +1499,9 @@ button.ch-quadro {
   display: block;
   padding: 7px 14px 9px;
 }
+/* + 2px = a margem lateral de -1px do cartão; sem isso o nome perde 2px e ganha reticências. */
 button.ch-cartao {
-  width: 100%;
+  width: calc(100% + 2px);
   text-align: left;
 }
 /* Sem texto em cima, o cartão não precisa do respiro. */
@@ -1641,6 +1642,7 @@ button.ch-cartao {
   margin: 0;
   padding: 0;
   border: 0;
+  outline: 0;
   background: #0b0b0d;
   color: #f5f5f7;
 }

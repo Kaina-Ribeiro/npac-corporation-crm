@@ -215,6 +215,8 @@ test('foto, PDF e tela cheia: cabem na tela, com toques de 44 px', async ({ page
     await fotos.first().tap();
     const visor = page.getByRole('dialog', { name: 'Foto' });
     await cabe(page, visor, `tela cheia em ${width}px`);
+    // O foco fica na janela: no toque, nenhum botão abre com o anel dourado.
+    await expect(visor).toBeFocused();
     await cabe(page, visor.locator('.ch-cena img'), `foto em tela cheia em ${width}px`);
     for (const t of await toques(visor.locator('header .bt')))
       expect(t, `${width}px`).toBeGreaterThanOrEqual(44);
