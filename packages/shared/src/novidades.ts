@@ -76,6 +76,18 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-102-chat-foto-pdf',
+    data: '2026-12-02',
+    para: ['comercial'],
+    tipo: 'novo',
+    icone: 'chat',
+    titulo: 'Chat: mande foto, print e PDF',
+    texto:
+      'Toque no clipe, dentro do campo “Mensagem”, e escolha até 5 fotos ou PDFs por vez, com até 20 MB cada. No computador, dá também para colar o print com Ctrl+V ou arrastar o arquivo para a conversa. Vídeo vai pelo link do Google Drive: cole o link na mensagem e ele abre aqui mesmo.',
+    onde: 'Chat → clipe no campo “Mensagem”',
+    href: '/chat',
+  },
+  {
     id: 'npac-102-chat-editar-apagar',
     data: '2026-12-02',
     para: ['comercial'],

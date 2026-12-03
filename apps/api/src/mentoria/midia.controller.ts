@@ -30,17 +30,18 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuditService } from '../audit/audit.service.js';
 import { CurrentUser, type SessionUser } from '../auth/current-user.decorator.js';
 import { DB } from '../common/db/db.module.js';
+import { farejar, semMetadados } from '../common/media/media-sniff.js';
+import {
+  FOLGA_MULTIPART,
+  LIMITE_ARQUIVO,
+  MEDIA_STORE,
+  type MediaStore,
+} from '../common/media/media-store.js';
 import { entityId } from '../common/validate.js';
 import { erroDoBanco } from './erros.js';
 import { registrarHistorico } from './historico.js';
-import { farejar, semMetadados } from './media-sniff.js';
-import { MEDIA_STORE, type MediaStore } from './media-store.js';
 import { MentoriaController } from './mentoria.guard.js';
 import { Perfis } from './perfil.guard.js';
-
-/** Limite do PDF: 20 MB por foto, vídeo ou PDF. */
-export const LIMITE_ARQUIVO = 20 * 1024 * 1024;
-const FOLGA_MULTIPART = 64 * 1024;
 
 /** Dono da mídia na URL → tipo gravado e tabela onde o dono precisa existir (via RLS). */
 const DONOS = {

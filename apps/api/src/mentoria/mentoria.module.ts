@@ -1,10 +1,5 @@
-import { join } from 'node:path';
-import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import type { Db } from '@npac/db';
-import { DB } from '../common/db/db.module.js';
+import { Module } from '@nestjs/common';
 import { ENV, type Env } from '../config/env.js';
-import { MEDIA_STORE, VolumeMediaStore, type MediaStore } from './media-store.js';
-import { apagarPendentes } from './media-worker.js';
 import { FichaService } from './ficha.service.js';
 import { CronogramaImportacaoController } from './importacao/cronograma-importacao.controller.js';
 import { CronogramaImportacaoService } from './importacao/cronograma-importacao.service.js';
@@ -117,35 +112,8 @@ import { InscricaoDaVenda } from './venda/inscricao-da-venda.js';
       inject: [ENV],
       useFactory: (env: Env) => new MentoriaCrypto(env.MENTORADO_ENCRYPTION_KEY),
     },
-    {
-      provide: MEDIA_STORE,
-      inject: [ENV],
-      // Fora de produção, sem MEDIA_DIR: pasta local ignorada pelo git.
-      useFactory: (env: Env) =>
-        new VolumeMediaStore(env.MEDIA_DIR ?? join(process.cwd(), '.media')),
-    },
   ],
   // O comercial cria a inscrição pela venda e rearma os avisos depois do commit (NPAC-56).
   exports: [InscricaoDaVenda, AvisosScheduler],
 })
-export class MentoriaModule implements OnModuleInit, OnModuleDestroy {
-  private timer?: NodeJS.Timeout;
-
-  constructor(
-    @Inject(DB) private readonly db: Db,
-    @Inject(MEDIA_STORE) private readonly store: MediaStore,
-    @Inject(ENV) private readonly env: Env,
-  ) {}
-
-  /** Worker da fila de exclusão de mídia a cada minuto (nos testes roda sob demanda). */
-  onModuleInit() {
-    if (this.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => {
-      void apagarPendentes(this.db, this.store).catch(() => {});
-    }, 60_000);
-    this.timer.unref();
-  }
-  onModuleDestroy() {
-    clearInterval(this.timer);
-  }
-}
+export class MentoriaModule {}

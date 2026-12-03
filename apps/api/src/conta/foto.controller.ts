@@ -22,7 +22,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { AllRoles } from '../auth/all-roles.decorator.js';
 import { CurrentUser, type SessionUser } from '../auth/current-user.decorator.js';
 import { DB } from '../common/db/db.module.js';
-import { farejar, semMetadados } from '../mentoria/media-sniff.js';
+import { farejar, semMetadados } from '../common/media/media-sniff.js';
 import { FOTO_MAX_BYTES, photoUrl } from './photo-url.js';
 
 const FOTO_INVALIDA = 'Não deu para abrir essa imagem. Use JPG, PNG ou WebP.';

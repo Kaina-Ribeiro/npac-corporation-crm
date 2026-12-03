@@ -4,8 +4,8 @@ import { rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /**
- * Armazenamento de mídia do Acompanhamento (regra 7, D16): o registro guarda só a chave; o
- * arquivo fica fora do banco. A interface deixa trocar o volume por um object store depois.
+ * Armazenamento de mídia do Acompanhamento (regra 7, D16) e dos anexos do Chat (NPAC-102): o registro
+ * guarda só a chave; o arquivo fica fora do banco. A interface deixa trocar o volume por um object store.
  */
 export interface MediaStore {
   put(dados: Buffer): Promise<string>;
@@ -42,3 +42,8 @@ export class VolumeMediaStore implements MediaStore {
 }
 
 export const MEDIA_STORE = Symbol('MEDIA_STORE');
+
+/** Limite de um arquivo: 20 MB por foto, vídeo ou PDF. */
+export const LIMITE_ARQUIVO = 20 * 1024 * 1024;
+/** Cabeçalhos e campos do multipart além do arquivo. */
+export const FOLGA_MULTIPART = 64 * 1024;

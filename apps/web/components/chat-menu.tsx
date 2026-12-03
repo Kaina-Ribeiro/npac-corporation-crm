@@ -13,6 +13,25 @@ export type ItemDoMenu = {
 const daMensagem = (id: number, dentro = '') =>
   document.querySelector<HTMLElement>(`[data-msg="${id}"]${dentro}`);
 
+/** Setas, Home e End andam no menu; Esc e Tab fecham. Vale para o da mensagem e o do clipe. */
+export function teclaDoMenu(e: KeyboardEvent, menu: HTMLElement, fechar: () => void) {
+  const botoes = [...menu.querySelectorAll('button')];
+  const atual = botoes.indexOf(document.activeElement as HTMLButtonElement);
+  const ir = (i: number) => {
+    e.preventDefault();
+    botoes[(i + botoes.length) % botoes.length]?.focus();
+  };
+  if (e.key === 'ArrowDown') ir(atual + 1);
+  else if (e.key === 'ArrowUp') ir(atual < 0 ? -1 : atual - 1);
+  else if (e.key === 'Home') ir(0);
+  else if (e.key === 'End') ir(-1);
+  else if (e.key === 'Escape' || e.key === 'Tab') {
+    e.preventDefault();
+    e.stopPropagation();
+    fechar();
+  }
+}
+
 /**
  * Menu da mensagem (NPAC-102). Fica na camada de cima do navegador (`popover`), fora do recorte da
  * rolagem, encostado na bolha: embaixo dela ou, sem espaço, em cima. Com teclado: setas, Enter e Esc,
@@ -99,24 +118,11 @@ export function ChatMenu({
     };
   }, [id, modo]);
 
-  const aoTeclar = (e: KeyboardEvent) => {
-    const botoes = [...ref.current!.querySelectorAll('button')];
-    const atual = botoes.indexOf(document.activeElement as HTMLButtonElement);
-    const ir = (i: number) => {
-      e.preventDefault();
-      botoes[(i + botoes.length) % botoes.length]?.focus();
-    };
-    if (e.key === 'ArrowDown') ir(atual + 1);
-    else if (e.key === 'ArrowUp') ir(atual < 0 ? -1 : atual - 1);
-    else if (e.key === 'Home') ir(0);
-    else if (e.key === 'End') ir(-1);
-    else if (e.key === 'Escape' || e.key === 'Tab') {
-      e.preventDefault();
-      e.stopPropagation();
+  const aoTeclar = (e: KeyboardEvent) =>
+    teclaDoMenu(e, ref.current!, () => {
       onClose();
       daMensagem(id, ' .ch-atalhos button')?.focus({ preventScroll: true });
-    }
-  };
+    });
 
   return (
     <div

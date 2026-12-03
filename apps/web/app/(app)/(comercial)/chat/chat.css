@@ -166,6 +166,13 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+.ch-pv svg {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+  vertical-align: -2.5px;
+}
 .ch-selo {
   display: inline-flex;
   flex: none;
@@ -338,6 +345,8 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
+  /* Nome comprido no cartão (lead, PDF) corta com reticências em vez de empurrar a bolha para fora. */
+  max-width: 100%;
 }
 .ch-grupo[data-eu] :is(.ch-col, .ch-col ol) {
   align-items: flex-end;
@@ -405,12 +414,6 @@
   width: 10px;
   border-bottom-left-radius: 10px;
   background: var(--chat-fundo);
-}
-.ch-falhou {
-  margin: 3px 14px 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--danger);
 }
 
 /* Menção como prévia de link colado no iMessage. */
@@ -688,7 +691,7 @@
   }
   /* Segurar abre o nosso menu, não a seleção de texto nem a prévia de link do aparelho. */
   .ch-b,
-  .ch-b a {
+  .ch-b :is(a, button, img) {
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
@@ -977,6 +980,520 @@
 }
 .ch-bts .nao {
   background: var(--chat-suave);
+}
+
+/* ---------- Foto, PDF e link do Google Drive (NPAC-102, Parte 2) ---------- */
+.ch-clipe {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 17px;
+  color: var(--ink2);
+}
+.ch-clipe[aria-expanded='true'] {
+  background: var(--chat-suave);
+  color: var(--ink);
+}
+.ch-clipe svg {
+  width: 21px;
+  height: 21px;
+}
+.ch-clipe:hover {
+  color: var(--ink);
+}
+/* Menu do clipe (mouse): acima da cápsula, encostado no clipe; o lugar vem de chat-anexos.tsx. */
+.ch-acoes.ch-anexar {
+  width: 286px;
+  transform-origin: right bottom;
+}
+.ch-acoes.ch-anexar button {
+  height: 54px;
+}
+.ch-anexar b {
+  display: block;
+  font-weight: 500;
+  line-height: 19px;
+}
+.ch-anexar small {
+  display: block;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--ink2);
+}
+.ch-anexar p {
+  margin: 7px 12px 2px;
+  padding: 9px 0 6px;
+  border-top: 0.5px solid var(--line);
+}
+.ch-anexar kbd {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--chat-suave);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+
+/* Arquivo que não dá para enviar: a frase fica na cápsula, perto de onde a pessoa está. */
+.ch-recusa {
+  padding: 10px 10px 0 0;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--chat-perigo);
+}
+/* Prévia dentro da cápsula, como a menção: um arquivo fica grande; vários, em miniaturas. */
+.ch-previas {
+  display: flex;
+  gap: 8px;
+  margin: 8px 3px 0 -8px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ch-previa {
+  position: relative;
+  flex: none;
+  height: 84px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--chat-cartao);
+  box-shadow: inset 0 0 0 0.5px var(--chat-midia-borda);
+}
+.ch-previa img {
+  display: block;
+  width: 84px;
+  height: 100%;
+  object-fit: cover;
+}
+.ch-previa.so {
+  height: 148px;
+  min-width: 68px;
+  max-width: 100%;
+}
+.ch-previa.so img {
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+}
+/* A foto ainda está sendo reduzida. */
+.ch-previa[aria-busy] {
+  width: 84px;
+  animation: ch-preparando 1s var(--ease-out) infinite alternate;
+}
+.ch-previa.so[aria-busy] {
+  width: 180px;
+}
+@keyframes ch-preparando {
+  to {
+    opacity: 0.45;
+  }
+}
+.ch-previa.doc {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 132px;
+  padding: 10px;
+}
+.ch-previa.doc .ch-canal {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.ch-previa.doc b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 15px;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.ch-previa .tirar {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: rgba(20, 20, 22, 0.72);
+  color: #fff;
+}
+.ch-previa .tirar svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* Arrastar um arquivo sobre a conversa (computador). */
+.ch-soltar {
+  position: absolute;
+  inset: 12px;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border: 2px dashed var(--linha-ouro);
+  border-radius: 20px;
+  background: var(--chat-veu);
+  text-align: center;
+  pointer-events: none;
+}
+.ch-soltar .ch-canal {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+}
+.ch-soltar b {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.ch-soltar p {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--ink2);
+}
+
+/* Foto na conversa: sem moldura; com legenda, a bolha fecha embaixo. */
+.ch-b.ch-midia {
+  padding: 0;
+}
+.ch-grupo .ch-b.ch-midia:not(.legenda) {
+  background: none;
+}
+.ch-quadro {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--chat-bolha);
+}
+.ch-quadro::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.5px var(--chat-midia-borda);
+  pointer-events: none;
+}
+.ch-quadro img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  object-position: top;
+}
+button.ch-quadro {
+  width: 100%;
+}
+.ch-quadro:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+/* A largura vem da foto (gravada no envio): deitada ou em pé, e a pequena não estica. A legenda quebra
+   dentro dela. */
+.ch-b.ch-midia {
+  width: min(272px, 100%, max(160px, var(--ch-foto, 272px)));
+}
+.ch-b.ch-midia:has(.em-pe) {
+  width: min(212px, 100%, max(160px, var(--ch-foto, 212px)));
+}
+.ch-midia.legenda .ch-quadro {
+  margin: 4px 4px 0;
+  border-radius: 16px;
+}
+.ch-midia.legenda button.ch-quadro {
+  width: calc(100% - 8px);
+}
+.ch-midia.legenda > .txt {
+  display: block;
+  padding: 7px 14px 9px;
+}
+button.ch-cartao {
+  width: 100%;
+  text-align: left;
+}
+/* Sem texto em cima, o cartão não precisa do respiro. */
+.ch-b.sem-texto > .ch-cartao:first-child,
+.ch-b.sem-texto .txt > .ch-cartao:first-child {
+  margin-top: 1px;
+}
+.ch-b.sem-texto .ch-editada:first-child {
+  margin-left: 0;
+}
+.ch-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+/* PDF e link do Drive: o mesmo cartão da menção, com o ícone de documento. */
+.ch-cartao.doc {
+  min-width: min(260px, 100%);
+}
+.ch-cartao.doc .ch-canal {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+.ch-cartao.doc > svg {
+  width: 18px;
+  height: 18px;
+  opacity: 0.6;
+}
+
+.ch-cartao[data-envio] > :is(.ch-canal, .ch-tx) {
+  opacity: 0.6;
+}
+.ch-cancelar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--chat-suave);
+}
+.ch-grupo[data-eu] .ch-cancelar {
+  background: var(--chat-cartao-eu);
+}
+.ch-cancelar svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Enviando: a foto clareia e o anel dourado anda (progresso); o X cancela. Erro: vermelho + saída. */
+.ch-quadro[data-envio] img {
+  opacity: 0.5;
+}
+.ch-anel {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ch-anel span {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  background: rgba(20, 20, 22, 0.74);
+  color: #fff;
+}
+.ch-anel .volta {
+  position: absolute;
+  inset: 3px;
+  width: 50px;
+  height: 50px;
+  rotate: -90deg;
+}
+.ch-anel .volta circle + circle {
+  transition: stroke-dasharray var(--dur) linear;
+}
+.ch-anel svg:not(.volta) {
+  width: 16px;
+  height: 16px;
+}
+.ch-envio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 5px 4px 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink2);
+}
+.ch-envio p {
+  flex: 1 0 100%;
+  text-align: right;
+}
+.ch-envio b {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--danger);
+}
+.ch-envio b svg {
+  width: 15px;
+  height: 15px;
+}
+.ch-envio button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--chat-suave);
+  font-weight: 600;
+  color: var(--ink);
+}
+.ch-envio button.quieto {
+  padding: 0 8px;
+  background: none;
+  color: var(--ink2);
+}
+
+/* Foto em tela cheia: escuro nos dois temas, para a imagem mandar. */
+.ch-visor {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #0b0b0d;
+  color: #f5f5f7;
+}
+.ch-visor[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+/* Toma a tela inteira: aparece no lugar, sem subir nem crescer. */
+.ch-visor:is(:not([open]), [data-closing]) {
+  scale: 1;
+  translate: 0 0;
+}
+@starting-style {
+  .ch-visor[open] {
+    scale: 1;
+    translate: 0 0;
+  }
+}
+.ch-visor :is(a, button):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.ch-visor header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 12px) 14px 10px;
+}
+.ch-visor header .ch-av {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+  background: #f5f5f7;
+  color: #0b0b0d;
+}
+.ch-visor header .ch-tx {
+  flex: 1;
+  min-width: 0;
+}
+.ch-visor header b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 19px;
+}
+.ch-visor header .ch-tx span {
+  display: block;
+  font-size: 13px;
+  line-height: 17px;
+  color: #a1a1a6;
+}
+.ch-visor .bt {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.ch-visor .bt svg {
+  width: 19px;
+  height: 19px;
+}
+@media (hover: hover) {
+  .ch-visor .bt:hover,
+  .ch-visor .ch-cena > .bt:hover {
+    background: #3a3a3d;
+  }
+}
+.ch-visor .ch-cena {
+  position: relative;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+.ch-visor .ch-cena > img {
+  max-width: 100%;
+  max-height: 100%;
+  height: auto;
+  background: center / cover no-repeat;
+  object-fit: contain;
+}
+.ch-visor .bt.txt-bt {
+  width: auto;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+/* O quadro é a prévia do Google Drive (<iframe>), a mesma da gravação das reuniões. */
+.ch-visor .ch-player {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+.ch-visor .ch-player iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.ch-visor footer small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #a1a1a6;
+}
+.ch-visor :is(.ant, .prox) {
+  position: absolute;
+  top: 50%;
+  display: none;
+  translate: 0 -50%;
+  /* Fechado: as setas ficam em cima da foto clara quando ela ocupa a largura toda. */
+  background: #28282a;
+}
+.ch-visor .ant {
+  left: 20px;
+}
+.ch-visor .prox {
+  right: 20px;
+}
+.ch-visor footer {
+  padding: 14px 20px calc(max(22px, env(safe-area-inset-bottom)) + 6px);
+  font-size: 16px;
+  line-height: 22px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 /* ---------- Nova conversa (folha) ---------- */
@@ -1290,6 +1807,21 @@
     font-size: 15px;
   }
 }
+@media (min-width: 48rem) {
+  .ch-visor header {
+    padding: 16px 20px;
+  }
+  .ch-visor :is(.ant, .prox) {
+    display: inline-flex;
+  }
+  .ch-visor footer {
+    padding: 16px 20px 26px;
+  }
+  .ch-visor .ch-player {
+    width: min(1080px, calc(100% - 40px));
+    border-radius: 20px;
+  }
+}
 @media (min-width: 62.5rem) {
   .ch {
     --lw: 300px;
@@ -1303,6 +1835,12 @@
     padding: 8px 13px;
     font-size: 15px;
     line-height: 21px;
+  }
+  .ch-b.ch-midia {
+    width: min(380px, 100%, max(160px, var(--ch-foto, 380px)));
+  }
+  .ch-b.ch-midia:has(.em-pe) {
+    width: min(216px, 100%, max(160px, var(--ch-foto, 216px)));
   }
   .ch-cartao .ch-tx b {
     font-size: 14px;
@@ -1332,6 +1870,9 @@
     height: 38px;
     border-radius: 12px;
     font-size: 15px;
+  }
+  .ch-acoes.ch-anexar button {
+    height: 52px;
   }
   .ch-acoes svg {
     width: 18px;

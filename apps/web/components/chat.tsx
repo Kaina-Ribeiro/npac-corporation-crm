@@ -3,26 +3,33 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
 } from 'react';
+import dynamic from 'next/dynamic';
 import { flushSync } from 'react-dom';
 import { readPrefs, writePrefs } from '@npac/shared/screen-prefs';
 import { rememberPrefs } from '@/lib/screen-prefs';
 import { useLatestPrefs } from '@/lib/use-latest-prefs';
 import { clientApi } from '@/lib/client-api';
-import { agrupar, hora, quandoNaLista } from '@/lib/chat-format';
+import { agrupar, quandoNaLista } from '@/lib/chat-format';
+import { enviarArquivo, EnvioFalhou } from '@/lib/chat-envio';
 import {
   atrasada,
+  comEnvios,
   juntarAntigas,
   juntarPagina,
   mudarMensagem,
   oQueDa,
+  rotulo,
+  sobram,
   tirarMensagem,
   ultimaMinha,
   VAZIA,
+  type Envio,
   type Mensagem,
   type Pagina,
   type PaginaDaApi,
@@ -36,21 +43,29 @@ import { NovaConversa, type ChatUser } from './chat-nova';
 import { Bolha, type ModoMenu } from './chat-bolha';
 import { ChatMenu, type ItemDoMenu } from './chat-menu';
 import { ChatApagar } from './chat-apagar';
+import { Clipe, Previas, Soltar, useAnexos, useSoltar } from './chat-anexos';
+import { PeDoBloco } from './chat-pe';
 import {
   Canal,
   icBusca,
   icCheck,
   icCopiar,
+  icDoc,
   icEscrever,
+  icFoto,
   icHash,
   icLapis,
   icLixo,
   icRelogio,
   icSeta,
   icSubir,
+  icTocar,
   icVoltar,
   icX,
 } from './chat-icons';
+
+/** Só vem quando alguém abre uma foto ou um arquivo do Drive. */
+const ChatVisor = dynamic(() => import('./chat-visor').then((m) => m.ChatVisor), { ssr: false });
 
 export type { ChatUser };
 export type Channel = {
@@ -62,8 +77,14 @@ export type Channel = {
   rev: number;
   lastMessageAt: string | null;
   /** Começo da última mensagem (decisão 2A), só das conversas que a pessoa lê. */
-  lastMessage?: { authorId: string; authorName: string; text: string } | null;
+  lastMessage?: {
+    authorId: string;
+    authorName: string;
+    text: string;
+    kind: 'FOTO' | 'PDF' | 'DRIVE' | null;
+  } | null;
 };
+const ICONE_DA_PREVIA = { FOTO: icFoto, PDF: icDoc, DRIVE: icTocar };
 type LeadHit = { id: string; name: string };
 /** Menção na cápsula; sem nome = lead que a pessoa não enxerga (mensagem própria em edição). */
 type Mencao = NonNullable<Mensagem['lead']>;
@@ -90,8 +111,11 @@ const ladoALado = () => window.matchMedia(LADO_A_LADO).matches;
  * iPhone, botão do Android) fecha a conversa em vez de sair do Chat. Mesmo endereço, sem o canal.
  */
 const PASSO_CONVERSA = 'npacChatConversa';
-const noPassoDaConversa = () =>
-  !!(window.history.state as Record<string, unknown> | null)?.[PASSO_CONVERSA];
+/** A tela cheia (foto, Drive) também é um passo: o "voltar" fecha só ela. */
+const PASSO_VISOR = 'npacChatVisor';
+const noPasso = (passo: string) =>
+  !!(window.history.state as Record<string, unknown> | null)?.[passo];
+const noPassoDaConversa = () => noPasso(PASSO_CONVERSA);
 
 /** Horário da mensagem mais nova da página: o mesmo valor que a lista traz em `lastMessageAt`. */
 const maisNova = (list: Mensagem[]) =>
@@ -175,7 +199,13 @@ export function Chat({
   });
   const [open, setOpen] = useState(false);
   const [pagina, setPagina] = useState<Pagina>(VAZIA);
-  const messages = pagina.messages;
+  const [envios, setEnvios] = useState<Envio[]>([]);
+  /** Enviadas desta tela: a mesma chave do envio e a miniatura daqui, para a foto não piscar. */
+  const [daqui, setDaqui] = useState<Record<number, { chave: number; previa?: string }>>({});
+  const messages = useMemo(
+    () => comEnvios(pagina.messages, envios, active, meId),
+    [pagina.messages, envios, active, meId],
+  );
   const [carregandoAntigas, setCarregandoAntigas] = useState(false);
   const [error, setError] = useState<string>();
   const [texto, setTexto] = useState('');
@@ -183,6 +213,7 @@ export function Chat({
   const [menu, setMenu] = useState<{ id: number; modo: ModoMenu; em: number } | null>(null);
   const [editando, setEditando] = useState<Edicao | null>(null);
   const [apagando, setApagando] = useState<Mensagem | null>(null);
+  const [visor, setVisor] = useState<{ id: number; drive: boolean } | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [hits, setHits] = useState<LeadHit[]>([]);
   const [query, setQuery] = useState('');
@@ -196,6 +227,9 @@ export function Chat({
   const campo = useRef<HTMLTextAreaElement>(null);
   const antigas = useRef<HTMLButtonElement>(null);
   const current = channels.find((c) => c.id === active);
+  const anexos = useAnexos();
+  const { juntar: juntarAnexos } = anexos;
+  const soltando = useSoltar(conv, !!active && !editando, juntarAnexos);
 
   // No celular a conversa só está na tela depois do toque; no computador, sempre.
   const largo = useSyncExternalStore(aoMudarLargura, ladoALado, () => false);
@@ -267,7 +301,10 @@ export function Chat({
   useEffect(() => {
     // Voltou para o Chat pelo histórico no passo da conversa: ela reabre (no celular).
     if (noPassoDaConversa() && !ladoALado()) setOpen(true);
-    const aoVoltar = () => setOpen(noPassoDaConversa());
+    const aoVoltar = () => {
+      if (!ladoALado()) setOpen(noPassoDaConversa());
+      if (!noPasso(PASSO_VISOR)) setVisor(null);
+    };
     window.addEventListener('popstate', aoVoltar);
     return () => window.removeEventListener('popstate', aoVoltar);
   }, []);
@@ -289,6 +326,7 @@ export function Chat({
       if (agora.current.active !== id || atrasada(agora.current.pagina, page, id)) return;
       marcarPonto();
       setPagina((prev) => juntarPagina(prev, page, id));
+      setEnvios((l) => sobram(l, page, id));
       vistoAte.current[id] = maisNova(page.messages);
       const last = page.messages.at(-1)?.id;
       if (marcar && last) {
@@ -302,7 +340,7 @@ export function Chat({
   /** Decisão 1A: as anteriores chegam sozinhas ao rolar até o topo, sem a tela pular. */
   const carregarAntigas = useCallback(async () => {
     const { active: id, pagina: atual } = agora.current;
-    const primeira = atual.messages.find((m) => m.id > 0)?.id;
+    const primeira = atual.messages[0]?.id;
     if (!id || !atual.hasMore || !primeira || carregandoAntigas) return;
     setCarregandoAntigas(true);
     try {
@@ -336,7 +374,9 @@ export function Chat({
     const nova = messages.at(-1);
     const chegou = !!nova && (ultima.current === null || nova.createdAt > ultima.current);
     ultima.current = nova?.createdAt ?? null;
-    if (ponto?.noFim || (chegou && (colado.current || nova.authorId === meId))) {
+    // Envio desta tela (sempre o último): o pé dele cresce ao falhar, e quem está no fim vê os botões.
+    const cresceu = !!nova && nova.id < 0 && colado.current;
+    if (ponto?.noFim || cresceu || (chegou && (colado.current || nova.authorId === meId))) {
       el.scrollTop = el.scrollHeight;
       return;
     }
@@ -362,7 +402,8 @@ export function Chat({
     return () => obs.disconnect();
   }, [pagina.hasMore, naTela, carregarAntigas]);
 
-  // Altura da caixa de escrever (cresce com o texto e a menção): o fim da lista fica acima dela.
+  // Altura da caixa de escrever (cresce com o texto, a menção e os arquivos) e o espaço embaixo dela (a
+  // barra do celular some com o teclado): o fim da lista fica acima delas.
   useEffect(() => {
     const form = escreve.current;
     const pane = conv.current;
@@ -372,6 +413,7 @@ export function Chat({
       acertarRolagem();
     });
     obs.observe(form);
+    if (rola.current) obs.observe(rola.current);
     return () => obs.disconnect();
   }, [naTela, acertarRolagem]);
 
@@ -456,7 +498,8 @@ export function Chat({
   }
   async function salvarEdicao() {
     const body = texto.trim();
-    if (!editando || !body || editando.indo) return;
+    // Com arquivo, a mensagem pode ficar sem texto.
+    if (!editando || (!body && !editando.m.anexo) || editando.indo) return;
     const { m } = editando;
     if (body === m.body && mention?.id === m.lead?.id) return sairDaEdicao();
     setEditando({ ...editando, indo: { body, lead: mention }, erro: undefined });
@@ -504,48 +547,137 @@ export function Chat({
     [],
   );
 
-  async function send(e?: FormEvent<HTMLFormElement>) {
+  const proximoEnvio = useRef(0);
+  const cancelamentos = useRef(new Map<number, AbortController>());
+  /** Os arquivos sobem um de cada vez, na ordem; o texto não espera por eles. */
+  const fila = useRef<Promise<unknown>>(Promise.resolve());
+  const mudarEnvio = (id: number, para: Partial<Envio>) =>
+    setEnvios((l) => l.map((x) => (x.id === id ? { ...x, ...para } : x)));
+  const tirarEnvio = (id: number) => setEnvios((l) => l.filter((x) => x.id !== id));
+
+  function subir(envio: Envio) {
+    const cancelamento = new AbortController();
+    cancelamentos.current.set(envio.id, cancelamento);
+    let inteiro = 0;
+    const agoraVai = () =>
+      enviarArquivo(
+        envio,
+        (pct) => {
+          // Um desenho por ponto, não por pacote.
+          if (Math.floor(pct * 100) === inteiro) return;
+          inteiro = Math.floor(pct * 100);
+          mudarEnvio(envio.id, { pct });
+        },
+        cancelamento.signal,
+      );
+    const vez = fila.current.then(agoraVai);
+    fila.current = vez.catch(() => undefined);
+    return vez.finally(() => cancelamentos.current.delete(envio.id));
+  }
+  async function mandar(envio: Envio) {
+    const { canal, body, lead, requestKey } = envio;
+    let id: number;
+    try {
+      ({ id } = envio.arquivo
+        ? await subir(envio)
+        : await clientApi<{ id: number }>(`/api/chat/channels/${canal}/messages`, 'POST', {
+            body,
+            requestKey,
+            ...(lead ? { leadId: lead.id } : {}),
+          }));
+    } catch (err) {
+      // Sem conexão o navegador lança `TypeError`, com uma frase em inglês.
+      const motivo =
+        err instanceof EnvioFalhou
+          ? err.motivo
+          : err instanceof TypeError
+            ? undefined
+            : (err as Error).message;
+      mudarEnvio(envio.id, { falhou: true, motivo });
+      return;
+    }
+    // O envio fica na tela até a mensagem de verdade chegar e tomar o lugar dele, na mesma troca.
+    setDaqui((d) => ({ ...d, [id]: { chave: envio.id, previa: envio.arquivo?.previa } }));
+    mudarEnvio(envio.id, { gravada: id });
+    // Já em outra conversa: a mensagem vem com a página quando a pessoa voltar.
+    if (agora.current.active !== canal) tirarEnvio(envio.id);
+    // O envio já grava o "lido até" no servidor. Sem conexão, o aviso ao vivo busca depois.
+    else await loadMessages(canal, false).catch(() => undefined);
+  }
+  const porNaFila = (novos: Envio[]) => {
+    setEnvios((l) => [...l.filter((x) => !novos.some((n) => n.id === x.id)), ...novos]);
+    for (const envio of novos) void mandar(envio);
+  };
+  const tentarDeNovo = (id: number) => {
+    const envio = envios.find((x) => x.id === id);
+    if (!envio?.falhou) return;
+    const createdAt = new Date().toISOString();
+    porNaFila([{ ...envio, createdAt, pct: 0, falhou: false, motivo: undefined }]);
+  };
+  const cancelarEnvio = useCallback((id: number) => {
+    cancelamentos.current.get(id)?.abort();
+    setEnvios((l) => l.filter((x) => x.id !== id));
+  }, []);
+
+  /** Enter antes de a foto ficar pronta: vai assim que ela ficar, e só nesta conversa. */
+  const enviarQuandoPronta = useRef<string | null>(null);
+  function send(e?: FormEvent<HTMLFormElement>) {
     e?.preventDefault();
-    if (editando) return salvarEdicao();
+    enviarQuandoPronta.current = null;
+    if (editando) return void salvarEdicao();
     const body = texto.trim();
-    if (!body || !active) return;
-    const draft: Mensagem = {
-      id: -Date.now(),
-      authorId: meId,
-      authorName: 'Você',
-      body,
+    const { itens } = anexos;
+    if (!active || (!body && !itens.length)) return;
+    const prontos = itens.flatMap((i) => i.pronto ?? []);
+    if (prontos.length < itens.length) {
+      anexos.semAviso();
+      enviarQuandoPronta.current = active;
+      return;
+    }
+    const novo = (arquivo?: Envio['arquivo']): Envio => ({
+      id: (proximoEnvio.current -= 1),
+      canal: active,
+      requestKey: crypto.randomUUID(),
+      body: '',
+      lead: null,
       createdAt: new Date().toISOString(),
-      lead: mention,
-    };
-    setPagina((p) => ({ ...p, messages: [...p.messages, draft] }));
+      arquivo,
+    });
+    // Cada arquivo é uma mensagem; o texto e a menção vão na primeira.
+    const [primeiro, ...outros] = prontos;
+    porNaFila([{ ...novo(primeiro), body, lead: mention }, ...outros.map((a) => novo(a))]);
     setTexto('');
     setMention(null);
+    anexos.limpar();
     requestAnimationFrame(ajustarAltura);
-    try {
-      const { id } = await clientApi<{ id: number }>(
-        `/api/chat/channels/${active}/messages`,
-        'POST',
-        {
-          body,
-          ...(draft.lead ? { leadId: draft.lead.id } : {}),
-        },
-      );
-      // O rascunho fica na tela até a mensagem real chegar e tomar o lugar dele, na mesma troca
-      // (antes ele saía aqui e a mensagem sumia até a busca voltar).
-      setPagina((p) => ({
-        ...p,
-        messages: p.messages.map((x) => (x.id === draft.id ? { ...x, gravada: id } : x)),
-      }));
-      // O envio já grava o "lido até" no servidor.
-      await loadMessages(active, false);
-    } catch (err) {
-      setPagina((p) => ({
-        ...p,
-        messages: p.messages.map((x) => (x.id === draft.id ? { ...x, failed: true } : x)),
-      }));
-      setError((err as Error).message);
-    }
   }
+  useEffect(() => {
+    if (!enviarQuandoPronta.current) return;
+    // Trocou de conversa, foi editar ou uma não abriu: fica na cápsula e quem decide é a pessoa.
+    if (enviarQuandoPronta.current !== active || editando || anexos.aviso)
+      enviarQuandoPronta.current = null;
+    else if (anexos.itens.every((i) => i.pronto)) send();
+  });
+
+  const verEmTelaCheia = useCallback((id: number, drive: boolean) => {
+    setVisor({ id, drive });
+    if (!noPasso(PASSO_VISOR))
+      window.history.pushState(
+        { ...(noPassoDaConversa() ? { [PASSO_CONVERSA]: true } : {}), [PASSO_VISOR]: true },
+        '',
+      );
+  }, []);
+  const fecharVisor = useCallback(() => {
+    if (noPasso(PASSO_VISOR)) window.history.back();
+    else setVisor(null);
+  }, []);
+  // A recém-enviada pode trocar de ID com a tela cheia aberta (o link do Drive já abre antes disso).
+  const noVisor =
+    visor && messages.find((m) => m.id === visor.id || daqui[m.id]?.chave === visor.id);
+  useEffect(() => {
+    // Apagaram a mensagem com ela em tela cheia.
+    if (visor && !noVisor) fecharVisor();
+  }, [visor, noVisor, fecharVisor]);
 
   async function searchLeads(text: string) {
     setQuery(text);
@@ -598,6 +730,13 @@ export function Chat({
     }
   }
 
+  /** Do clipe: com mouse o cursor volta ao campo, para escrever e mandar com Enter. */
+  const anexar = (arquivos: File[]) => {
+    juntarAnexos(arquivos);
+    if (window.matchMedia('(pointer: fine)').matches) campo.current?.focus({ preventScroll: true });
+  };
+  /** Há o que enviar (ou, na edição, o que salvar). */
+  const cheio = !!texto.trim() || (editando ? !!editando.m.anexo : anexos.itens.length > 0);
   const termo = query.trim().replace(/^#+/, '').trim();
   // Salvando uma edição: a bolha já mostra o texto novo.
   const { m: emEdicao, indo } = editando ?? {};
@@ -614,15 +753,19 @@ export function Chat({
         ...(pode!.editar
           ? [{ rotulo: 'Editar', icone: icLapis, fazer: () => comecarEdicao(aberta) }]
           : []),
-        {
-          rotulo: 'Copiar texto',
-          icone: icCopiar,
-          fazer: () =>
-            void navigator.clipboard?.writeText(aberta.body).then(
-              () => showToast('Copiado'),
-              () => undefined,
-            ),
-        },
+        ...(aberta.body
+          ? [
+              {
+                rotulo: 'Copiar texto',
+                icone: icCopiar,
+                fazer: () =>
+                  void navigator.clipboard?.writeText(aberta.body).then(
+                    () => showToast('Copiado'),
+                    () => undefined,
+                  ),
+              },
+            ]
+          : []),
         ...(pode!.apagar
           ? [
               {
@@ -694,6 +837,7 @@ export function Chat({
                       <span className="ch-l2">
                         <span className="ch-pv">
                           {autor}
+                          {ult?.kind && ICONE_DA_PREVIA[ult.kind]}
                           {ult?.text}
                         </span>
                         {c.unread > 0 && (
@@ -715,6 +859,14 @@ export function Chat({
         ref={conv}
         className="ch-conv"
         data-own-motion
+        onPaste={(e) => {
+          // Texto copiado do Word ou do Excel traz também uma imagem: aí quem vale é o texto.
+          const arquivos = [...e.clipboardData.files];
+          if (!arquivos.length || e.clipboardData.types.includes('text/plain')) return;
+          e.preventDefault();
+          if (editando || buscando || !active) return;
+          juntarAnexos(arquivos);
+        }}
         data-menu={aberta ? menu!.modo : undefined}
         aria-label={current ? `Conversa ${current.name}` : 'Conversa'}
       >
@@ -744,10 +896,10 @@ export function Chat({
                 <p className="ch-dia">{d.rotulo}</p>
                 {d.grupos.map((g) => {
                   const eu = g.autorId === meId;
-                  const fim = g.mensagens.at(-1)!;
+                  const chave = (m: Mensagem) => daqui[m.id]?.chave ?? m.id;
                   return (
                     <div
-                      key={g.mensagens[0]!.id}
+                      key={chave(g.mensagens[0]!)}
                       className="ch-grupo"
                       data-eu={eu || undefined}
                       data-menu={g.mensagens.some((m) => m.id === aberta?.id) || undefined}
@@ -764,20 +916,24 @@ export function Chat({
                         <ol>
                           {g.mensagens.map((m, i) => (
                             <Bolha
-                              key={m.id}
+                              key={chave(m)}
                               m={m}
                               cauda={i === g.mensagens.length - 1}
                               menu={m.id === aberta?.id ? menu!.modo : undefined}
                               editando={m.id === emEdicao?.id}
+                              semMenu={!m.body && !eu && !(geral && lideranca)}
+                              previa={daqui[m.id]?.previa}
                               onMenu={abrirMenu}
+                              onVer={verEmTelaCheia}
+                              onCancelar={cancelarEnvio}
                             />
                           ))}
                         </ol>
-                        {fim.failed ? (
-                          <p className="ch-falhou">Não enviada</p>
-                        ) : (
-                          <span className="ch-hora">{hora(fim.createdAt)}</span>
-                        )}
+                        <PeDoBloco
+                          mensagens={g.mensagens}
+                          onTentar={tentarDeNovo}
+                          onDescartar={tirarEnvio}
+                        />
                       </div>
                     </div>
                   );
@@ -845,7 +1001,7 @@ export function Chat({
           </div>
         )}
 
-        <form ref={escreve} onSubmit={(e) => void send(e)} className="ch-escreve">
+        <form ref={escreve} onSubmit={send} className="ch-escreve">
           {buscando ? (
             <button
               type="button"
@@ -868,8 +1024,8 @@ export function Chat({
           )}
           <div
             className="ch-capsula ch-vidro"
-            data-anexo={(!buscando && mention) || undefined}
-            data-texto={texto.trim() ? true : undefined}
+            data-anexo={(!buscando && (mention || anexos.itens.length > 0)) || undefined}
+            data-texto={cheio || undefined}
           >
             {editando && !buscando && (
               <div className="ch-faixa">
@@ -880,7 +1036,7 @@ export function Chat({
                       {editando.erro}
                     </span>
                   ) : (
-                    <span>{editando.m.body}</span>
+                    <span>{rotulo(editando.m)}</span>
                   )}
                 </span>
                 <span className="ch-dica">Enter salva. Esc cancela.</span>
@@ -925,6 +1081,20 @@ export function Chat({
               </div>
             ) : (
               <>
+                {anexos.aviso && !editando && (
+                  <p role="alert" className="ch-recusa">
+                    {anexos.aviso}
+                  </p>
+                )}
+                {anexos.itens.length > 0 && !editando && (
+                  <Previas
+                    itens={anexos.itens}
+                    onTirar={(id) => {
+                      enviarQuandoPronta.current = null;
+                      anexos.tirar(id);
+                    }}
+                  />
+                )}
                 {mention && (
                   <div className="ch-anexo">
                     <Canal />
@@ -953,12 +1123,13 @@ export function Chat({
                     readOnly={!!indo}
                     onChange={(e) => {
                       setTexto(e.target.value);
+                      anexos.semAviso();
                       ajustarAltura();
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                         e.preventDefault();
-                        void send();
+                        send();
                       } else if (e.key === 'Escape' && editando && !indo) {
                         e.preventDefault();
                         sairDaEdicao();
@@ -971,7 +1142,11 @@ export function Chat({
                       }
                     }}
                   />
-                  {texto.trim() ? (
+                  {!cheio && !editando && (
+                    <span className="ch-dica">Enter envia. Shift+Enter pula linha.</span>
+                  )}
+                  {!editando && <Clipe onArquivos={anexar} />}
+                  {cheio && (
                     <button
                       type="submit"
                       className="ch-enviar toque"
@@ -981,16 +1156,13 @@ export function Chat({
                     >
                       {editando ? icCheck : icSubir}
                     </button>
-                  ) : (
-                    !editando && (
-                      <span className="ch-dica">Enter envia. Shift+Enter pula linha.</span>
-                    )
                   )}
                 </div>
               </>
             )}
           </div>
         </form>
+        {soltando && <Soltar />}
       </section>
 
       {aberta && (
@@ -1006,11 +1178,21 @@ export function Chat({
       )}
       {apagando && (
         <ChatApagar
-          texto={apagando.body}
+          texto={rotulo(apagando)}
           autor={apagando.authorId === meId ? undefined : apagando.authorName}
           paraQuem={geral ? 'toda a equipe' : `você e para ${current?.name ?? 'a outra pessoa'}`}
           onApagar={() => apagar(apagando)}
           onClose={() => setApagando(null)}
+        />
+      )}
+      {visor && noVisor && (
+        <ChatVisor
+          fotos={pagina.messages.filter((m) => m.anexo?.tipo === 'FOTO')}
+          aberta={noVisor}
+          drive={visor.drive}
+          meId={meId}
+          photos={photos}
+          onClose={fecharVisor}
         />
       )}
       {nova && (

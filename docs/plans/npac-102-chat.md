@@ -9,7 +9,7 @@ vídeo, etc, parecido com telegram". Detalhe em `docs/pedidos/caixa.md` (NPAC-10
 |---|---|---|
 | Desenho | Telas em 375, 768, 1024 e 1440, claro e escuro (`docs/prototipos/npac-102/`) | ✅ aprovado pelo Gabriel em 02/12/2026 |
 | 1 | Editar e apagar a própria mensagem | ✅ pronta em 02/12/2026 (PR contra a `release/v0.34`) |
-| 2 | Foto, PDF, print colado e link de vídeo do Drive | ⏳ não começou (sessão própria, depois da 1) |
+| 2 | Foto, PDF, print colado e link de vídeo do Drive | ✅ pronta em 02/12/2026 (PR contra a `release/v0.34`) |
 | 3 | Responder uma mensagem e reagir | ⏳ não começou (sessão própria, depois da 2) |
 
 **Objetivo:** quem usa o Chat conserta uma mensagem errada, manda um print com Ctrl+V e responde a uma mensagem certa, sem
@@ -34,7 +34,7 @@ O Igor não deu números; o Gabriel respondeu em 02/12/2026 ("as outras pergunta
 | A mensagem apagada some sem deixar aviso | Decidido (2A) |
 | Head e Diretoria apagam qualquer mensagem do Geral, sem prazo; nunca nas privadas | Decidido (3B) |
 | **Vídeo não sobe para o Chat: vai por link do Google Drive** | Decidido (Gabriel, 02/12/2026) |
-| Foto e PDF até 20 MB | Sugestão nossa |
+| Foto e PDF até 20 MB | Sugestão nossa, feita assim |
 | Parte 3 com as seis reações fixas | Decidido (5A) |
 
 ## Desenho
@@ -226,6 +226,26 @@ linha "mensagens append-only", que vira "só mudam por `chat_editar` e `chat_apa
 - e2e: clipe, Ctrl+V, arrastar, cancelar, falhar e tentar de novo sem duplicar, tela cheia, cartão do Drive abrindo o visor
   (com o Google simulado) e nenhum pedido ao Google antes do toque, apagar some para a outra pessoa e o endereço do arquivo
   vira 404; capturas nas 4 larguras; peso da conversa com 30 fotos no iPhone.
+
+### O que mudou em relação a este plano
+
+- **Sem tabela `chat_anexos`:** um arquivo por mensagem cabe em colunas de `chat_messages` (`anexo_*`). A RLS da conversa vale
+  para o arquivo sem política nova, e o `npac_app` segue só com SELECT e INSERT.
+- **Sem fila própria:** o arquivo que sai da mensagem (apagada, LGPD, linha excluída) entra na fila do Acompanhamento
+  (`mentoria_midia_exclusao`) por gatilho, e o mesmo worker apaga.
+- Miniatura de 800 px (era 640: ficava borrada na tela do iPhone) e, no print comprido, só o começo dele.
+- Print muito comprido é reduzido pela área, não pelo lado maior: continua legível.
+- O nome do arquivo vai num campo `nome` do envio (o do `multipart` perde acento em alguns navegadores).
+- `POST …/messages` também aceita `requestKey`: "Tentar de novo" num texto não duplica.
+- Frase que faltava: "Até 5 arquivos por vez."
+- **O Next cortava qualquer envio em 10 MB, sem erro** (`proxyClientMaxBodySize`, agora 26 MB). Valia também para a foto, o
+  vídeo e o PDF do Acompanhamento entre 10 e 20 MB e para a importação.
+- Apagar tira o arquivo do servidor na hora; quem já abriu a foto pode tê-la no cache do próprio aparelho por até um dia.
+
+### Fica para conferir num iPhone de verdade
+
+Foto em HEIC (a Fototeca entrega JPEG), vídeo do Drive tocando no Safari e no app da Tela de Início, e baixar foto e PDF no app
+da Tela de Início.
 
 ---
 

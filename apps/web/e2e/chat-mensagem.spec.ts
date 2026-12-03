@@ -80,8 +80,6 @@ test.describe('o que dá para fazer com a mensagem', () => {
     expect(ultimaMinha(lista, 'igor', AGORA)).toBeUndefined();
     const velha = [msg(1, { createdAt: '2026-11-01T09:00:00-03:00' })];
     expect(ultimaMinha(velha, 'ana', AGORA)).toBeUndefined();
-    // Rascunho ainda indo (id negativo) não se edita.
-    expect(ultimaMinha([msg(1), msg(-5)], 'ana', AGORA)?.id).toBe(1);
   });
 });
 
@@ -136,20 +134,6 @@ test.describe('juntar a página nova ao que está na tela', () => {
     const r = juntarPagina(pagina([1, 2], 9), { ...pagina([7, 8], 1), canal: undefined }, 'dm');
     expect(ids(r)).toEqual([7, 8]);
     expect(r).toMatchObject({ canal: 'dm', rev: 1 });
-  });
-
-  test('o rascunho fica até a mensagem de verdade chegar; o que falhou fica', () => {
-    const tela: Pagina = {
-      ...pagina([1], 1, false),
-      messages: [
-        msg(1),
-        msg(-10, { gravada: 2 }),
-        msg(-11, { gravada: 9 }),
-        msg(-12),
-        msg(-13, { failed: true }),
-      ],
-    };
-    expect(ids(juntarPagina(tela, pagina([1, 2], 1, false), 'g'))).toEqual([1, 2, -11, -12, -13]);
   });
 
   test('anteriores: entram em cima, sem repetir, e o número da tela fica com o menor', () => {

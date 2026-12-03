@@ -52,10 +52,10 @@ const JUNTAS_MS = 5 * 60_000;
 export type Grupo<M> = { autorId: string; autor: string; mensagens: M[] };
 export type Dia<M> = { chave: string; rotulo: string; grupos: Grupo<M>[] };
 
-export function agrupar<M extends { authorId: string; authorName: string; createdAt: string }>(
-  lista: M[],
-  agora = new Date(),
-): Dia<M>[] {
+type Agrupavel = { authorId: string; authorName: string; createdAt: string; falhou?: boolean };
+
+/** A que não foi enviada fecha o bloco: "Tentar de novo" e "Descartar" ficam embaixo dela. */
+export function agrupar<M extends Agrupavel>(lista: M[], agora = new Date()): Dia<M>[] {
   const dias: Dia<M>[] = [];
   for (const m of lista) {
     const k = chave(new Date(m.createdAt));
@@ -69,6 +69,7 @@ export function agrupar<M extends { authorId: string; authorName: string; create
     if (
       g &&
       ultima &&
+      !ultima.falhou &&
       g.autorId === m.authorId &&
       Date.parse(m.createdAt) - Date.parse(ultima.createdAt) < JUNTAS_MS
     )

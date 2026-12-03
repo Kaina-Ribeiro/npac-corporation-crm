@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { farejar, semMetadados } from '../src/mentoria/media-sniff.js';
+import { farejar, semMetadados } from '../src/common/media/media-sniff.js';
 import { jpegComExif, pngComTexto, webpComExif } from './media-fixtures.js';
 
 describe('farejar', () => {
