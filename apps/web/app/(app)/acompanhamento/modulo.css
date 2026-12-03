@@ -33,12 +33,12 @@
     margin: 0;
   }
 
+  /* Sem desfoque, como o `.glass-card` (NPAC-106, ver globals.css). */
   .card {
     position: relative;
+    isolation: isolate;
     border-radius: 20px;
     background: var(--gl2);
-    -webkit-backdrop-filter: var(--blur);
-    backdrop-filter: var(--blur);
     box-shadow: var(--glhi), var(--gld);
   }
   /* Menu aberto dentro do card fica acima dos vizinhos (ver `.glass` em globals.css, NPAC-69). */

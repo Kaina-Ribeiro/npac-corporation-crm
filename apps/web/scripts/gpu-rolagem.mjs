@@ -6,7 +6,7 @@
 // (teste A/B de um suspeito sem recompilar). Só lê.
 //
 //   GPU_URL=http://localhost:3150 GPU_SENHA=… [GPU_TELAS=/dashboard,/leads] [GPU_SEGUNDOS=8] \
-//     [GPU_TEMA=light|dark] [GPU_JANELA=1] [GPU_TAMANHO=1920x1080] [GPU_ESCALA=1] [GPU_VOLTAS=1] [GPU_TRACO=1] \
+//     [GPU_FRACA=1] [GPU_TEMA=light|dark] [GPU_JANELA=1] [GPU_TAMANHO=1920x1080] [GPU_ESCALA=1] [GPU_VOLTAS=1] [GPU_TRACO=1] \
 //     node apps/web/scripts/gpu-rolagem.mjs <usuário> [variantes.json]
 //
 // variantes.json: { "nome": "css a injetar", … }; a variante "atual" (sem CSS) roda sempre.
@@ -14,6 +14,9 @@
 // desligada (a marca `data-rolando` é tirada assim que entra), para ver o antes e o depois na
 // mesma hora. O percentual da GPU muda com o estado da placa (parada, ela baixa o relógio e o mesmo
 // trabalho dá um número maior): compare variantes da mesma execução, nunca com o número de outro dia.
+// GPU_FRACA=1 usa a placa de baixo consumo (a integrada do processador). É a medida que decide: o
+// relógio dela quase não varia, o que está aberto na placa boa não interfere e ela se parece com a
+// máquina de quem reclama; numa placa forte o ganho se perde no ruído.
 // GPU_TRACO=1 acrescenta, por medida, repinturas, recálculos de estilo, hovers e transições por
 // segundo (para achar o que redesenha a cada quadro). Usa o Chrome instalado (GPU_NAVEGADOR=msedge
 // para o Edge). GPU_JANELA=1 abre a janela: ela precisa ficar visível, porque coberta por outra o
@@ -33,6 +36,7 @@ const [LARGURA, ALTURA] = (process.env.GPU_TAMANHO ?? '1920x1080').split('x').ma
 const ESCALA = Number(process.env.GPU_ESCALA ?? 1);
 const VOLTAS = Number(process.env.GPU_VOLTAS ?? 1);
 const TRACO = !!process.env.GPU_TRACO;
+const FRACA = !!process.env.GPU_FRACA;
 const [usuario, arquivo] = process.argv.slice(2);
 if (!BASE || !SENHA || !usuario) {
   console.error('Uso: GPU_URL=… GPU_SENHA=… node gpu-rolagem.mjs <usuário> [variantes.json]');
@@ -84,12 +88,22 @@ const browser = await chromium.launch({
     '--enable-gpu',
     '--ignore-gpu-blocklist',
     '--use-angle=d3d11',
+    ...(FRACA ? ['--force_low_power_gpu'] : []),
     `--window-size=${LARGURA},${ALTURA + 90}`,
+    '--window-position=0,0',
+    // A janela coberta por outra continua desenhando, na frequência do monitor (240 Hz = 240 quadros/s).
+    '--disable-features=CalculateNativeWinOcclusion',
+    '--disable-backgrounding-occluded-windows',
+    '--disable-renderer-backgrounding',
   ],
 });
 const cdp = await browser.newBrowserCDPSession();
 const info = await cdp.send('SystemInfo.getInfo');
-const placa = info.gpu.devices.find((d) => d.deviceString)?.deviceString ?? 'desconhecida';
+// Com duas placas, `devices` lista as duas; quem desenha é a do `glRenderer`.
+const placa =
+  info.gpu.auxAttributes?.glRenderer ??
+  info.gpu.devices.find((d) => d.deviceString)?.deviceString ??
+  'desconhecida';
 const acelerado = info.gpu.featureStatus?.gpu_compositing ?? '?';
 console.log(`Placa: ${placa} · composição: ${acelerado} · ${LARGURA}x${ALTURA} @${ESCALA}x`);
 
