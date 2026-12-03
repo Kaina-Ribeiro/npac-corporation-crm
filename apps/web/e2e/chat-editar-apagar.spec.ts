@@ -61,7 +61,9 @@ const enviar = async (page: Page, texto: string) => {
   await campo(page).fill(texto);
   await campo(page).press('Enter');
   // Só a mensagem de verdade (com ID do servidor) tem o menu.
-  await expect(bolha(page, texto).getByRole('button')).toHaveCount(1);
+  await expect(bolha(page, texto).getByRole('button', { name: 'Opções da mensagem' })).toHaveCount(
+    1,
+  );
 };
 
 test('editar pelo "…": a outra pessoa vê o texto novo e "editada" sem recarregar', async ({

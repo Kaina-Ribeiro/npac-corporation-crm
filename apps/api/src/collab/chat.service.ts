@@ -10,6 +10,7 @@ import { auditLog, withUser, type Db, type Tx } from '@npac/db';
 import type { AuthUser } from '@npac/shared';
 import {
   CHAT_REACOES,
+  CHAT_SEM_ORIGINAL,
   citacao,
   resumoDaMensagem,
   type ChatKind,
@@ -169,7 +170,7 @@ export type Sent = {
 type Change = 'editar' | 'apagar';
 /** A original saiu enquanto a pessoa respondia (ou nunca foi desta conversa). */
 const semOriginal = () =>
-  new BadRequestException({ code: 'CHAT_RESPOSTA', message: 'Essa mensagem foi apagada.' });
+  new BadRequestException({ code: 'CHAT_RESPOSTA', message: CHAT_SEM_ORIGINAL });
 /** Recusa das funções do banco na resposta certa; o resto segue como veio. */
 function refused(e: unknown, what: Change = 'editar'): never {
   const pg = (e as { cause?: { code?: string; message?: string } }).cause;

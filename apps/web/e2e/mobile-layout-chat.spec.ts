@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeTestConnections, ownerSql } from '@npac/db/testing';
 import { E2E_DB, E2E_PASSWORD } from './env.js';
-import { bolha, menuDaMensagem, naConversa, segurar } from './chat-helpers.js';
+import { arrastar, bolha, menuDaMensagem, naConversa, segurar } from './chat-helpers.js';
 
 // NPAC-102 no celular (projeto 'iphone', WebKit): menu, edição e confirmação de apagar cabem na tela,
 // com toques de 44 px, e a mensagem em edição continua à vista com o teclado aberto.
@@ -229,4 +229,93 @@ test('foto, PDF e tela cheia: cabem na tela, com toques de 44 px', async ({ page
   await segurar(bolha(page, 'Da reunião de hoje'));
   await cabe(page, menuDaMensagem(page), 'menu da foto');
   await expect(page.getByRole('dialog', { name: 'Foto' })).toHaveCount(0);
+});
+
+test('responder e reagir: tudo na tela, com toques de 44 px; a borda é do voltar do iPhone', async ({
+  page,
+}) => {
+  // São quatro larguras, com o menu aberto em quatro mensagens de cada.
+  test.slow();
+  // Com reações das outras pessoas em duas mensagens e uma resposta comprida.
+  await owner`
+    update chat_messages m set reacoes = (
+      select jsonb_object_agg(u.id, v.emoji) from (values
+        ('ana', '🔥'), ('sonia', '🔥'), ('murilo', '👏'), ('ronaldo', '👍'), ('diretor', '❤️')) as v(quem, emoji)
+      join "user" u on u.username = v.quem)
+    where body in ('Última do Igor', 'Achei, obrigado!')`;
+  await owner`
+    insert into chat_messages (channel_id, author_id, body, reply_to_id)
+    select m.channel_id, u.id, 'Essa é a resposta da Sonia', m.id
+    from chat_messages m, "user" u where u.username = 'sonia' and m.body like 'Está na pasta%'`;
+  await abrirGeral(page);
+  const barra = page.getByRole('menu', { name: 'Reagir' });
+  const faixa = page.locator('.ch-faixa');
+  for (const [width, height] of TELAS) {
+    await page.setViewportSize({ width, height });
+    for (const texto of ['Bom dia!', 'Primeira do Igor', 'Achei, obrigado!', 'Última do Igor']) {
+      const onde = `${texto} em ${width}px`;
+      const alvo = bolha(page, texto);
+      await alvo.scrollIntoViewIfNeeded();
+      await segurar(alvo);
+      await cabe(page, barra, `reações de ${onde}`);
+      await cabe(page, menuDaMensagem(page), `menu de ${onde}`);
+      for (const t of await toques(barra.getByRole('menuitemradio')))
+        expect(t, onde).toBeGreaterThanOrEqual(44);
+      // Um não cobre o outro, nem a mensagem e as reações dela.
+      expect(
+        await alvo.evaluate((li) => {
+          const caixa = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+          const dela = li.getBoundingClientRect();
+          const pe = li.querySelector('.ch-reacoes')?.getBoundingClientRect().bottom ?? dela.bottom;
+          const blocos = [
+            [dela.top, pe],
+            ...[caixa('.ch-emojis.solta'), caixa('.ch-acoes')].map((r) => [r.top, r.bottom]),
+          ].sort((a, b) => a[0]! - b[0]!);
+          return blocos.every((b, i) => !i || b[0]! >= blocos[i - 1]![1]! - 1);
+        }),
+        onde,
+      ).toBe(true);
+      await page.locator('.ch-veu').tap({ position: { x: 5, y: 5 } });
+      await expect(menuDaMensagem(page)).toHaveCount(0);
+    }
+    const etiquetas = bolha(page, 'Última do Igor').locator('.ch-reacoes button');
+    await expect(etiquetas).toHaveCount(4);
+    for (const t of await toques(etiquetas)) expect(t, `${width}px`).toBeGreaterThanOrEqual(44);
+    const conversa = (await page.locator('.ch-rola').boundingBox())!;
+    for (const alvo of [etiquetas.first(), etiquetas.last(), page.locator('.ch-cita')]) {
+      const r = (await alvo.boundingBox())!;
+      expect(r.x, `${width}px`).toBeGreaterThanOrEqual(conversa.x);
+      expect(r.x + r.width, `${width}px`).toBeLessThanOrEqual(conversa.x + conversa.width);
+    }
+
+    // Arrastar responde; da borda (voltar e avançar do iPhone), na vertical ou para a direita, não.
+    const alvo = bolha(page, 'Está na pasta').first();
+    await alvo.scrollIntoViewIfNeeded();
+    await arrastar(alvo, -120, { x: width - 8 });
+    await arrastar(alvo, -120, { x: 8 });
+    await arrastar(alvo, 120);
+    await arrastar(alvo, -60, { dy: 90 });
+    await expect(faixa).toHaveCount(0);
+    await arrastar(alvo, -120);
+    await expect(faixa).toContainText('Respondendo a Ana');
+    await expect(page.getByRole('textbox', { name: 'Mensagem', exact: true })).toBeFocused();
+    await cabe(page, page.locator('.ch-escreve'), `respondendo em ${width}px`);
+    const cancelar = page.getByRole('button', { name: 'Cancelar resposta' });
+    for (const t of await toques(cancelar)) expect(t).toBeGreaterThanOrEqual(44);
+    await cancelar.tap();
+    await page.getByRole('textbox', { name: 'Mensagem', exact: true }).blur();
+  }
+
+  // Tocar na etiqueta põe e tira a minha; segurar só mostra quem reagiu.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fogo = bolha(page, 'Última do Igor').getByRole('button', { name: /^🔥/ });
+  await fogo.tap();
+  await expect(fogo).toHaveAccessibleName('🔥 3: Você, Ana e Sônia');
+  await fogo.tap();
+  await expect(fogo).toHaveAccessibleName('🔥 2: Ana e Sônia');
+  await fogo.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, bubbles: true });
+  await cabe(page, fogo.locator('.ch-balao'), 'balão de quem reagiu');
+  await expect(fogo.locator('.ch-balao')).toBeVisible();
+  await expect(menuDaMensagem(page)).toHaveCount(0);
+  await expect(fogo).toHaveAccessibleName('🔥 2: Ana e Sônia');
 });

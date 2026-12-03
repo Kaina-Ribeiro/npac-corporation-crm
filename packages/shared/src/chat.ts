@@ -14,6 +14,9 @@ export const CHAT_PRAZO_MS = 48 * 60 * 60 * 1000;
 export const CHAT_REACOES = ['👍', '❤️', '😂', '🔥', '👏', '🎉'] as const;
 export type ChatReacao = (typeof CHAT_REACOES)[number];
 
+/** A original saiu antes de a resposta chegar: a API recusa com esta frase, e a tela manda de novo sem a citação. */
+export const CHAT_SEM_ORIGINAL = 'Essa mensagem foi apagada.';
+
 /** O que a mensagem tem além do texto. */
 export type ChatKind = 'FOTO' | 'PDF' | 'DRIVE';
 const SEM_TEXTO: Record<ChatKind, string> = { FOTO: 'Foto', PDF: 'PDF', DRIVE: 'Google Drive' };

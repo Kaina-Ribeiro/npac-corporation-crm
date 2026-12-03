@@ -211,6 +211,8 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  /* A bolha arrastada para responder sai da coluna sem abrir rolagem para o lado. */
+  overflow-x: hidden;
   overscroll-behavior: contain;
   /* O ponto de leitura é mantido por `marcarPonto` (chat.tsx), igual em todo navegador. */
   overflow-anchor: none;
@@ -667,6 +669,22 @@
   left: auto;
   right: calc(100% + 10px);
 }
+/* Conversa estreita (tablet e computador pequeno): na bolha comprida eles ficam por cima da ponta dela, dentro
+   da tela. A conta é o que sobra da largura sem o menu, a lista, as margens e os três botões. */
+@media (min-width: 48rem) and (max-width: 74.99rem) {
+  .ch-atalhos {
+    --ch-cabe: calc(100vw - 56px - var(--lw) - 28px - 102px);
+    left: min(100% + 10px, var(--ch-cabe) - 40px);
+  }
+  .ch-grupo[data-eu] .ch-atalhos {
+    right: min(100% + 10px, var(--ch-cabe));
+  }
+}
+@media (min-width: 64rem) and (max-width: 74.99rem) {
+  .ch-atalhos {
+    --ch-cabe: calc(100vw - 236px - var(--lw) - 28px - 102px);
+  }
+}
 /* O vão entre a bolha e o botão: o mouse passa por ele sem o botão sumir. */
 .ch-atalhos::before {
   content: '';
@@ -695,6 +713,10 @@
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
+  }
+  /* A rolagem continua do navegador; arrastar para o lado é nosso (responder). */
+  .ch-b {
+    touch-action: pan-y pinch-zoom;
   }
 }
 .ch-atalhos button {
@@ -816,6 +838,266 @@
 }
 .ch-b[data-alta] {
   z-index: 10;
+}
+
+/* ---------- Responder e reagir (NPAC-102, Parte 3) ---------- */
+.ch-cita {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: calc(100% + 12px);
+  min-width: min(200px, 100%);
+  margin: 2px -6px 6px;
+  padding: 6px 10px 7px 8px;
+  border-radius: 12px;
+  background: var(--chat-cartao);
+  text-align: left;
+  white-space: normal;
+}
+.ch-grupo[data-eu] .ch-cita {
+  background: var(--chat-cartao-eu);
+}
+.ch-cita::before {
+  content: '';
+  flex: none;
+  align-self: stretch;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--linha-ouro);
+}
+.ch-grupo[data-eu] .ch-cita::before {
+  background: var(--gold);
+}
+.dark .ch-grupo[data-eu] .ch-cita::before {
+  background: var(--gold-deep);
+}
+.ch-cita .ch-tx {
+  flex: 1;
+  min-width: 0;
+}
+.ch-cita b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+}
+.ch-cita .ch-tx span {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink2);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.ch-grupo[data-eu] .ch-cita .ch-tx span {
+  color: var(--chat-bolha-eu-txt2);
+}
+:is(.ch-cita, .ch-faixa) img {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: cover;
+}
+button.ch-cita:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+/* Resposta com foto: a citação fica dentro da moldura, em cima dela. */
+.ch-midia > .ch-cita {
+  width: calc(100% - 12px);
+  margin: 6px 6px 4px;
+}
+.ch-midia.legenda:not(:has(> .txt)) .ch-quadro {
+  margin-bottom: 4px;
+}
+
+/* A original, depois do toque na citação: acende uma vez. Com movimento reduzido, só fica acesa. */
+.ch-b[data-piscando] {
+  box-shadow:
+    0 0 0 2px var(--chat-fundo),
+    0 0 0 4px var(--gold);
+  animation: ch-piscar 1.4s var(--ease-out) both;
+}
+@keyframes ch-piscar {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px transparent,
+      0 0 0 4px transparent;
+  }
+  20%,
+  60% {
+    box-shadow:
+      0 0 0 2px var(--chat-fundo),
+      0 0 0 4px var(--gold);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ch-b[data-piscando] {
+    animation: none;
+  }
+}
+
+/* Arrastando para responder: a seta aparece atrás da bolha e fica dourada quando já vale. */
+.ch-b:not([data-puxando]) {
+  transition: translate var(--dur-fast) var(--ease-out);
+}
+.ch-puxa {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 16px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  translate: 0 -50%;
+  scale: calc(0.6 + 0.4 * var(--puxa, 0));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--gold) calc(40% * var(--puxa, 0)), var(--chat-bolha));
+  color: var(--ink);
+  opacity: var(--puxa, 0);
+}
+.ch-puxa svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Seis reações: no topo do cartão (computador), soltas do outro lado da bolha (toque) ou sozinhas. */
+.ch-emojis {
+  display: flex;
+  gap: 2px;
+}
+.ch-emojis button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 22px;
+  font-size: 26px;
+  line-height: 1;
+  outline: none;
+}
+.ch-emojis button:is(:hover, :focus, [aria-checked='true']) {
+  background: var(--chat-selecao);
+}
+.ch-emojis button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--gold-ring);
+}
+.ch-emojis.solta {
+  position: fixed;
+  inset: auto;
+  z-index: 12;
+  width: max-content;
+  margin: 0;
+  padding: 5px;
+  overflow: visible;
+  border: 0;
+  border-radius: 27px;
+  background: var(--chat-menu);
+  box-shadow:
+    var(--chat-vidro-sombra),
+    0 18px 40px -18px rgba(0, 0, 0, 0.35);
+  color: var(--ink);
+  outline: none;
+  animation: ch-abrir var(--dur-fast) var(--ease-out);
+}
+.ch-acoes .ch-emojis {
+  margin-bottom: 4px;
+}
+.ch-acoes .ch-emojis button {
+  justify-content: center;
+  width: auto;
+  height: 36px;
+  padding: 0;
+  border-radius: 18px;
+  font-size: 20px;
+}
+
+/* As que a mensagem já tem ficam penduradas nela; a minha é dourada. */
+.ch-b[data-reacoes] {
+  margin-bottom: 22px;
+}
+.ch-reacoes {
+  position: absolute;
+  bottom: -21px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+.ch-grupo[data-eu] .ch-reacoes {
+  right: 12px;
+  left: auto;
+}
+.ch-reacoes button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px 0 7px;
+  border-radius: 13px;
+  background: var(--chat-reacao);
+  box-shadow:
+    0 0 0 0.5px var(--chat-midia-borda),
+    0 2px 6px -1px rgba(0, 0, 0, 0.18);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--ink);
+}
+.ch-reacoes button > span {
+  font-size: 12px;
+  font-weight: 600;
+}
+.ch-reacoes button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--gold) 30%, var(--chat-fundo));
+  box-shadow: 0 0 0 1.5px var(--linha-ouro);
+}
+.ch-reacoes button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+/* Quem reagiu. */
+.ch-reacoes .ch-balao {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 3;
+  width: max-content;
+  max-width: 220px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: var(--chat-menu);
+  box-shadow:
+    var(--chat-vidro-sombra),
+    0 12px 30px -12px rgba(0, 0, 0, 0.35);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17px;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  visibility: hidden;
+}
+.ch-grupo[data-eu] .ch-reacoes .ch-balao {
+  right: 0;
+  left: auto;
+}
+.ch-reacoes button:is(:focus-visible, [data-balao]) .ch-balao {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .ch-reacoes button:hover .ch-balao {
+    visibility: visible;
+  }
 }
 
 /* Editando: a bolha ganha o anel dourado e a cápsula, a faixa com o texto de antes. */
@@ -1841,6 +2123,9 @@ button.ch-cartao {
   }
   .ch-b.ch-midia:has(.em-pe) {
     width: min(216px, 100%, max(160px, var(--ch-foto, 216px)));
+  }
+  .ch-cita .ch-tx span {
+    font-size: 13px;
   }
   .ch-cartao .ch-tx b {
     font-size: 14px;

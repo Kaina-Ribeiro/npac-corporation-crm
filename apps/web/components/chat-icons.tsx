@@ -128,3 +128,15 @@ export const Canal = ({ className = '', icone }: { className?: string; icone?: R
     {icone ?? '#'}
   </span>
 );
+export const icResponder = (
+  <svg {...props} strokeWidth={2}>
+    <path d="M9.5 6 4 11.5 9.5 17" />
+    <path d="M4.5 11.5H14a6 6 0 0 1 6 6V19" />
+  </svg>
+);
+export const icSorriso = (
+  <svg {...props} strokeWidth={2}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M8.5 14a4.3 4.3 0 0 0 7 0M9.2 9.6h.01M14.8 9.6h.01" />
+  </svg>
+);

@@ -61,3 +61,31 @@ export async function segurar(alvo: Locator) {
   await menuDaMensagem(alvo.page()).waitFor();
   await dedo('pointerup');
 }
+
+/** Arrasta o dedo na mensagem, a partir do meio dela (ou de `x`), e solta. */
+export const arrastar = (
+  alvo: Locator,
+  dx: number,
+  { x, dy = 0 }: { x?: number; dy?: number } = {},
+) =>
+  alvo.evaluate(
+    (el, { dx, dy, x }) => {
+      const r = el.getBoundingClientRect();
+      const [x0, y0] = [x ?? r.left + r.width / 2, r.top + r.height / 2];
+      const dedo = (tipo: string, parte: number) =>
+        el.dispatchEvent(
+          new PointerEvent(tipo, {
+            pointerType: 'touch',
+            isPrimary: true,
+            bubbles: true,
+            cancelable: true,
+            clientX: x0 + dx * parte,
+            clientY: y0 + dy * parte,
+          }),
+        );
+      dedo('pointerdown', 0);
+      for (let i = 1; i <= 10; i++) dedo('pointermove', i / 10);
+      dedo('pointerup', 1);
+    },
+    { dx, dy, x },
+  );

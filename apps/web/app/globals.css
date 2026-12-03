@@ -126,6 +126,7 @@
   --chat-vidro-solido: #ffffff;
   --chat-veu: rgba(251, 251, 253, 0.84);
   --chat-menu: #fafafc;
+  --chat-reacao: #ffffff;
   --chat-midia-borda: rgba(0, 0, 0, 0.08);
   --chat-perigo: var(--danger);
   --chat-vidro-sombra:
@@ -148,6 +149,7 @@
   --chat-vidro-solido: #2c2c31;
   --chat-veu: rgba(11, 11, 13, 0.84);
   --chat-menu: #2c2c31;
+  --chat-reacao: #35353a;
   --chat-midia-borda: rgba(255, 255, 255, 0.1);
   /* Sobre o menu e a cápsula, mais claros que o fundo, o --danger ficava em 3,6:1. */
   --chat-perigo: #ff8599;
