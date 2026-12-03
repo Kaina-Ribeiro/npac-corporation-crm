@@ -886,7 +886,17 @@ export function LeadDetail({
                 />
               </Field>
               <Field label="Origem do agendamento">
-                <select name="origin" className={control}>
+                {/* NPAC-105: já vem com a origem do Agendado para onde o lead vai (como o Pipeline). */}
+                <select
+                  key={lead.stageKey}
+                  name="origin"
+                  className={control}
+                  defaultValue={
+                    lead.stageKey === 'SONDAGEM' || lead.stageKey === 'AGENDADO_DIRETO'
+                      ? 'DIRETO'
+                      : 'FOLLOW'
+                  }
+                >
                   <option value="DIRETO">Direto</option>
                   <option value="FOLLOW">Follow-up</option>
                 </select>

@@ -76,6 +76,17 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-105-agendar-pela-ficha',
+    data: '2026-12-03',
+    para: ['sdr'],
+    tipo: 'corrigido',
+    icone: 'calendar',
+    titulo: 'Agendou a reunião pela ficha? O lead já vai para Agendado',
+    texto:
+      'Ao usar “Agendar reunião” na ficha, o lead sai sozinho de Criando Relacionamento para Agendado Direto, e de Em follow-up para Agendado do Follow. Antes ele ficava na etapa antiga. Quem já tinha reunião marcada e ficou para trás foi levado para o Agendado.',
+    onde: 'Ficha do lead → Reuniões → “Agendar reunião”',
+  },
+  {
     id: 'npac-102-chat-responder-reagir',
     data: '2026-12-02',
     para: ['comercial'],

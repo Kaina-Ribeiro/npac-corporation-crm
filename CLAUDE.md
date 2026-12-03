@@ -1093,6 +1093,16 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   Concluir tarefa aceitam horário passado, de qualquer dia, sem limite; a reunião entra agendada, sem resultado
   (lembretes só olham reunião futura, então nada dispara). Mover para Agendado (`stageMeetingSchema`) e o POST
   `/meetings` ("Agendar reunião" da ficha) seguem só futuro.
+- **Agendar reunião pela ficha leva para o Agendado** (NPAC-105, Igor 02/12/2026: "criei o lead, ele ficou em criando
+  relacionamento e quando agendei a reunião ele continuou"): o `POST /meetings` ("Agendar reunião" da ficha), depois de
+  criar a reunião, move o lead na mesma transação (`moveToAgendado` em `api/leads/next-step.ts`, timeline `lead.moved`):
+  Criando Relacionamento → Agendado Direto; Em follow-up e a etapa do "Ligar para a pessoa" → Agendado do Follow; nas
+  outras etapas o lead fica. É a regra do "Agendou reunião" do Concluir tarefa (`agendadoDe`, um lugar só). Reunião
+  recusada (closer inválido, mesmo minuto) não muda a etapa. Na ficha, "Origem do agendamento" já vem "Direto" em Criando
+  Relacionamento e Agendado Direto e "Follow-up" nas demais (antes sempre "Direto"); a pessoa ainda pode trocar. A 0112
+  levou para o Agendado quem já tinha reunião marcada (futura, sem resultado) e ficou nessas etapas; "A reunião já
+  aconteceu" (`POST /meetings/done`) não move. Testes: `api/test/agendar-pela-ficha.e2e.test.ts`,
+  `db/test/agendado-pela-ficha.test.ts`, `e2e/agendar-pela-ficha.spec.ts`.
 - Ficha: botões WhatsApp (`wa.me`, conversa) e Instagram (perfil, `instagram.com/<usuario>/`, NPAC-41 "3B").
 - **Vendas a registrar no Hoje** (NPAC-51, Gabriel 18/11/2026): `salesToRegister` em `POST /today/search`
   (`api/today/today.service.ts`) lista os leads em Venda sem venda ativa, com o produto, para quem

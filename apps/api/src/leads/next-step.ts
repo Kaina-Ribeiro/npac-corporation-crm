@@ -66,6 +66,44 @@ export async function stagePatch(
   return { patch, fields };
 }
 
+/** Reunião marcada leva o lead para o Agendado, como o Pipeline; nas outras etapas ele fica. */
+const AGENDADO_DE: Partial<Record<string, string>> = {
+  SONDAGEM: 'AGENDADO_DIRETO',
+  EM_FOLLOW: 'AGENDADO_FOLLOW',
+};
+/** O Agendado para onde a reunião marcada leva; de Ligações, o do Follow (NPAC-87, Igor "14B"). */
+export const agendadoDe = (stage: { key: string; callTarget: boolean }) =>
+  AGENDADO_DE[stage.key] ?? (stage.callTarget ? 'AGENDADO_FOLLOW' : undefined);
+
+/**
+ * "Agendar reunião" da ficha (NPAC-105, Igor 02/12/2026: o lead agendado continuava em Criando
+ * Relacionamento): com a reunião marcada, o lead vai para o Agendado na mesma transação, com
+ * `lead.moved` na timeline. Devolve a etapa nova, ou nada quando o lead fica onde está.
+ */
+export async function moveToAgendado(
+  tx: Tx,
+  u: AuthUser,
+  lead: Pick<typeof leads.$inferSelect, 'id' | 'stageId' | 'version' | 'incomeBand'>,
+) {
+  const [stage] = await tx
+    .select({ key: pipelineStages.key, callTarget: pipelineStages.callTarget })
+    .from(pipelineStages)
+    .where(eq(pipelineStages.id, lead.stageId));
+  const target = agendadoDe(stage!);
+  if (!target) return undefined;
+  await assertIncomeStage(tx, lead.incomeBand, target);
+  const [to] = await tx
+    .select({ id: pipelineStages.id })
+    .from(pipelineStages)
+    .where(eq(pipelineStages.key, target));
+  await tx
+    .update(leads)
+    .set({ stageId: to!.id, version: lead.version + 1, updatedAt: new Date() })
+    .where(eq(leads.id, lead.id));
+  await recordActivity(tx, u, lead.id, 'lead.moved', ['stageKey']);
+  return target;
+}
+
 /** Cancela as reuniões futuras e sem resultado do lead, como o "Cancelar reunião" (NPAC-85, "7A"). */
 export async function cancelOpenMeetings(tx: Tx, u: AuthUser, leadId: string, meta?: RequestMeta) {
   const open = await tx

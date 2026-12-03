@@ -519,9 +519,11 @@ describe('Ligar para a pessoa e a etapa da liderança', () => {
   });
 
   it('com reunião marcada, "Ligar para a pessoa" e "Novo follow-up" só mudam a data', async () => {
+    // Agendar pela ficha já leva o lead para o Agendado (NPAC-105); dali ele não sai.
     expect((await marcada()).status).toBe(201);
+    expect(await stageOf()).toBe('AGENDADO_DIRETO');
     expect((await call(await overdueTask())).status).toBe(200);
-    expect(await stageOf()).toBe('SONDAGEM');
+    expect(await stageOf()).toBe('AGENDADO_DIRETO');
     const task = await overdueTask();
     const res = await complete(task.id, {
       version: task.version,
@@ -530,7 +532,7 @@ describe('Ligar para a pessoa e a etapa da liderança', () => {
       at: inDays(3),
     });
     expect(res.status).toBe(200);
-    expect(await stageOf()).toBe('SONDAGEM');
+    expect(await stageOf()).toBe('AGENDADO_DIRETO');
   });
 
   it('sem etapa marcada, "Ligar para a pessoa" só muda a data', async () => {
