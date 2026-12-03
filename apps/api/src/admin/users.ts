@@ -55,6 +55,7 @@ import { MAIL_SENDER, type MailSender } from '../mail/mail.js';
 import { inviteMail } from '../mail/templates.js';
 import { validate } from '../common/validate.js';
 import { photoUrl } from '../conta/photo-url.js';
+import { moveOpenTasks } from '../leads/next-step.js';
 import { erroDoBanco } from '../mentoria/erros.js';
 import {
   aplicar,
@@ -194,6 +195,8 @@ export class AdminUsersService {
         .set({ sdrId: to, updatedAt: new Date(), version: sql`${leads.version} + 1` })
         .where(and(eq(leads.sdrId, from), isNull(leads.deletedAt)))
         .returning({ id: leads.id });
+      // As tarefas abertas seguem o lead (NPAC-107, "4A").
+      await moveOpenTasks(tx, from, to);
       if (rows.length)
         await tx.insert(leadTimeline).values(
           rows.map((r) => ({

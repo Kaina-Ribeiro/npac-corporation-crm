@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
-import { leads, meetings, pipelineStages, type Tx } from '@npac/db';
+import { leads, leadTasks, meetings, pipelineStages, type Tx } from '@npac/db';
 import { can, papelNoLead, type AuthUser } from '@npac/shared';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { cancelMeeting } from '../meetings/cancel.js';
 import { recordActivity } from './activity.js';
 import { sameValue } from './lead-mutations.service.js';
@@ -125,6 +125,61 @@ export async function cancelOpenMeetings(tx: Tx, u: AuthUser, leadId: string, me
   return open.length;
 }
 
+/**
+ * Cancelou a reunião que segurava o lead no Agendado (NPAC-107, Igor 03/12/2026, "1A"): ele volta para
+ * Em follow-up, com a data de contato que tinha. Com outra reunião pendente (marcada ou que já passou
+ * sem resultado, de qualquer closer), fica. Chamar **antes** do `cancelMeeting`: cancelar pode tirar o
+ * lead do closer.
+ */
+export async function leaveAgendado(
+  tx: Tx,
+  u: AuthUser,
+  lead: typeof leads.$inferSelect,
+  meetingId: string,
+) {
+  const [stage] = await tx
+    .select({ key: pipelineStages.key })
+    .from(pipelineStages)
+    .where(eq(pipelineStages.id, lead.stageId));
+  if (stage!.key !== 'AGENDADO_DIRETO' && stage!.key !== 'AGENDADO_FOLLOW') return;
+  // O closer só enxerga as reuniões dele: a resposta vem do banco.
+  const [other] = await tx.execute<{ pending: boolean }>(
+    sql`select lead_outra_reuniao_pendente(${lead.id}::uuid, ${meetingId}::uuid) as pending`,
+  );
+  if (other!.pending) return;
+  const move = await stagePatch(tx, u, lead, stage!.key, 'EM_FOLLOW', {});
+  await tx
+    .update(leads)
+    .set({ ...move.patch, version: lead.version + 1, updatedAt: new Date() })
+    .where(eq(leads.id, lead.id));
+  await recordActivity(tx, u, lead.id, 'lead.moved', move.fields);
+}
+
+/**
+ * O lead trocou de SDR (NPAC-107, Igor 03/12/2026, "4A"): as tarefas abertas que eram do SDR antigo vão
+ * para o novo. As feitas, as da liderança e as do closer ficam. Chamar depois de gravar o novo dono.
+ */
+export async function moveOpenTasks(tx: Tx, from: string, to: string, leadId?: string) {
+  await tx
+    .update(leadTasks)
+    .set({ assigneeId: to, version: sql`${leadTasks.version} + 1`, updatedAt: new Date() })
+    .where(
+      and(
+        eq(leadTasks.assigneeId, from),
+        isNull(leadTasks.completedAt),
+        leadId
+          ? eq(leadTasks.leadId, leadId)
+          : inArray(
+              leadTasks.leadId,
+              tx
+                .select({ id: leads.id })
+                .from(leads)
+                .where(and(eq(leads.sdrId, to), isNull(leads.deletedAt))),
+            ),
+      ),
+    );
+}
+
 /** A etapa que a liderança marcou para o "Ligar para a pessoa" (NPAC-87), se houver. */
 export async function callTargetKey(tx: Tx) {
   const [s] = await tx
@@ -155,6 +210,28 @@ export function checkNoShowNext(u: AuthUser, lead: { sdrId: string }, next?: NoS
   if (next && next.next !== 'LOST' && next.at.getTime() <= Date.now())
     throw new BadRequestException('Escolha uma data futura.');
   if (next?.next === 'MEETING' && !can(u, 'meeting:schedule')) throw new ForbiddenException();
+}
+
+/**
+ * Confere o "Remarcado" antes de gravar (NPAC-107, Igor 03/12/2026, "2A"): o SDR do lead e a liderança
+ * mandam a nova data e o closer (400 sem eles), que seguem pelo "Remarcar reunião" do No-show. Com a nova
+ * reunião já marcada pela ficha, não pede outra. O closer só registra o resultado, como antes (403 com
+ * data): quem marca a nova quando é ele que clica ainda é pergunta aberta ao Igor.
+ */
+export async function checkRescheduledNext(
+  tx: Tx,
+  u: AuthUser,
+  lead: { id: string; sdrId: string },
+  next?: NoShowNext,
+) {
+  if (papelNoLead(u, lead) === 'CLOSER') {
+    if (next) throw new ForbiddenException('A nova data fica com o SDR do lead.');
+    return;
+  }
+  if (!next && (await hasOpenMeeting(tx, lead.id))) return;
+  if (next?.next !== 'MEETING') throw new BadRequestException('Escolha a nova data da reunião.');
+  if (next.at.getTime() <= Date.now()) throw new BadRequestException('Escolha uma data futura.');
+  if (!can(u, 'meeting:schedule')) throw new ForbiddenException();
 }
 
 /**

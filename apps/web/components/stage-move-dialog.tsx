@@ -3,6 +3,7 @@ import type { LeadCatalog, MeetingDTO, ProductDTO, Role } from '@npac/shared';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { clientApi } from '@/lib/client-api';
 import { closeWithMotion } from '@/lib/dialog-motion';
+import { cancelNotice, openMeetingsOf } from '@/lib/open-meetings';
 import { readStageFields, stageFieldsKind, type StageFieldsBody } from '@/lib/stage-fields';
 import { button, FormError, quietButton } from './crm-ui';
 import { StageFields, type OpenMeeting, type StageFieldsLead } from './stage-fields';
@@ -11,7 +12,8 @@ import { StageFields, type OpenMeeting, type StageFieldsLead } from './stage-fie
  * Janelinha com os campos da etapa (NPAC-38, 1A): Pipeline (arrastar e seletor), célula da lista e
  * ação em massa (só Sem Perfil, sem `lead`). Cancelar não muda nada: o card fica na etapa antiga.
  * Busca sozinha o que falta: produtos (Agendou Pagamento), a reunião aberta (Agendados) e se o lead
- * já tem reunião realizada (sem ela, Agendou Pagamento pede a que já aconteceu: NPAC-65).
+ * já tem reunião realizada (sem ela, Agendou Pagamento pede a que já aconteceu: NPAC-65). No Sem
+ * Perfil, quais reuniões marcadas serão canceladas (NPAC-107).
  */
 export function StageMoveDialog({
   title,
@@ -49,6 +51,11 @@ export function StageMoveDialog({
   const [meetingDone, setMeetingDone] = useState<boolean | undefined>(
     asksMeeting ? undefined : false,
   );
+  // Sem Perfil cancela as reuniões marcadas (NPAC-107): o aviso chega depois, sem segurar os campos. Na
+  // ação em massa não dá para dizer quais.
+  const [canceling, setCanceling] = useState(
+    lead ? '' : 'Se houver reunião marcada com esses leads, ela será cancelada.',
+  );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -67,13 +74,15 @@ export function StageMoveDialog({
           (ms) => alive && setMeetingDone(ms.some((m) => !m.canceledAt && m.outcome === 'DONE')),
         )
         .catch((e: Error) => alive && setError(e.message));
+    if (kind === 'REASON' && lead)
+      clientApi<MeetingDTO[]>(`/api/meetings?leadId=${lead.id}`)
+        .then((ms) => alive && setCanceling(cancelNotice(openMeetingsOf(ms))))
+        .catch(() => undefined);
     if (kind === 'MEETING' && lead)
       clientApi<MeetingDTO[]>(`/api/meetings?leadId=${lead.id}`)
         .then((ms) => {
           if (!alive) return;
-          const open = ms.find(
-            (m) => !m.canceledAt && !m.outcome && new Date(m.scheduledAt).getTime() > Date.now(),
-          );
+          const [open] = openMeetingsOf(ms);
           setMeeting(
             open
               ? {
@@ -153,6 +162,7 @@ export function StageMoveDialog({
               role={role}
               lead={lead}
               meetingDone={meetingDone}
+              canceling={canceling}
             />
           </div>
         )}

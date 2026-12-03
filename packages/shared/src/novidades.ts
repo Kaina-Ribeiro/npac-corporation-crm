@@ -76,6 +76,40 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-107-remarcado-nova-data',
+    data: '2026-12-03',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'calendar',
+    titulo: '“Remarcado” já pede a nova data',
+    texto:
+      'Ao marcar “Remarcado” na reunião, escolha ali mesmo o novo dia e o closer. A nova reunião entra na agenda e o lead vai para Agendado do Follow. Se a nova já estiver marcada, o CRM não pergunta de novo.',
+    onde: 'Ficha do lead → Reuniões → “Remarcado”',
+  },
+  {
+    id: 'npac-107-reuniao-e-etapa',
+    data: '2026-12-03',
+    para: ['comercial'],
+    tipo: 'melhorou',
+    icone: 'calendar',
+    titulo: 'Cancelou a reunião? O lead não fica mais parado no Agendado',
+    texto:
+      'Quando a única reunião do lead é cancelada, ele volta sozinho para Em follow-up. E ao mover para Sem Perfil, a reunião marcada é cancelada junto: a tela avisa qual é antes de você confirmar. Quem estava no Agendado só com reunião cancelada foi levado para Em follow-up.',
+    onde: 'Ficha do lead → Reuniões e “Mover para”; Pipeline e Leads',
+  },
+  {
+    id: 'npac-107-tarefas-do-novo-sdr',
+    data: '2026-12-03',
+    para: ['sdr'],
+    tipo: 'melhorou',
+    icone: 'user',
+    titulo: 'Lead trocou de SDR? As tarefas vão junto',
+    texto:
+      'As tarefas abertas do SDR antigo passam para o novo e aparecem no Hoje dele. As já concluídas e as da liderança ficam como estão. As que tinham ficado com o SDR antigo também foram passadas para o SDR atual do lead.',
+    onde: 'Hoje → Tarefas',
+    href: '/hoje',
+  },
+  {
     id: 'npac-105-agendar-pela-ficha',
     data: '2026-12-03',
     para: ['sdr'],

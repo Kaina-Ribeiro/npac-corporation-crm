@@ -1136,6 +1136,28 @@ valorDoServidor)` lê memória → `document.cookie` → valor do servidor. Toda
   levou para o Agendado quem já tinha reunião marcada (futura, sem resultado) e ficou nessas etapas; "A reunião já
   aconteceu" (`POST /meetings/done`) não move. Testes: `api/test/agendar-pela-ficha.e2e.test.ts`,
   `db/test/agendado-pela-ficha.test.ts`, `e2e/agendar-pela-ficha.spec.ts`.
+- **O lead e as tarefas acompanham a reunião e a troca de SDR** (NPAC-107, Igor 03/12/2026, "1A, 2A, 3A, 4A"; 0113; regras em
+  `api/leads/next-step.ts`):
+  **1A, cancelar a única reunião** (`POST /meetings/:id/cancel`): lead em Agendado Direto ou do Follow sem outra reunião
+  pendente (não cancelada e sem resultado, de qualquer closer e horário) volta para Em follow-up na mesma transação
+  (`leaveAgendado`, `lead.moved`), com a data de contato que tinha; nas outras etapas fica. Roda **antes** do
+  `cancelMeeting` (cancelar pode tirar o lead do closer) e pergunta ao banco por `lead_outra_reuniao_pendente(lead, reuniao)`
+  (SECURITY DEFINER, só sim/não: o closer não vê as reuniões dos outros).
+  **2A, "Remarcado" pede a nova data**: `POST /meetings/:id/outcome` com `RESCHEDULED` exige do SDR do lead e da liderança
+  `next: 'MEETING'` + `at` + `closerId` (400 "Escolha a nova data da reunião."; outro `next`, 400) e segue pelo "Remarcar
+  reunião" do No-show (reunião nova de origem Follow, Agendado do Follow; `FICA_NA_ETAPA` fica); com outra reunião já
+  marcada, aceita sem data. **O closer só marca o resultado, como antes** (`next` 403): quem põe a data quando é ele que
+  clica é pergunta aberta ao Igor. Tela: a janelinha do No-show com `rescheduled` ("Remarcar reunião", só data e closer).
+  **3A, Sem Perfil cancela a reunião marcada**: no PATCH do lead (ficha, Pipeline, lista, massa, "Editar dados do lead"), a
+  troca para Sem Perfil chama `cancelOpenMeetings` (só as futuras sem resultado; a que já passou fica) e rearma os
+  lembretes; o closer só cancela as dele. O aviso antes de salvar vem de `lib/open-meetings.ts` (`cancelNotice`, também no
+  No-show e no Concluir tarefa) pela prop `canceling` do `StageFields`; na massa, a frase é genérica. Closer que fica sem
+  reunião com o lead (1A ou 3A) vai ao Pipeline, não a um 404 (`afterCanceling` na ficha).
+  **4A, tarefas seguem o SDR**: trocar o SDR (PATCH ou `admin/users/:id/transfer-leads`) passa as tarefas **abertas do SDR
+  antigo** para o novo (`moveOpenTasks`, `version` + 1); feitas, da liderança e do closer ficam.
+  A 0113 acertou quem já tinha ficado para trás (sem timeline): lead no Agendado só com reunião cancelada → Em follow-up;
+  tarefa aberta de um SDR que não é mais o dono do lead → o dono. Testes: `api/test/reuniao-acompanha-lead.e2e.test.ts`,
+  `db/test/reuniao-acompanha-lead.test.ts`, `e2e/reuniao-acompanha-lead.spec.ts`.
 - Ficha: botões WhatsApp (`wa.me`, conversa) e Instagram (perfil, `instagram.com/<usuario>/`, NPAC-41 "3B").
 - **Vendas a registrar no Hoje** (NPAC-51, Gabriel 18/11/2026): `salesToRegister` em `POST /today/search`
   (`api/today/today.service.ts`) lista os leads em Venda sem venda ativa, com o produto, para quem

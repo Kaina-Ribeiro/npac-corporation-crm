@@ -39,6 +39,7 @@ export function LeadForm({
   openMeeting,
   saleHint,
   meetingDone = false,
+  canceling,
 }: {
   catalog: LeadCatalog;
   /** As caixas entram no `can()` (NPAC-90: quem é SDR e Closer registra a venda do lead dele). */
@@ -52,6 +53,8 @@ export function LeadForm({
   saleHint?: string;
   /** O lead já tem reunião realizada (NPAC-65: Agendou Pagamento não pede a que já aconteceu). */
   meetingDone?: boolean;
+  /** Reuniões que a ida para Sem Perfil cancela (NPAC-107). */
+  canceling?: string;
 }) {
   const router = useRouter();
   // O rascunho pertence à versão exibida ao abrir o formulário. SSE não pode
@@ -308,6 +311,7 @@ export function LeadForm({
             role={me.role}
             lead={lead}
             meetingDone={meetingDone}
+            canceling={canceling}
           />
         )}
         {isLeader(me.role) && (
