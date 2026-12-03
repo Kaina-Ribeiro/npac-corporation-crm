@@ -157,9 +157,9 @@ describe('Agendados pedem a reunião', () => {
 
   it('com reunião futura aberta não pede de novo', async () => {
     const id = await create(lead());
-    expect(
-      (await h.post('/api/meetings', { leadId: id, origin: 'DIRETO', ...meeting() }, ale)).status,
-    ).toBe(201);
+    // Direto no banco: pela ficha (POST /meetings) o lead já iria para o Agendado (NPAC-105).
+    await owner`insert into meetings (lead_id, closer_id, scheduled_at, origin, created_by)
+      values (${id}, ${ids.sonia}, now() + interval '2 days', 'DIRETO', ${ids.ale})`;
     const res = await h.patch(`/api/leads/${id}`, { version: 1, stageKey: 'AGENDADO_DIRETO' }, ale);
     expect(res.status).toBe(200);
     expect(await meetingsOf(id)).toHaveLength(1);

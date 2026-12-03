@@ -785,6 +785,13 @@
       "when": 1796263092663,
       "tag": "0111_chat_respostas",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1796283269667,
+      "tag": "0112_agendado_pela_ficha",
+      "breakpoints": true
     }
   ]
 }

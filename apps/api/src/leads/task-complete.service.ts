@@ -25,7 +25,13 @@ import { ReminderScheduler } from '../push/reminders.js';
 import { recordActivity } from './activity.js';
 import { lockLead } from './lead-mutations.service.js';
 import type { RequestMeta } from './leads.service.js';
-import { callTargetKey, cancelOpenMeetings, FICA_NA_ETAPA, stagePatch } from './next-step.js';
+import {
+  agendadoDe,
+  callTargetKey,
+  cancelOpenMeetings,
+  FICA_NA_ETAPA,
+  stagePatch,
+} from './next-step.js';
 import { assertIncomeStage, hasOpenMeeting } from './stage-fields.js';
 
 /**
@@ -66,12 +72,6 @@ export type TaskCompletion = TaskCompletionBase &
         meetingId?: undefined;
       }
   );
-
-/** "Agendou reunião" leva o lead para o Agendado, como o Pipeline; nas outras etapas ele fica. */
-const AGENDADO_DE: Partial<Record<string, string>> = {
-  SONDAGEM: 'AGENDADO_DIRETO',
-  EM_FOLLOW: 'AGENDADO_FOLLOW',
-};
 
 /**
  * Concluir a tarefa do lead pedindo o que aconteceu e o próximo passo (NPAC-67): o lead nunca fica
@@ -154,9 +154,8 @@ export class TaskCompleteService {
       await recordActivity(tx, u, leadId, 'note.created', [], note!.id, meta);
 
       if (input.next === 'MEETING') {
-        // De Ligações, Agendado do Follow (NPAC-87, Igor "14B").
-        const target =
-          AGENDADO_DE[stage!.key] ?? (stage!.callTarget ? 'AGENDADO_FOLLOW' : undefined);
+        // O Agendado da etapa de hoje, como no "Agendar reunião" da ficha (`agendadoDe`).
+        const target = agendadoDe(stage!);
         if (target) {
           await assertIncomeStage(tx, lead.incomeBand, target);
           const [to] = await tx
