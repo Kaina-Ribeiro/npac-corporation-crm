@@ -10,7 +10,7 @@ vídeo, etc, parecido com telegram". Detalhe em `docs/pedidos/caixa.md` (NPAC-10
 | Desenho | Telas em 375, 768, 1024 e 1440, claro e escuro (`docs/prototipos/npac-102/`) | ✅ aprovado pelo Gabriel em 02/12/2026 |
 | 1 | Editar e apagar a própria mensagem | ✅ pronta em 02/12/2026 (PR contra a `release/v0.34`) |
 | 2 | Foto, PDF, print colado e link de vídeo do Drive | ✅ pronta em 02/12/2026 (PR contra a `release/v0.34`) |
-| 3 | Responder uma mensagem e reagir | ⏳ não começou (sessão própria, depois da 2) |
+| 3 | Responder uma mensagem e reagir | ✅ pronta em 02/12/2026 (PR contra a `release/v0.34`) |
 
 **Objetivo:** quem usa o Chat conserta uma mensagem errada, manda um print com Ctrl+V e responde a uma mensagem certa, sem
 sair do CRM e sem deixar o Chat pesado no iPhone (NPAC-72).
@@ -282,6 +282,26 @@ da Tela de Início.
 - API: citação de editada, apagada e de lead que o leitor não vê; contagem com duas pessoas ao mesmo tempo; nenhum push.
 - e2e: responder por cada gesto, ir até uma original antiga, reagir e ver no outro navegador sem recarregar a conversa;
   arrastar não briga com o voltar do iPhone (gesto da borda esquerda); capturas nas 4 larguras.
+
+### O que mudou em relação a este plano
+
+- **Sem tabela `chat_reacoes`:** as reações moram na mensagem (`reacoes`, `{ "<id da pessoa>": "<emoji>" }`, com CHECK da
+  lista). A chave é a pessoa, então é uma por pessoa por construção; a RLS da conversa vale sem política nova; apagar a
+  mensagem zera a coluna; e nenhum teste que esvazia `chat_messages` precisou mudar.
+- `PUT` e `DELETE …/reaction` respondem 200 `{ rev }` (era 204), como editar e apagar: quem reagiu não busca a conversa de novo.
+- `names` traz só os nomes das **outras** pessoas; a sua vem em `mine`, e a tela escreve "Você".
+- A citação de uma original apagada vem sem autor e sem texto: a tela mostra só "Mensagem apagada", sem toque.
+- Original apagada entre o toque em responder e o envio: a mensagem fica "Não enviada", e "Tentar de novo" manda sem a citação.
+- Com vários arquivos no mesmo envio, a citação vai só no primeiro.
+- O arrasto que começa a menos de 24 px da borda **esquerda ou direita** é do aparelho (voltar e avançar do iPhone).
+- A foto sem texto de outra pessoa não tinha menu (nada a fazer com ela). Agora tem: Responder e as reações.
+- No computador, a conversa estreita (768 a 1199 px) põe os três botões por cima da ponta da bolha comprida: ao lado dela
+  eles saíam da coluna e a conversa andava para o lado.
+
+### Fica para conferir num iPhone de verdade
+
+O teclado abrindo ao soltar a bolha arrastada, e o arrasto junto do gesto de voltar do Safari e do app da Tela de Início (o
+WebKit do Playwright não tem o teclado nem o gesto do sistema).
 
 ---
 

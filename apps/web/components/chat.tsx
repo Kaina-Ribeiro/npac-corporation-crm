@@ -526,7 +526,7 @@ export function Chat({
     const list = await loadChannels();
     if (!active || !naTela) return;
     const atual = list.find((c) => c.id === active);
-    // Sem não lidas, com a mesma mensagem mais nova e sem edição nem exclusão: a escrita foi em outro
+    // Sem não lidas, com a mesma mensagem mais nova e sem edição, exclusão nem reação: a escrita foi em outro
     // lugar do CRM (ou em outra conversa).
     const tela = agora.current.pagina;
     if (
@@ -548,16 +548,18 @@ export function Chat({
     el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
   };
 
+  const cursorNoFim = () => {
+    const el = campo.current;
+    if (!el) return;
+    el.setSelectionRange(el.value.length, el.value.length);
+    el.scrollTop = el.scrollHeight;
+  };
   /** Troca o que está no campo (texto e menção) e põe o cursor no fim, já com o teclado aberto. */
   const porNoCampo = (valor: string, lead: Mencao | null, focar: boolean) => {
     setTexto(valor);
     setMention(lead);
     requestAnimationFrame(ajustarAltura);
-    if (!focar) return;
-    requestAnimationFrame(() => {
-      campo.current?.setSelectionRange(valor.length, valor.length);
-      if (campo.current) campo.current.scrollTop = campo.current.scrollHeight;
-    });
+    if (focar) requestAnimationFrame(cursorNoFim);
   };
   /** O texto volta para o campo, com o original em cima; o que estava escrito fica guardado. */
   function comecarEdicao(m: Mensagem) {
@@ -567,9 +569,12 @@ export function Chat({
       setBuscando(false);
       setEditando({ m, rascunho });
       setRespondendo(null);
-      porNoCampo(m.body, m.lead, true);
+      porNoCampo(m.body, m.lead, false);
     });
     campo.current?.focus({ preventScroll: true });
+    // O texto já está no campo: o cursor não espera o próximo quadro, senão a primeira tecla sai no lugar errado.
+    ajustarAltura();
+    cursorNoFim();
     acertarRolagem();
   }
   /** Sai da edição (salva, cancelada ou trocando de conversa) e devolve o rascunho ao campo. */
@@ -599,34 +604,37 @@ export function Chat({
 
   /** As reações vão uma de cada vez, na ordem dos toques; na tela, a última já aparece. */
   const filaDeReacoes = useRef<Promise<unknown>>(Promise.resolve());
-  const toquesNaReacao = useRef(new Map<number, number>());
+  /** Por mensagem, enquanto há toque na fila: quantos foram e a reação que está gravada. */
+  const toquesNaReacao = useRef(new Map<number, { toques: number; salva: ChatReacao | null }>());
   function reagir(id: number, emoji: ChatReacao) {
     const { canal, messages: lista } = agora.current.pagina;
     const m = lista.find((x) => x.id === id);
     if (!m) return;
-    const antes = minhaReacao(m);
-    const minha = antes === emoji ? null : emoji;
-    const toque = (toquesNaReacao.current.get(id) ?? 0) + 1;
-    toquesNaReacao.current.set(id, toque);
+    const atual = minhaReacao(m);
+    const minha = atual === emoji ? null : emoji;
+    const daMsg = toquesNaReacao.current.get(id) ?? { toques: 0, salva: atual };
+    toquesNaReacao.current.set(id, daMsg);
+    const toque = ++daMsg.toques;
     const mostrar = (qual: ChatReacao | null, rev?: number) => {
       marcarPonto();
       setPagina((p) => reagirNaTela(p, id, qual, rev));
     };
     mostrar(minha);
     /** A resposta só vale se a pessoa não tocou de novo nem trocou de conversa. */
-    const vale = () =>
-      toquesNaReacao.current.get(id) === toque && agora.current.pagina.canal === canal;
+    const vale = () => daMsg.toques === toque && agora.current.pagina.canal === canal;
     const url = `/api/chat/messages/${id}/reaction`;
     filaDeReacoes.current = filaDeReacoes.current.then(async () => {
       try {
         const { rev } = await (minha
           ? clientApi<{ rev: number }>(url, 'PUT', { emoji: minha })
           : clientApi<{ rev: number }>(url, 'DELETE'));
+        daMsg.salva = minha;
         if (vale()) mostrar(minha, rev);
       } catch (err) {
-        if (vale()) mostrar(antes);
+        if (vale()) mostrar(daMsg.salva);
         showToast(err instanceof TypeError ? 'Sem conexão' : (err as Error).message);
       }
+      if (daMsg.toques === toque) toquesNaReacao.current.delete(id);
     });
   }
   // As bolhas são `memo`: as funções que elas recebem não podem mudar a cada letra digitada.

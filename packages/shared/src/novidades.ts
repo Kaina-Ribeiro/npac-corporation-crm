@@ -76,6 +76,18 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-102-chat-responder-reagir',
+    data: '2026-12-02',
+    para: ['comercial'],
+    tipo: 'novo',
+    icone: 'chat',
+    titulo: 'Chat: responda uma mensagem e reaja',
+    texto:
+      'No celular, arraste a mensagem para a esquerda para responder, ou segure nela para escolher uma reação: 👍 ❤️ 😂 🔥 👏 🎉. No computador, passe o mouse na mensagem e use os botões ao lado dela. A resposta mostra a mensagem original em cima; toque nela para ir até lá. Reagir não manda aviso para ninguém.',
+    onde: 'Chat → arraste ou segure a mensagem (celular) ou passe o mouse nela (computador)',
+    href: '/chat',
+  },
+  {
     id: 'npac-102-chat-foto-pdf',
     data: '2026-12-02',
     para: ['comercial'],

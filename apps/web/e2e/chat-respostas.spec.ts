@@ -302,6 +302,27 @@ test('reagir sem conexão: volta como estava e avisa', async ({ page }) => {
   await expect(bolha(page, 'Que mês').locator('.ch-reacoes')).toHaveCount(0);
 });
 
+test('toques seguidos sem conexão: volta ao que está gravado, não ao toque anterior', async ({
+  page,
+}) => {
+  await mensagem('ana', 'Que mês, time!');
+  await entrar(page, 'igor');
+  let falhas = 0;
+  await page.route('**/reaction', async (rota) => {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    falhas++;
+    await rota.abort();
+  });
+  for (const emoji of ['👍', '🔥']) {
+    await bolha(page, 'Que mês').hover();
+    await bolha(page, 'Que mês').getByRole('button', { name: 'Reagir', exact: true }).click();
+    await page.getByRole('menuitemradio', { name: `Reagir com ${emoji}` }).click();
+  }
+  await expect(reacao(page, 'Que mês', /🔥 1: Você/)).toBeVisible();
+  await expect.poll(() => falhas).toBe(2);
+  await expect(bolha(page, 'Que mês').locator('.ch-reacoes')).toHaveCount(0);
+});
+
 test('toques seguidos na mesma mensagem: fica o último', async ({ page }) => {
   await mensagem('ana', 'Que mês, time!');
   await entrar(page, 'igor');
