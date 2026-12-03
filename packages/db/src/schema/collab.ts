@@ -5,10 +5,12 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  type AnyPgColumn,
   unique,
   uniqueIndex,
   uuid,
@@ -24,7 +26,7 @@ export const chatChannels = pgTable(
     kind: text('kind').notNull(),
     dmKey: text('dm_key').unique(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    /** Sobe 1 a cada mensagem editada ou apagada na conversa (NPAC-102); mensagem nova não mexe. */
+    /** Sobe 1 a cada edição, exclusão ou reação na conversa (NPAC-102); mensagem nova não mexe. */
     rev: bigint('rev', { mode: 'number' }).notNull().default(0),
   },
   (t) => [
@@ -55,9 +57,9 @@ export const chatMembers = pgTable(
 );
 
 /**
- * A menção guarda só o ID do lead. A mensagem só muda por `chat_editar` e `chat_apagar` (NPAC-102):
- * a apagada fica como linha vazia, sem texto, sem menção e sem arquivo (o gatilho `chat_anexo_fora` manda
- * o arquivo para a fila de exclusão de mídia).
+ * A menção guarda só o ID do lead. A mensagem só muda por `chat_editar`, `chat_apagar` e `chat_reagir`
+ * (NPAC-102): a apagada fica como linha vazia, sem texto, menção, arquivo, reação nem resposta (o gatilho
+ * `chat_anexo_fora` manda o arquivo para a fila de exclusão de mídia).
  */
 export const chatMessages = pgTable(
   'chat_messages',
@@ -89,6 +91,16 @@ export const chatMessages = pgTable(
     anexoChave: uuid('anexo_chave'),
     /** Miniatura da foto; nula = a conversa mostra a foto inteira. */
     anexoChaveMini: uuid('anexo_chave_mini'),
+    /**
+     * A mensagem respondida (NPAC-102, Parte 3): da mesma conversa e não apagada no envio (gatilho
+     * `chat_resposta`). A citação é lida na hora, nunca copiada.
+     */
+    replyToId: bigint('reply_to_id', { mode: 'number' }).references(
+      (): AnyPgColumn => chatMessages.id,
+      { onDelete: 'set null' },
+    ),
+    /** Quem reagiu com o quê (`{ "<id da pessoa>": "👍" }`): uma por pessoa. Só `chat_reagir` escreve. */
+    reacoes: jsonb('reacoes').$type<Record<string, string>>().notNull().default({}),
   },
   (t) => [
     check(
@@ -108,12 +120,21 @@ export const chatMessages = pgTable(
               and num_nonnulls(${t.anexoLargura}, ${t.anexoAltura}, ${t.anexoChaveMini}) = 0
             else false end) is true end`,
     ),
+    // As seis reações de CHAT_REACOES (`@npac/shared/chat`): mudou uma lista, mude a outra.
+    check(
+      'chat_reacoes_ok',
+      sql`jsonb_typeof(${t.reacoes}) = 'object' and (${t.deletedAt} is null or ${t.reacoes} = '{}')
+        and not jsonb_path_exists(${t.reacoes}, '$.* ? (@.type() != "string" || !(@ == "👍" || @ == "❤️" || @ == "😂" || @ == "🔥" || @ == "👏" || @ == "🎉"))')`,
+    ),
     uniqueIndex('chat_messages_request_key')
       .on(t.authorId, t.requestKey)
       .where(sql`${t.requestKey} is not null`),
     index('chat_messages_anexo_idx')
       .on(t.authorId, t.createdAt)
       .where(sql`${t.anexoTipo} is not null`),
+    index('chat_messages_reply_idx')
+      .on(t.replyToId)
+      .where(sql`${t.replyToId} is not null`),
     index('chat_messages_channel_idx').on(t.channelId, t.id),
     index('chat_messages_rev_idx')
       .on(t.channelId, t.rev)
