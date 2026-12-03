@@ -7,8 +7,8 @@ import type { Perfil } from './mentoria/enums.js';
 /**
  * Alcance (NPAC-54, Fase 3B): no cargo Acompanhamento, sem o selo, a pessoa vê todos os mentorados ou só
  * a carteira (as inscrições em que é a responsável). Quem decide o que cada um vê é a RLS (migration 0075);
- * aqui só os rótulos e a regra de gravação. Na tela (Gabriel 19/11, "Opção A"): cargo + tags em "Acessos"
- * ("Carteira" ou "Todos os mentorados"); nas listas, o selo do cargo e a tag "Carteira" ao lado.
+ * aqui só os rótulos e a regra de gravação. Na tela: cargo + "Acessos" ("Carteira" ou "Todos os mentorados");
+ * nas listas, o selo do cargo e a tag "Carteira" ao lado.
  */
 export const ALCANCES = ['TODOS', 'CARTEIRA'] as const;
 export type Alcance = (typeof ALCANCES)[number];
@@ -17,7 +17,12 @@ export const ALCANCE_LABEL: Record<Alcance, string> = {
   TODOS: 'Todos os mentorados',
   CARTEIRA: 'Carteira',
 };
-/** Ordem das tags na tela: "Carteira" primeiro (desenho A). */
+/** O que cada acesso libera (textos curtos aprovados pelo Gabriel em 03/12/2026, com a opção A). */
+export const ALCANCE_DICA: Record<Alcance, string> = {
+  CARTEIRA: 'Só os mentorados que essa pessoa acompanha, mais os que cadastrar.',
+  TODOS: 'Também os de outros responsáveis.',
+};
+/** Ordem das opções na tela: "Carteira" primeiro. */
 export const ALCANCES_NA_TELA: readonly Alcance[] = ['CARTEIRA', 'TODOS'];
 
 /** O alcance só vale no cargo Acompanhamento, sem o selo de Admin. */

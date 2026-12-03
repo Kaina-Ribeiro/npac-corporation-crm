@@ -76,6 +76,18 @@ export type PessoaNovidades = {
 /** A mais nova primeiro. */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 'npac-54-dica-acessos',
+    data: '2026-12-03',
+    para: ['acompanhamento-admin'],
+    tipo: 'melhorou',
+    icone: 'user',
+    titulo: 'Acessos: veja o que cada opção libera',
+    texto:
+      'Toque em “Acessos” na linha da pessoa: “Carteira” e “Todos os mentorados” aparecem juntas, cada uma com o que libera. Em “Convidar” e nos pedidos de acesso, as duas já ficam abertas.',
+    onde: 'Acompanhamento → Configurações → Perfis',
+    href: '/acompanhamento/configuracoes?aba=perfis',
+  },
+  {
     id: 'npac-102-chat-responder-reagir',
     data: '2026-12-02',
     para: ['comercial'],
