@@ -107,12 +107,19 @@ it('cancelar revoga acesso, não pode ser desfeito por campo arbitrário', async
     await owner`select kind from lead_timeline where lead_id = ${leadId} and kind = 'meeting.canceled'`;
   expect(rows).toHaveLength(1);
 });
+// O closer marca "Remarcado" com a nova data (NPAC-108); as recusas estão em reuniao-acompanha-lead.
 it('resultado remarcado é aceito depois do horário', async () => {
   const id = await schedule();
   await owner`update meetings set scheduled_at = now() - interval '1 hour' where id = ${id}`;
   const res = await h.post(
     `/api/meetings/${id}/outcome`,
-    { version: 1, outcome: 'RESCHEDULED' },
+    {
+      version: 1,
+      outcome: 'RESCHEDULED',
+      next: 'MEETING',
+      at: '2030-01-11T10:00:00-03:00',
+      closerId: ids.sonia,
+    },
     sonia,
   );
   expect(res.status).toBe(200);
