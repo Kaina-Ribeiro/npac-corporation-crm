@@ -40,6 +40,7 @@ import {
 import { AdicionarArea, CargosPorArea, pedidoDeArea, type MudancaDeArea } from './areas-conta';
 import { Avatar, AVATAR_OUTRO } from './avatar';
 import { CargoTag } from './cargo-tag';
+import { PassarReunioes, type SaidaDeCloser } from './passar-reunioes';
 import { showToast } from './toast';
 import { button, control, Field, FormError, quietButton } from './crm-ui';
 
@@ -207,6 +208,8 @@ export function Admin({
   /** Linha extra do convite: o usuário e a senha também foram por e-mail. */
   const [noticeEmail, setNoticeEmail] = useState('');
   const [audit, setAudit] = useState<{ items: AuditItem[]; page: number; hasMore: boolean }>();
+  /** Closer com reuniões marcadas que vai deixar de ser closer: a janelinha pergunta quem assume. */
+  const [saida, setSaida] = useState<(SaidaDeCloser & { id: string }) | null>(null);
 
   async function run(fn: () => Promise<unknown>, done?: string) {
     setError(undefined);
@@ -273,6 +276,24 @@ export function Admin({
     confirm(
       `${u.name} tem ${u.leads} ${u.leads === 1 ? 'lead' : 'leads'}. Depois, passe em "Passar leads para…".`,
     );
+  /**
+   * Deixa de ser closer (NPAC-108, "2A"): com reuniões marcadas, pergunta quem assume antes de fazer;
+   * sem elas, faz direto. `fazer` recebe o que vai junto no corpo.
+   */
+  function aoDeixarDeSerCloser(
+    u: User,
+    janela: Pick<SaidaDeCloser, 'titulo' | 'texto' | 'rotulo'>,
+    fazer: (corpo: { meetingsTo?: string }) => void,
+  ) {
+    if (!u.active || !u.canClose || u.meetings === 0) return fazer({});
+    setSaida({
+      id: u.id,
+      nome: u.name,
+      reunioes: u.meetings,
+      ...janela,
+      fazer: (meetingsTo) => fazer({ meetingsTo }),
+    });
+  }
   /** Conta com as duas áreas, vista pela Diretoria: cargo por área (Fase 4). */
   const duasAreas = (u: User) => diretor && !u.mestre && u.areas.length > 1;
   /** Pôr, trocar ou tirar uma área (só a Diretoria; a API repete a regra). */
@@ -281,10 +302,22 @@ export function Admin({
     const p = pedidoDeArea(u.name, m, nova);
     if (p.confirmar && !confirm(p.confirmar)) return;
     if (m.tipo === 'tirar' && m.area === 'COMERCIAL' && !confirmarLeads(u)) return;
-    void run(
-      () => clientApi(`/api/admin/users/${u.id}/areas/${m.area}`, p.metodo, p.corpo),
-      p.aviso,
-    );
+    const fazer = (corpo: { meetingsTo?: string }) =>
+      void run(
+        () =>
+          clientApi(`/api/admin/users/${u.id}/areas/${m.area}`, p.metodo, { ...p.corpo, ...corpo }),
+        p.aviso,
+      );
+    if (m.area === 'COMERCIAL' && (m.tipo === 'tirar' || m.cargo === 'SDR'))
+      aoDeixarDeSerCloser(
+        u,
+        {
+          titulo: `${u.name} deixa de ser Closer`,
+          rotulo: m.tipo === 'tirar' ? 'Tirar do Comercial' : 'Trocar cargo',
+        },
+        fazer,
+      );
+    else fazer({});
   }
   const closers = data.users.filter((u) => u.active && u.canClose);
   const sdrs = data.users.filter((u) => u.active && u.canProspect);
@@ -532,17 +565,27 @@ export function Admin({
                               ...d,
                               users: d.users.map((x) => (x.id === u.id ? { ...x, [campo]: v } : x)),
                             }));
-                          show(on);
-                          void run(
-                            () =>
-                              clientApi(`/api/admin/users/${u.id}`, 'PATCH', {
-                                [campo]: on,
-                              }).catch((err: unknown) => {
-                                show(!on);
-                                throw err;
-                              }),
-                            avisoDaCaixa(u.name, campo, on),
-                          );
+                          const fazer = (corpo: { meetingsTo?: string }) => {
+                            show(on);
+                            void run(
+                              () =>
+                                clientApi(`/api/admin/users/${u.id}`, 'PATCH', {
+                                  [campo]: on,
+                                  ...corpo,
+                                }).catch((err: unknown) => {
+                                  show(!on);
+                                  throw err;
+                                }),
+                              avisoDaCaixa(u.name, campo, on),
+                            );
+                          };
+                          if (campo === 'canClose' && !on)
+                            aoDeixarDeSerCloser(
+                              u,
+                              { titulo: `${u.name} não atua mais como Closer`, rotulo: 'Salvar' },
+                              fazer,
+                            );
+                          else fazer({});
                         }}
                       />
                       {duasAreas(u) ? (
@@ -578,17 +621,26 @@ export function Admin({
                             const atuaSdr =
                               info.role === 'SDR' || (isLeader(info.role) && u.canProspect);
                             if (!atuaSdr && !confirmarLeads(u)) return;
-                            void run(
-                              () =>
-                                clientApi(
-                                  `/api/admin/users/${u.id}`,
-                                  'PATCH',
-                                  info.perfil
-                                    ? { role: info.role, perfil: info.perfil }
-                                    : { role: info.role },
-                                ),
-                              `${u.name} agora é ${info.label}`,
-                            );
+                            const fazer = (corpo: { meetingsTo?: string }) =>
+                              void run(
+                                () =>
+                                  clientApi(`/api/admin/users/${u.id}`, 'PATCH', {
+                                    role: info.role,
+                                    ...(info.perfil ? { perfil: info.perfil } : {}),
+                                    ...corpo,
+                                  }),
+                                `${u.name} agora é ${info.label}`,
+                              );
+                            if (info.role === 'SDR' || info.role === 'ACOMPANHAMENTO')
+                              aoDeixarDeSerCloser(
+                                u,
+                                {
+                                  titulo: `${u.name} deixa de ser Closer`,
+                                  rotulo: 'Trocar cargo',
+                                },
+                                fazer,
+                              );
+                            else fazer({});
                           }}
                         />
                       )}
@@ -604,20 +656,27 @@ export function Admin({
                         type="button"
                         className={quietButton}
                         onClick={() => {
-                          if (
-                            u.active &&
-                            !confirm(
-                              `Desativar ${u.name}? A pessoa sai na hora.` +
-                                (u.leads
-                                  ? ` Depois, passe os ${u.leads} lead(s) dela em "Passar leads para…".`
-                                  : ''),
-                            )
-                          )
+                          const titulo = `Desativar ${u.name}?`;
+                          const texto =
+                            'A pessoa sai na hora.' +
+                            (u.leads
+                              ? ` Depois, passe os ${u.leads} lead(s) dela em "Passar leads para…".`
+                              : '');
+                          const perguntaQuemAssume = u.active && u.canClose && u.meetings > 0;
+                          if (u.active && !perguntaQuemAssume && !confirm(`${titulo} ${texto}`))
                             return;
-                          void run(
-                            () =>
-                              clientApi(`/api/admin/users/${u.id}`, 'PATCH', { active: !u.active }),
-                            u.active ? `${u.name} desativado` : `${u.name} reativado`,
+                          aoDeixarDeSerCloser(
+                            u,
+                            { titulo, texto, rotulo: 'Desativar' },
+                            (corpo) =>
+                              void run(
+                                () =>
+                                  clientApi(`/api/admin/users/${u.id}`, 'PATCH', {
+                                    active: !u.active,
+                                    ...corpo,
+                                  }),
+                                u.active ? `${u.name} desativado` : `${u.name} reativado`,
+                              ),
                           );
                         }}
                       >
@@ -1054,6 +1113,13 @@ export function Admin({
             </ul>
           </Card>
         </div>
+      )}
+      {saida && (
+        <PassarReunioes
+          saida={saida}
+          closers={closers.filter((c) => c.id !== saida.id)}
+          onClose={() => setSaida(null)}
+        />
       )}
     </div>
   );

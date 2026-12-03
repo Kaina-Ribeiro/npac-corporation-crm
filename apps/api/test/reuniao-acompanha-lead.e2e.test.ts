@@ -6,6 +6,7 @@ import { api, closeTestApp, createTestApp, owner, resetAuthState } from './helpe
  * NPAC-107 (Igor, 03/12/2026: "1A, 2A, 3A, 4A"), os casos parecidos com o NPAC-105:
  * 1A cancelou a única reunião → Em follow-up; 2A "Remarcado" pede a nova data na hora; 3A mover para Sem
  * Perfil cancela a reunião marcada; 4A trocou o SDR → as tarefas abertas vão para o novo.
+ * NPAC-108 (Igor, 03/12/2026, "1A"): no "Remarcado" do closer, ele mesmo põe a nova data.
  */
 let app: NestFastifyApplication;
 let h: ReturnType<typeof api>;
@@ -198,18 +199,119 @@ describe('2A: "Remarcado" pede a nova data na hora', () => {
     expect(await stageOf()).toBe('AGENDADO_DIRETO');
   });
 
-  // Falta a resposta do Igor sobre o closer: até lá, só o resultado, como antes.
-  it('o closer continua marcando direto e não agenda a nova', async () => {
-    const m = await meeting(-2);
-    const comData = await outcome(
-      m,
-      { outcome: 'RESCHEDULED', next: 'MEETING', at: inDays(1), closerId: ids('sonia') },
-      sonia,
-    );
-    expect(comData.status).toBe(403);
-    expect((await outcome(m, { outcome: 'RESCHEDULED' }, sonia)).status).toBe(200);
-    expect((await rows()).map((r) => r.outcome)).toEqual(['RESCHEDULED']);
-    expect(await stageOf()).toBe('AGENDADO_DIRETO');
+  // NPAC-108 (Igor, 03/12/2026, 14:52, "1A"): quando é o closer que marca, ele mesmo põe a nova data.
+  describe('o closer marca "Remarcado" e ele mesmo põe a nova data', () => {
+    const nova = (at = inDays(2), closer = 'sonia') => ({
+      outcome: 'RESCHEDULED',
+      next: 'MEETING',
+      at,
+      closerId: ids(closer),
+    });
+
+    it('sem a nova data é recusado e nada muda', async () => {
+      const m = await meeting(-2);
+      const res = await outcome(m, { outcome: 'RESCHEDULED' }, sonia);
+      expect(res.status, res.text).toBe(400);
+      expect(res.body.message).toBe('Escolha a nova data da reunião.');
+      expect((await rows()).map((r) => r.outcome)).toEqual([null]);
+      expect(await stageOf()).toBe('AGENDADO_DIRETO');
+    });
+
+    it('com a data: reunião nova com ele, Agendado do Follow, histórico e aviso ao SDR', async () => {
+      const m = await meeting(-2);
+      const at = inDays(2);
+      const res = await outcome(m, nova(at), sonia);
+      expect(res.status, res.text).toBe(200);
+      const novas = await owner<
+        { closer_id: string; sdr_id: string; created_by: string; origin: string; at: Date }[]
+      >`select closer_id, sdr_id, created_by, origin, scheduled_at as at
+        from meetings where lead_id = ${lead} and outcome is null`;
+      expect(novas).toEqual([
+        {
+          closer_id: ids('sonia'),
+          sdr_id: ids('ale'),
+          created_by: ids('sonia'),
+          origin: 'FOLLOW',
+          at: new Date(at),
+        },
+      ]);
+      expect(await stageOf()).toBe('AGENDADO_FOLLOW');
+      expect(await kinds()).toEqual(
+        [
+          'lead.created:',
+          'lead.moved:stageKey',
+          'meeting.outcome:outcome',
+          'meeting.scheduled:',
+        ].sort(),
+      );
+      const avisos = await owner<{ kind: string }[]>`
+        select t.kind from notifications n join lead_timeline t on t.id = n.timeline_id
+        where n.user_id = ${ids('ale')} order by t.kind`;
+      expect(avisos.map((a) => a.kind)).toEqual(['meeting.outcome', 'meeting.scheduled']);
+      // A nova é dele: continua vendo o lead e registra o resultado dela depois.
+      expect((await h.get(`/api/leads/${lead}`, sonia)).status).toBe(200);
+    });
+
+    it('a nova reunião fica com quem remarcou: outro closer é recusado', async () => {
+      const m = await meeting(-2);
+      const res = await outcome(m, nova(inDays(2), 'ronaldo'), sonia);
+      expect(res.status, res.text).toBe(403);
+      expect((await rows()).map((r) => r.outcome)).toEqual([null]);
+    });
+
+    it.each([
+      ['data que já passou', { next: 'MEETING', at: -1 }],
+      ['outro caminho', { next: 'FOLLOW_UP', at: 1 }],
+      ['Lead perdido', { next: 'LOST' }],
+    ])('recusa %s', async (_nome, body) => {
+      const m = await meeting(-2);
+      const at = 'at' in body ? { at: inDays(body.at!) } : {};
+      const closer = body.next === 'MEETING' ? { closerId: ids('sonia') } : {};
+      const res = await outcome(
+        m,
+        { outcome: 'RESCHEDULED', next: body.next, ...at, ...closer },
+        sonia,
+      );
+      expect(res.status, res.text).toBe(400);
+      expect((await rows()).map((r) => r.outcome)).toEqual([null]);
+    });
+
+    it.each([
+      ['marcada com outro closer', 48, null, 'ronaldo'],
+      ['marcada com ele mesmo', 48, null, 'sonia'],
+      ['que já aconteceu depois daquela', -1, 'DONE', 'ronaldo'],
+    ])('com a nova reunião já existindo (%s), só registra o resultado', async (_n, hs, o, c) => {
+      const m = await meeting(-5);
+      await meeting(hs, o, c);
+      // A ficha do closer sabe que não precisa pedir a data, mesmo sem ver a reunião do outro.
+      const lista = await h.get(`/api/meetings?leadId=${lead}`, sonia);
+      expect(lista.body.find((x: { id: string }) => x.id === m.id).replaced).toBe(true);
+      const comData = await outcome(m, nova(), sonia);
+      expect(comData.status, comData.text).toBe(409);
+      const res = await outcome(m, { outcome: 'RESCHEDULED' }, sonia);
+      expect(res.status, res.text).toBe(200);
+      expect((await rows()).map((r) => r.outcome)).toEqual(['RESCHEDULED', o]);
+      expect(await stageOf()).toBe('AGENDADO_DIRETO');
+    });
+
+    it('reunião cancelada depois daquela não conta como a nova', async () => {
+      const m = await meeting(-5);
+      const outra = await meeting(48, null, 'ronaldo');
+      await owner`update meetings set canceled_at = now() where id = ${outra.id}`;
+      const lista = await h.get(`/api/meetings?leadId=${lead}`, sonia);
+      expect(lista.body.find((x: { id: string }) => x.id === m.id).replaced).toBe(false);
+      expect((await outcome(m, nova(), sonia)).status).toBe(200);
+    });
+
+    it('continua sem agendar reunião por fora do "Remarcado"', async () => {
+      await meeting(-5, 'RESCHEDULED');
+      const res = await h.post(
+        '/api/meetings',
+        { leadId: lead, closerId: ids('sonia'), scheduledAt: inDays(1), origin: 'FOLLOW' },
+        sonia,
+      );
+      expect(res.status).toBe(403);
+    });
   });
 });
 

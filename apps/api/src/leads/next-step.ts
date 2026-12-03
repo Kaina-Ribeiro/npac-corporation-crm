@@ -212,26 +212,43 @@ export function checkNoShowNext(u: AuthUser, lead: { sdrId: string }, next?: NoS
   if (next?.next === 'MEETING' && !can(u, 'meeting:schedule')) throw new ForbiddenException();
 }
 
+/** Já existe reunião do lead, de qualquer closer, depois desta (o closer só enxerga as dele; 0114). */
+const alreadyReplaced = async (tx: Tx, meetingId: string) =>
+  (
+    await tx.execute<{ yes: boolean }>(sql`select reuniao_ja_remarcada(${meetingId}::uuid) as yes`)
+  )[0]!.yes;
+
 /**
- * Confere o "Remarcado" antes de gravar (NPAC-107, Igor 03/12/2026, "2A"): o SDR do lead e a liderança
- * mandam a nova data e o closer (400 sem eles), que seguem pelo "Remarcar reunião" do No-show. Com a nova
- * reunião já marcada pela ficha, não pede outra. O closer só registra o resultado, como antes (403 com
- * data): quem marca a nova quando é ele que clica ainda é pergunta aberta ao Igor.
+ * Confere o "Remarcado" antes de gravar (NPAC-107, Igor 03/12/2026, "2A"): quem marca manda a nova data
+ * (400 sem ela), que segue pelo "Remarcar reunião" do No-show. O SDR do lead e a liderança escolhem o
+ * closer; com a nova reunião já marcada pela ficha, não pede outra. O closer põe a data ele mesmo e a
+ * reunião fica com ele (NPAC-108, "1A"); se o lead já tem reunião depois desta, só registra o resultado
+ * (409 com data). No banco, a 0114 só deixa o closer criar essa.
  */
 export async function checkRescheduledNext(
   tx: Tx,
   u: AuthUser,
   lead: { id: string; sdrId: string },
+  meetingId: string,
   next?: NoShowNext,
 ) {
-  if (papelNoLead(u, lead) === 'CLOSER') {
-    if (next) throw new ForbiddenException('A nova data fica com o SDR do lead.');
-    return;
-  }
-  if (!next && (await hasOpenMeeting(tx, lead.id))) return;
+  const comoCloser = papelNoLead(u, lead) === 'CLOSER';
+  const replaced = comoCloser
+    ? await alreadyReplaced(tx, meetingId)
+    : !next && (await hasOpenMeeting(tx, lead.id));
+  if (!next && replaced) return;
   if (next?.next !== 'MEETING') throw new BadRequestException('Escolha a nova data da reunião.');
   if (next.at.getTime() <= Date.now()) throw new BadRequestException('Escolha uma data futura.');
-  if (!can(u, 'meeting:schedule')) throw new ForbiddenException();
+  if (!comoCloser) {
+    if (!can(u, 'meeting:schedule')) throw new ForbiddenException();
+    return;
+  }
+  if (next.closerId !== u.id) throw new ForbiddenException('A nova reunião fica com você.');
+  if (replaced)
+    throw new ConflictException({
+      code: 'MEETING_EXISTS',
+      message: 'O lead já tem outra reunião depois dessa. Atualize a página.',
+    });
 }
 
 /**

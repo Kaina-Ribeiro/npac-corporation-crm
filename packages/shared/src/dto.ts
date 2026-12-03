@@ -106,6 +106,8 @@ export type MeetingDTO = {
   confirmations: import('./reminders.js').ReminderStepConfirm[];
   /** NPAC-89: quando o horário atual foi marcado (criação ou a última remarcação). */
   scheduledSetAt: string;
+  /** Só para o closer (NPAC-108): sem resultado, e o lead já tem outra reunião depois desta. */
+  replaced?: boolean;
 };
 export type PipelineLead = Pick<
   LeadDTO,

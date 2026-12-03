@@ -733,11 +733,13 @@ export function LeadDetail({
                             disabled={busy}
                             onClick={() => {
                               // NPAC-91: o SDR e a liderança escolhem o próximo passo do No-show. NPAC-107:
-                              // o Remarcado pede a nova data, a não ser que ela já esteja marcada.
+                              // o Remarcado pede a nova data, a não ser que ela já esteja marcada. NPAC-108:
+                              // o closer também, e a nova reunião fica com ele.
                               const rescheduled = outcome === 'RESCHEDULED';
+                              const ownCloser = papel === 'CLOSER';
                               if (
-                                papel !== 'CLOSER' &&
-                                (outcome === 'NO_SHOW' || (rescheduled && !open))
+                                (outcome === 'NO_SHOW' && !ownCloser) ||
+                                (rescheduled && !(ownCloser ? m.replaced : open))
                               ) {
                                 setNoShow({
                                   id: m.id,
@@ -747,6 +749,7 @@ export function LeadDetail({
                                   scheduledAt: m.scheduledAt,
                                   closerId: m.closerId,
                                   rescheduled,
+                                  ownCloser,
                                 });
                                 return;
                               }

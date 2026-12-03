@@ -7,6 +7,7 @@ import { PERFIL_LABEL, PERFIS, type Perfil } from '@npac/shared/mentoria';
 import { useEffect, useState } from 'react';
 import { CargoDica } from '@/components/cargo-field';
 import { control, Field, FormError } from '@/components/crm-ui';
+import { PassarReunioes, type SaidaDeCloser } from '@/components/passar-reunioes';
 import { showToast } from '@/components/toast';
 import { clientApi } from '@/lib/client-api';
 import { contaDaRegra, convitePorEmail, type ContaEquipe } from '@/lib/equipe';
@@ -75,6 +76,10 @@ export function PerfisAdmin({
   const [avisoEmail, setAvisoEmail] = useState('');
   const [convidando, setConvidando] = useState(false);
   const [confirmar, setConfirmar] = useState<Confirmar | null>(null);
+  /** Conta que também é Closer, com reuniões marcadas (NPAC-108): só a Diretoria desativa. */
+  const [saida, setSaida] = useState<(SaidaDeCloser & { id: string }) | null>(null);
+  const closersDe = (us: ContaEquipe[]) => us.filter((c) => c.active && c.canClose);
+  const [closers, setClosers] = useState(() => closersDe(contas));
   const hora = new Date(agora);
 
   useEffect(() => {
@@ -89,6 +94,7 @@ export function PerfisAdmin({
       clientApi<AccessRequest[]>('/api/admin/access-requests'),
     ]);
     setLinhas(us.filter(doModulo).sort(ordem));
+    setClosers(closersDe(us));
     setFila(rs.filter((p) => p.area === 'ACOMPANHAMENTO'));
   }
 
@@ -303,21 +309,30 @@ export function PerfisAdmin({
                         className={`${quietButton} sm`}
                         aria-label={`${u.active ? 'Desativar' : 'Reativar'} ${u.name}`}
                         onClick={() => {
-                          const acao = () =>
+                          const acao = (meetingsTo?: string) =>
                             rodar(
                               () =>
                                 clientApi(`/api/admin/users/${u.id}`, 'PATCH', {
                                   active: !u.active,
+                                  ...(meetingsTo ? { meetingsTo } : {}),
                                 }),
                               () => (u.active ? `${u.name} desativado` : `${u.name} reativado`),
                             );
                           if (!u.active) return void acao();
-                          setConfirmar({
+                          const janela = {
                             titulo: `Desativar ${u.name}?`,
                             texto: 'A pessoa sai na hora.',
                             rotulo: 'Desativar',
-                            acao,
-                          });
+                          };
+                          if (u.canClose && u.meetings > 0)
+                            setSaida({
+                              ...janela,
+                              id: u.id,
+                              nome: u.name,
+                              reunioes: u.meetings,
+                              fazer: (to) => void acao(to),
+                            });
+                          else setConfirmar({ ...janela, acao: () => acao() });
                         }}
                       >
                         {u.active ? 'Desativar' : 'Reativar'}
@@ -380,6 +395,13 @@ export function PerfisAdmin({
             await confirmar.acao();
           }}
           onFechar={() => setConfirmar(null)}
+        />
+      )}
+      {saida && (
+        <PassarReunioes
+          saida={saida}
+          closers={closers.filter((c) => c.id !== saida.id)}
+          onClose={() => setSaida(null)}
         />
       )}
     </>

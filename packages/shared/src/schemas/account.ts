@@ -54,10 +54,12 @@ export const userChangeSchema = z
     name: z.string().trim().min(1).max(120),
     active: z.boolean(),
     ...cargoCampos,
+    /** Quem deixa de ser closer e tem reuniões marcadas: o closer que assume (NPAC-108). */
+    meetingsTo: z.string().min(1).max(64),
   })
   .partial()
   .strict()
-  .refine((v) => Object.keys(v).length > 0, 'Informe alteração');
+  .refine((v) => Object.keys(v).some((k) => k !== 'meetingsTo'), 'Informe alteração');
 export type UserChange = z.output<typeof userChangeSchema>;
 
 /** Aprovação de pedido de acesso: mesmo campo Cargo do convite. */

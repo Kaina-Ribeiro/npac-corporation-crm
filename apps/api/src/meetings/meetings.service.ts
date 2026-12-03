@@ -15,7 +15,13 @@ import {
   type Db,
   type Tx,
 } from '@npac/db';
-import { isLeader, type AuthUser, type MeetingOrigin, type MeetingOutcome } from '@npac/shared';
+import {
+  isLeader,
+  papelNoLead,
+  type AuthUser,
+  type MeetingOrigin,
+  type MeetingOutcome,
+} from '@npac/shared';
 import { and, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { DB } from '../common/db/db.module.js';
 import { exigirSdrDoLead } from '../common/sdr-filtro.js';
@@ -49,7 +55,7 @@ type MeetingChange = {
   closerId?: string;
   outcome?: MeetingOutcome;
   cancel?: true;
-  /** Próximo passo do No-show (NPAC-91) ou a nova data do Remarcado (NPAC-107): SDR do lead e liderança. */
+  /** Próximo passo do No-show (NPAC-91: SDR do lead e liderança) ou a nova data do Remarcado (NPAC-107, 108). */
   next?: NoShowNext;
 };
 
@@ -136,7 +142,7 @@ export class MeetingsService {
 
   async list(u: AuthUser, leadId: string) {
     return withUser(this.db, u.id, async (tx) => {
-      await lockLead(tx, leadId);
+      const lead = await lockLead(tx, leadId);
       const rows = await tx
         .select()
         .from(meetings)
@@ -174,8 +180,17 @@ export class MeetingsService {
             )
             .groupBy(leadTimeline.entityId)
         : [];
+      // NPAC-108: o "Remarcado" do closer pede a nova data, a não ser que o lead já tenha reunião depois
+      // daquela (de outro closer ele não vê; o banco responde).
+      const comoCloser = papelNoLead(u, lead) === 'CLOSER';
+      const replaced = comoCloser
+        ? await tx.execute<{ id: string }>(sql`select id from meetings
+            where lead_id = ${leadId} and canceled_at is null and outcome is null
+              and reuniao_ja_remarcada(id)`)
+        : [];
       return rows.map((m) => ({
         ...m,
+        ...(comoCloser ? { replaced: replaced.some((r) => r.id === m.id) } : {}),
         // Das contas (NPAC-99): a ficha mostra o dono atual do lead.
         sdrId: undefined,
         scheduledSetAt: reschedules.find((r) => r.meetingId === m.id)?.at ?? m.createdAt,
@@ -265,7 +280,7 @@ export class MeetingsService {
         throw new BadRequestException('O próximo passo vale só para o No-show e o Remarcado.');
       // NPAC-91: no-show é resultado da reunião, não etapa; o lead segue pelo próximo passo.
       if (input.outcome === 'NO_SHOW') checkNoShowNext(u, lead, input.next);
-      if (input.outcome === 'RESCHEDULED') await checkRescheduledNext(tx, u, lead, input.next);
+      if (input.outcome === 'RESCHEDULED') await checkRescheduledNext(tx, u, lead, id, input.next);
       if (input.scheduledAt) await assertNoMeetingAt(tx, old.leadId, input.scheduledAt, id);
       if (input.closerId) {
         if (!isLeader(u.role)) throw new ForbiddenException();

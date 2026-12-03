@@ -18,6 +18,8 @@ export type NoShowMeeting = {
   closerId: string;
   /** Remarcado (NPAC-107, "2A"): a janelinha pede só a nova data e o closer. */
   rescheduled?: boolean;
+  /** Quem remarca é o closer (NPAC-108, "1A"): só a data, a nova reunião fica com ele. */
+  ownCloser?: boolean;
 };
 
 /** Próximo passo depois do no-show (NPAC-91, mensagem ao Igor de 01/12/2026, "1A"). */
@@ -35,7 +37,7 @@ type Next = (typeof NEXT_STEPS)[number]['key'];
  * salva nada: o No-show entra junto com o próximo passo, numa chamada só. Ficha e Hoje; o closer marca
  * direto, sem a janelinha (a API leva o lead para Em follow-up e avisa o SDR).
  * Com `rescheduled` (NPAC-107, Igor 03/12/2026, "2A") é o "Remarcado" da ficha: só a nova reunião, pelo
- * mesmo caminho do "Remarcar reunião".
+ * mesmo caminho do "Remarcar reunião". O closer também passa por aqui e só põe a data (`ownCloser`).
  */
 export function NoShowDialog({
   meeting,
@@ -88,7 +90,9 @@ export function NoShowDialog({
               outcome,
               next,
               at: brasiliaInput(String(f.get('at') ?? '')),
-              ...(next === 'MEETING' ? { closerId: f.get('closerId') } : {}),
+              ...(next === 'MEETING'
+                ? { closerId: meeting.ownCloser ? meeting.closerId : f.get('closerId') }
+                : {}),
             },
       );
       showToast();
@@ -168,7 +172,10 @@ export function NoShowDialog({
             O lead vai para Sem Perfil. {cancelNotice(openMeetings)}
           </p>
         ) : (
-          <div key={next} className={`grid gap-3 ${next === 'MEETING' ? 'sm:grid-cols-2' : ''}`}>
+          <div
+            key={next}
+            className={`grid gap-3 ${next === 'MEETING' && !meeting.ownCloser ? 'sm:grid-cols-2' : ''}`}
+          >
             <Field
               label={
                 next === 'MEETING'
@@ -184,7 +191,7 @@ export function NoShowDialog({
                 className={control}
               />
             </Field>
-            {next === 'MEETING' && (
+            {next === 'MEETING' && !meeting.ownCloser && (
               <Field label="Closer da reunião">
                 <select
                   name="closerId"

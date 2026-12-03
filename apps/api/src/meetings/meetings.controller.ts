@@ -30,7 +30,8 @@ const schedule = z
 const done = schedule.extend({ scheduledAt: past }).strict();
 /**
  * Resultado da reunião; o No-show leva o próximo passo (NPAC-91): Novo follow-up (data),
- * Remarcar reunião (data e closer) ou Lead perdido. O Remarcado leva só a nova reunião (NPAC-107).
+ * Remarcar reunião (data e closer) ou Lead perdido. O Remarcado leva só a nova reunião (NPAC-107); a do
+ * closer é com ele mesmo (NPAC-108).
  * Quem pode e a data futura são conferidos no serviço.
  */
 const outcomeBody = version

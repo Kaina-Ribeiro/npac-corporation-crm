@@ -162,12 +162,9 @@ test('Sem Perfil avisa e cancela a reunião marcada, na ficha e no Pipeline', as
   expect(await meetingsOf(outro)).toEqual(['cancelada']);
 });
 
-test('closer: cancelar ou mover para Sem Perfil sai da ficha; Remarcado marca direto', async ({
-  page,
-}) => {
+test('closer: cancelar ou mover para Sem Perfil sai da ficha', async ({ page }) => {
   const cancelou = await leadComReunioes('Closer Cancelou', [26]);
   const perdeu = await leadComReunioes('Closer Perdeu', [27]);
-  const remarcou = await leadComReunioes('Closer Remarcou', [-2]);
   await login(page, 'sonia@npac.com.br');
 
   // Sem outra reunião com o lead, o closer deixa de vê-lo: volta ao Pipeline, não a um 404.
@@ -195,12 +192,40 @@ test('closer: cancelar ou mover para Sem Perfil sai da ficha; Remarcado marca di
   await page.waitForURL(/\/pipeline/);
   expect(await stageOf(perdeu)).toBe('PERDIDO');
   expect(await meetingsOf(perdeu)).toEqual(['cancelada']);
+});
 
-  await page.goto(`/leads/${remarcou}`);
+// NPAC-108 (Igor, 03/12/2026, "1A"): quando é o closer que marca, ele mesmo põe a nova data.
+test('closer marca Remarcado: põe só a nova data e a reunião fica com ele', async ({ page }) => {
+  const id = await leadComReunioes('Closer Remarcou', [-2]);
+  await login(page, 'sonia@npac.com.br');
+  await page.goto(`/leads/${id}`);
+  const janela = page.getByRole('dialog', { name: 'Remarcar reunião' });
+  await clicarAte(reunioes(page).getByRole('button', { name: 'Remarcado', exact: true }), janela);
+  await expect(janela.getByRole('combobox')).toHaveCount(0);
+  await janela.getByLabel('Data e hora da reunião (Brasília)').fill(amanha());
+  await janela.getByRole('button', { name: 'Salvar' }).click();
+  await expect(janela).toBeHidden();
+  await expect(page.getByText(/^Agendado do Follow ·/)).toBeVisible();
+  expect(await meetingsOf(id)).toEqual(['RESCHEDULED', 'marcada']);
+  const [nova] = await owner<{ username: string }[]>`
+    select u.username from meetings m join "user" u on u.id = m.closer_id
+    where m.lead_id = ${id} and m.outcome is null`;
+  expect(nova!.username).toBe('sonia');
+});
+
+test('closer: com a nova reunião já marcada com outro closer, Remarcado não pede data', async ({
+  page,
+}) => {
+  const id = await leadComReunioes('Já Remarcaram', [-2, 30]);
+  await owner`
+    update meetings set closer_id = (select id from "user" where username = 'ronaldo')
+    where lead_id = ${id} and scheduled_at > now()`;
+  await login(page, 'sonia@npac.com.br');
+  await page.goto(`/leads/${id}`);
   await clicarAte(
     reunioes(page).getByRole('button', { name: 'Remarcado', exact: true }),
     reunioes(page).getByText('Remarcada', { exact: true }),
   );
   await expect(page.getByRole('dialog', { name: 'Remarcar reunião' })).toHaveCount(0);
-  expect(await meetingsOf(remarcou)).toEqual(['RESCHEDULED']);
+  expect(await meetingsOf(id)).toEqual(['RESCHEDULED', 'marcada']);
 });

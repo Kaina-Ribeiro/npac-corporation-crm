@@ -27,6 +27,8 @@ export type ContaEquipe = {
   mustChangePassword: boolean;
   /** Leads abertos em nome da pessoa (como SDR). */
   leads: number;
+  /** Reuniões marcadas (futuras, sem resultado) em nome da pessoa (como closer), NPAC-108. */
+  meetings: number;
   mestre: boolean;
   /** Vínculos que quem lê enxerga (o Head, só os da área dele). */
   areas: Vinculo[];
