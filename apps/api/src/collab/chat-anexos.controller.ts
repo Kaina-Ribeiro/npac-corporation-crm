@@ -32,6 +32,7 @@ const envio = z
     body: z.string().trim().max(2000).default(''),
     leadId: z.uuid().optional(),
     requestKey: z.uuid(),
+    replyToId: z.coerce.number().int().positive().optional(),
     nome: z.string().max(2000).optional(),
     largura: medida.optional(),
     altura: medida.optional(),
