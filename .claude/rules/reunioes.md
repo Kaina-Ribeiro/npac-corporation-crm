@@ -17,8 +17,8 @@ paths:
 
 # Reuniões: closer que remarca e closer que sai
 
-As regras de antes (agendar, No-show, "Remarcado" do SDR, cancelar, Sem Perfil, uma por minuto) estão no `CLAUDE.md`,
-seção "Regras de escrita e negócio".
+As regras de antes (agendar, No-show, "Remarcado" do SDR, cancelar, Sem Perfil, uma por minuto) estão em
+`.claude/rules/leads-e-etapas.md`.
 
 ## O closer marca "Remarcado" e põe a nova data (NPAC-108, Igor 03/12/2026, "1A"; 0114)
 
